@@ -46,6 +46,9 @@ keine gute Architektur, obwohl einzelne Teile gut sind. Eine Note vergebe ich ni
    steht in ihrem Protokoll, damit alle dieselben Häuser sehen.
 7. **Rechte, die aus dem Zustand folgen, sind Regeln und keine Datensätze.** Wer ein Abholgebiet übernommen hat, darf darin markieren, weil
    `decide` das am Zustand sieht, nicht weil irgendwo ein zweiter Datensatz angelegt wurde.
+8. **Sparsam aus Prinzip.** Der kostenlose Cloudflare-Tarif zählt geschriebene Zeilen, Anfragen, Rechenzeit und wache Zeit (§5a). Die Architektur
+   schreibt deshalb je Takt eine Zeile und nicht je Markierung mehrere, rechnet Schweres auf dem Gerät und arbeitet weiter, wenn ein Tageslimit
+   erreicht ist.
 
 ## 3. Laufzeitbild
 
@@ -72,9 +75,16 @@ vom Rand, wer anfragt und mit welchen Grants (wie in 6 gebaut und in workerd gep
 - **Welt** (Gruppen, Gebiete, Läufe, Kartenverweise): klein, einige hundert Dinge. Sie liegt im Speicher, auf dem Gerät und im Durable Object
   (beim Aufwachen aus wenigen Zeilen geladen). `judge(welt, zugriff, befehl) -> Ereignisse | Grund` und `apply(welt, ereignis)` sind rein und
   für beide Seiten **derselbe Code**. Das ersetzt die mit SQL verwobenen Prüfungen des heutigen Akteurs.
-- **Markierungen und Notizen**: viele (zehntausende). Jede ist ein Register „neuester Stempel gewinnt“ (HLC: Zeit, Zähler, Gerät). Die
-  Vergleichsfunktion ist geteilt; der Server liest und schreibt sie zeilenweise in SQLite (nie alle im Speicher: ein Durable Object schläft oft
-  ein, und 100 000 Zeilen bei jedem Aufwachen zu laden wäre langsam und teuer), das Gerät hält die geladenen Gebiete im Speicher.
+- **Markierungen und Notizen**: viele (zehntausende). Jede ist ein Register „neuester Stempel gewinnt“ (HLC: Zeit, Zähler, Gerät). Sie liegen
+  je Gebiet in einem **Blatt**; `apply` ist auch hier auf beiden Seiten derselbe Code. Server und Gerät halten nur die Blätter im Speicher, die
+  gerade gebraucht werden.
+- **Speicher des Akteurs** (§5a begründet die Form): drei Tabellen im SQLite des Durable Objects. `log`: **eine Zeile je Takt** mit allen
+  Ereignissen dieses Takts als Binärblock. `blatt`: der Stand eines Gebiets als Binärblock in Teilen, geschrieben nur beim Sichern. `welt`: die
+  Welt und die Zähler je Gebiet, ebenfalls beim Sichern. Beim Aufwachen liest der Akteur die Welt, die wenigen Log-Zeilen seit dem letzten
+  Sichern und die Blätter der Gebiete, die darin vorkommen. Gesichert wird, wenn sich genug angesammelt hat und bevor der Akteur lange ruht.
+  Es gibt keine Zeile je Markierung, keine Indexe und keine Regeln in SQL; der Speicher ist ein schmaler Trait (`Journal`).
+- **Ein Blatt ist zugleich die Seite für das Gerät.** Wer ein Gebiet lesen darf, bekommt dessen Blatt-Teile unverändert und die Ereignisse
+  danach; der Server muss dafür nichts umrechnen.
 - **Rechte**: `decide(zugriff, handlung, ressource)` wie bisher, die einzige Stelle. Neu: die Ressource trägt, was der Zustand dazu sagt (wer das
   Gebiet übernommen hat, ob der Lauf läuft). Damit entfällt die offene Baustelle aus 061 §12 („der Host vergibt Grants bei `Collected` und
   `Join::Link`“) samt dem Fehlerfall, dass das Durable Object schon geschrieben hat und das Verzeichnis noch nicht.
@@ -103,7 +113,14 @@ Ansicht = Bestätigt ⊕ Ausstehend
 - **Ein geordneter Kanal je Aktion** (WebSocket): Befehle hin, Antworten und Ereignisse zurück, dazu Flüchtiges (Anwesenheit, Fortschritt je
   Gebiet). HTTP nur für den Start (Schnappschuss der Welt, Markierungen seitenweise und je Gebiet nach Bedarf) und als Ausweichweg, wenn ein
   Netz keine WebSockets durchlässt.
-- **Aufholen**: nach einer Unterbrechung ab Nummer `n`. Liegt `n` hinter der verdichteten Stelle, kommt `Resync`.
+- **Takt.** Ein Gerät sendet nicht jede Markierung einzeln, sondern sammelt bis zum nächsten Taktschlag (alle Geräte einer Aktion am selben,
+  an der Serverzeit ausgerichteten). Der Akteur nimmt, was zum Schlag eintrifft, als **eine** Schreibgruppe an und beantwortet es danach. Den
+  Takt gibt der Server beim Verbinden vor (Anfangswert 4 s) und kann ihn ändern, ohne dass die App neu ausgeliefert wird. Die Farbe auf dem
+  eigenen Gerät wartet nie auf den Takt.
+- **Aufholen**: nach einer Unterbrechung ab Nummer `n`. Liegt `n` hinter der verdichteten Stelle, kommt `Resync`. Ein `Resync` ist billig: es
+  sind die Welt und die Blätter der sichtbaren Gebiete, wenige Zeilen.
+- **Limit erreicht.** Lehnt der Speicher ab, weil ein Tageslimit erreicht ist, antwortet der Akteur mit einem eigenen Grund. Die Geräte
+  arbeiten offline weiter, behalten ihren Ausgang und versuchen es in großen Abständen wieder; verloren geht nichts.
 - **Rechtewechsel**: ändert ein Befehl, wer was sehen darf, bekommen genau die Verbindungen ein `Resync`, deren sichtbare Gebiete sich geändert
   haben (heute: alle).
 - **Fortschritt ohne Laden**: der Akteur zählt je Gebiet nach Zustand mit und schickt die Zahlen als flüchtigen Rahmen. Die Übersicht einer
@@ -115,14 +132,43 @@ Ansicht = Bestätigt ⊕ Ausstehend
 
 - **Zellen statt Gebietspakete.** Ein festes Raster über der Welt (wie heute für große Gebiete, künftig für alle). Eine Zelle hängt nicht vom
   Umriss ab; benachbarte Gebiete und andere Aktionen teilen sie.
-- **Auf dem Server einmal abgeleitet.** Die Engine ist ein Rust-Crate und wird in den Worker gelinkt: Rohdaten holen, Straßennetz und Häuser
-  ableiten, binär speichern. Das Gerät lädt Fertiges und rechnet nur noch, was lokal sein muss (Kacheln, Route, Lasso, Suche).
-- **R2, nach Inhalt benannt.** `cells/<hash>` ist unveränderlich und für immer cachebar; ein kleines Verzeichnis (Zelle → Hash, Stand) liegt in D1.
-  Die D1-Stücktabellen aus 6 entfallen.
-- **Im Protokoll angeheftet.** Welche Zellen-Hashes ein Gebiet benutzt, ist ein Ereignis der Aktion. Alle Geräte sehen dieselben Häuser, und
-  „Karte aktualisieren“ ist ein Befehl, der für alle zugleich gilt. Die Zahl der Häuser je Gebiet entsteht dabei auf dem Server.
-- **Quelle austauschbar.** Heute Overpass (ein Abruf je Zelle, höchstens einer je Minute); später ein vorab verarbeiteter Länderauszug, ohne
-  dass sich darüber etwas ändert.
+- **Einmal abgeleitet, auf dem Gerät dessen, der das Gebiet anlegt.** Im kostenlosen Tarif hat eine Anfrage 10 ms Rechenzeit; eine Zelle
+  abzuleiten braucht ein Vielfaches. Die Engine ist ohnehin Rust und läuft im Kern-Worker: das Gerät holt die Rohdaten der Zelle selbst bei der
+  Kartenquelle, leitet Straßennetz und Häuser ab und lädt das fertige Stück einmal hoch. Alle anderen Geräte laden nur noch Fertiges.
+- **R2, nach Inhalt benannt.** `cells/<hash>` ist unveränderlich und für immer cachebar. Der Rand prüft beim Hochladen nur Recht, Größe und
+  Hash; lesen kann das Stück jeder, der es nennen kann. Die D1-Stücktabellen aus 6 entfallen.
+- **Im Protokoll angeheftet.** Welche Zellen-Hashes ein Gebiet benutzt und wie viele Häuser darin liegen, ist ein Ereignis der Aktion. Alle
+  Geräte sehen dieselben Häuser, und „Karte aktualisieren“ ist ein Befehl, der für alle zugleich gilt. Eine Aktion heftet nur an, was ein
+  Berechtigter in ihr hochgeladen hat: eine fremde Aktion kann ihr nichts unterschieben.
+- **Quelle austauschbar.** Heute Overpass vom Gerät aus; später ein vorab verarbeiteter Länderauszug (dann liegt alles schon in R2), ohne dass
+  sich am Rest etwas ändert.
+
+## 5a. Die Grenzen des kostenlosen Cloudflare-Tarifs
+
+Stand der Cloudflare-Dokumentation vom 2026-11-15. Alle Tageslimits gelten für das ganze Konto, werden um 00:00 UTC zurückgesetzt, und wer sie
+überschreitet, bekommt Fehler statt Antworten (D1 erzwingt das seit dem 2026-09-01).
+
+| Grenze (je Tag) | Wert | Was sie bei uns verbraucht | Antwort der Architektur |
+| --- | --- | --- | --- |
+| Zeilen geschrieben, Durable Objects | 100 000 | jede Änderung im Akteur; ein Index zählt als weitere Zeile | eine Zeile je Takt statt mehrerer je Markierung, keine Indexe, Sichern in wenigen Blöcken |
+| Zeilen gelesen, Durable Objects | 5 Mio. | Aufwachen, Schnappschuss, Aufholen | Blöcke statt Zeilen: ein Gebiet mit 5 000 Markierungen sind wenige Zeilen |
+| Wache Zeit, Durable Objects | 13 000 GB-s (rund 28 Stunden bei 128 MB) | jede Sekunde, in der ein Akteur im Speicher ist | WebSocket-Hibernation, Takt statt Dauerbetrieb, keine Timer, die wach halten |
+| Anfragen, Worker und Durable Objects | je 100 000 | HTTP-Aufrufe; 20 eingehende WebSocket-Nachrichten zählen als eine Anfrage | Sync über den WebSocket, die App selbst kommt als statische Datei (zählt nicht) |
+| Rechenzeit je Anfrage | 10 ms | alles, was der Worker rechnet | Ableiten auf dem Gerät, Binärblöcke statt JSON-Bäume, träges Laden |
+| Zeilen geschrieben, D1 | 100 000 | Anmelden, Einladen, Grants, Audit | keine Schreibzugriffe im Normalbetrieb einer Sitzung; „zuletzt gesehen“ höchstens einmal am Tag |
+| R2 | 10 GB, 1 Mio. Schreib- und 10 Mio. Lesezugriffe im Monat | Kartenzellen | einmal hochladen, auf dem Gerät für immer cachen |
+| Größe des Workers | 3 MB gepackt | das Wasm des Rand-Workers | schlanker Rand ohne Engine; wird beim Bau gemessen |
+
+Was das an Last trägt, grob gerechnet und noch nicht gemessen: Bei 4 s Takt schreibt eine den ganzen Tag (8 Stunden) durchgehend aktive Aktion
+rund 7 200 Zeilen, gleich wie viele Geräte und Markierungen es sind. Das heutige Modell aus Version 6 schreibt je erledigtem Haus vier Zeilen
+(Markierung, zwei Indexe, Log) und je Befehl zwei weitere (`schema.rs`); 50 000 Markierungen an einem Tag sind rund 200 000 Zeilen, das
+Doppelte des Limits für das ganze Konto. Die engste Grenze ist
+dann die wache Zeit: eine durchgehend aktive Aktion hält ihren Akteur wach, und 28 Stunden am Tag reichen für etwa drei solche Aktionen
+gleichzeitig (angenommen, er schläft bei 4 s Takt zwischen den Schlägen nicht ein; siehe Risiko 6). Dafür ist der Takt der Stellhebel: ein
+längerer Takt lässt den Akteur zwischen den Schlägen schlafen.
+
+Offen ist, ob die 10 ms auch für eine einzelne Anfrage an ein Durable Object gelten; die Dokumentation sagt es nicht eindeutig. Ich plane, als
+gälten sie.
 
 ## 6. Crates
 
@@ -134,12 +180,12 @@ Neuer Arbeitsbereich `fm/`. Drei Ringe; ein Test liest `cargo metadata` und schl
 | 0 | `fm-rights` | `decide`, Rollen, Bereiche, Grants | aus `identity`, ohne Kryptografie |
 | 0 | `fm-protocol` | Befehle, Ereignisse, Antworten, Rahmen, Seiten | aus `protocol`, erweitert |
 | 0 | `fm-area`, `fm-search`, `fm-diag` | Geometrie, Suche, Diagnose | unverändert übernommen |
-| 1 Maschinen | `fm-aktion` | Server: Protokoll, Tabellen, Zuschnitt, Live-Kanal, Verdichten; über `Sql` | aus `aktion` + Live-Kanal aus `server` |
+| 1 Maschinen | `fm-aktion` | Server: Schreibgruppen, Log, Blätter, Sichern, Zuschnitt, Live-Kanal; über `Journal` | neu auf dem geteilten Kern; Regeln und Tests aus `aktion`, Live-Kanal aus `server` |
 | 1 | `fm-client` | Gerät: Kopie, Ausgang, Sync-Sitzung, Speicherplan, Ansichtsmodelle; über `Host` | neu |
-| 1 | `fm-streets` | Ableitung, Kacheln, Route, Lasso | aus `engine`, ohne C-Schnittstelle |
+| 1 | `fm-streets` | Ableitung, Kacheln, Route, Lasso (läuft nur auf dem Gerät) | aus `engine`, ohne C-Schnittstelle |
 | 1 | `fm-maps` | Raster, Quelle lesen, Zellenformat | aus `pack` |
 | 1 | `fm-directory` | Personen, Sitzungen, Einladungen, Grants, Audit, Anmeldemittel; über `Db` | aus `server/directory`, `auth` und der Kryptografie von `identity` |
-| 2 Wirte | `fm-edge` | Cloudflare: Rand-Worker, `AktionObject`, D1, R2 | aus `server` |
+| 2 Wirte | `fm-edge` | Cloudflare: Rand-Worker, `AktionObject`, D1, R2; ohne Engine | aus `server` |
 | 2 | `fm-core` | Browser-Worker: IndexedDB, WebSocket, Abrufe; trägt `fm-client`, `fm-streets`, `fm-search` | neu |
 | 2 | `fm-app` | Leptos-Oberfläche und MapLibre-Brücke | Ansichten aus `web`, Datenanschluss neu |
 | Test | `fm-sim` | deterministische Simulation des ganzen Systems | neu; Vorlage `aktion/tests/support/mirror.rs` |
@@ -153,7 +199,8 @@ wird beim Umzug der Engine geprüft), `clippy -D warnings`, keine Rechte in SQL.
 
 ## 7. Was bewusst so bleibt
 
-- Ein Durable Object je Aktion mit eigenem SQLite, D1 nur als Verzeichnis. Gemessen und in workerd geprüft; es gibt keinen Grund, das zu ändern.
+- Ein Durable Object je Aktion mit eigenem SQLite, D1 nur als Verzeichnis. In workerd geprüft; es gibt keinen Grund, das zu ändern. Was sich
+  ändert, ist die Form des Speichers darin (§4.1).
 - `decide` als einzige Rechte-Stelle, das Protokoll als Log mit lückenloser Nummer, Befehle alles-oder-nichts mit Befehls-Id.
 - Sitzungen, Einladungen, Passkeys, TOTP, Widerruf mit Schließen offener Verbindungen (Plan 061 §3, §12).
 - Leptos und MapLibre. Eine Karte ganz in Rust gibt es für Telefone nicht in brauchbarer Reife; MapLibre bleibt das eine fremde Bauteil.
@@ -169,7 +216,8 @@ Jeder Schritt endet mit einem Beweis, nicht mit einer Behauptung.
    Rahmen gehen verloren oder kommen doppelt, das Gerät stürzt an jeder Stelle ab. Am Ende zeigt jedes Gerät genau, was seine Rechte erlauben,
    und keine als gespeichert gezeigte Änderung fehlt. Absichtlich eingebaute Fehler müssen gefunden werden.
 3. **Wirte.** `fm-edge` und `fm-core`. Beweis: Abläufe in workerd mit echtem Durable Object und im Headless-Browser mit echtem IndexedDB.
-4. **Karte.** Zellen, R2, Anheften, Engine als Crate. Beweis: dichteste Zelle (Innenstadt) im Worker innerhalb von Speicher und Rechenzeit; gemessen.
+4. **Karte.** Zellen, R2, Anheften, Engine als Crate im Kern-Worker. Beweis: dichteste Zelle (Innenstadt) im Headless-Browser abgeleitet und
+   gemessen; dieselben Rohdaten ergeben dieselben Bytes (sonst wäre der Name nach Inhalt wertlos).
 5. **Oberfläche.** `fm-app` auf Ansichtsmodellen. Beweis: Browser-Abläufe je Rolle.
 6. **Aufräumen und Unstable.** Alten Arbeitsbereich löschen; Deploy auf Unstable erst nach Freigabe des Eigentümers, dann Messung auf echten Geräten.
 
@@ -184,15 +232,21 @@ Jeder Schritt endet mit einem Beweis, nicht mit einer Behauptung.
 | Tests prüfen wirklich | je Regel ein absichtlich eingebauter Fehler, der einen Test rot macht |
 | Gesten bleiben flüssig | nichts Schweres auf dem Haupt-Thread; Messung auf einem Mittelklasse-Telefon (Ziel: Antippen bis Farbe unter einem Bild) |
 | Größe spielt keine Rolle | Übersicht ohne Markierungen; Gebiete laden nach Bedarf; Messung mit 10, 1 000 und 100 000 Häusern |
+| Der kostenlose Tarif brennt nicht durch | der Akteur zählt im Test geschriebene und gelesene Zeilen; ein Test hält die Zahlen je Takt und je Aufwachen fest und wird rot, wenn sie steigen |
 
 Zahlen für Ladezeit, Größe der App und Live-Verzögerung setze ich erst fest, wenn die ersten Messungen da sind; erfundene Ziele wären wertlos.
 
 ## 10. Risiken, offen benannt
 
-1. **Ableiten im Worker.** Eine dichte Zelle liefert viel JSON; heute wird es als allgemeiner Baum gelesen (mehrfacher Speicherbedarf). Nötig ist
-   typisiertes Lesen. Ob die dichteste Zelle in 128 MB und die Rechenzeit passt, ist nicht gemessen. Ausweg: kleinere Zellen oder Ableiten vorab.
+1. **Rechenzeit im Worker.** 10 ms sind wenig für Passwortprüfung und Passkey-Signaturen; ob das im kostenlosen Tarif hält, zeigt erst Unstable
+   (lokal wird das Limit nicht erzwungen). Ausweg: die Kryptografie der Plattform benutzen statt eigener in Wasm.
 2. **Zwei Wasm-Module im Browser** (Oberfläche und Kern). Das ist heute schon so (App und Engine); die Gesamtgröße ist nicht gemessen.
-3. **Umbau des Akteurs.** Er ist das am besten getestete Stück. Die Regeln werden herausgelöst, nicht neu erfunden, und die vorhandenen Tests
-   (Szenarien, Fehlerinjektion, Eigenschaften) ziehen mit um und müssen danach unverändert grün sein.
+3. **Neubau des Akteurs.** Der heutige ist das am besten getestete Stück. Seine Regeln und Testfälle (Szenarien je Rolle und Angriff,
+   Fehlerinjektion, Eigenschaften) ziehen um; die Tests, die SQL-Tabellen vergleichen, werden auf den neuen Speicher umgeschrieben. Bis der
+   neue Akteur jeden dieser Fälle besteht, gilt der alte als Maßstab.
 4. **Echte Geräte.** Alles bis Schritt 5 ist nur in der Sandbox prüfbar (nativ, workerd, Headless-Chromium). iOS-Verhalten (Speicher, Schlafen
    der PWA) zeigt erst Unstable.
+5. **Ableiten auf dem Telefon.** Eine dichte Zelle sind viele Megabyte Rohdaten über Mobilfunk. Gebiete legt meist die Leitung am großen Gerät
+   an; trotzdem muss es auf einem Telefon gehen. Nicht gemessen.
+6. **Wache Zeit.** Nach wie vielen Sekunden ohne Ereignis ein Akteur schläft, habe ich nicht nachlesen können (aus der Erinnerung rund 10 s).
+   Davon hängt ab, ab welchem Takt er zwischen den Schlägen schläft; messbar erst auf Unstable.
