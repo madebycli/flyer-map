@@ -1,0 +1,198 @@
+---
+status: gilt (Entwurf des Architekten; Auftrag des Eigentümers vom 2026-11-15: Architektur neu definieren, alles darf verworfen werden)
+supersedes: 061-flyer-map-6-reimagination.md (als Zielbild; die dort gebauten Teile sind hier bewertet und eingeordnet)
+---
+
+# Plan 062: Flyer Map 7, die Architektur
+
+Version 5 (TypeScript) ist fertig und bleibt unberührt in Produktion. Version 6 war zur Hälfte eine Übersetzung nach Rust. Version 7 ist kein
+weiterer Schritt auf diesem Weg, sondern der Neuanfang: ein Entwurf, in dem jede Regel genau einmal steht, das Gerät und der Server dieselbe
+Logik ausführen und das ganze System als Ganzes beweisbar ist. Der alte Code ist Steinbruch und Zweitmeinung, nicht Vorgabe.
+
+Die Vorgaben aus Plan 061 §0 gelten weiter (keine Migration, App zuerst, Passkeys/TOTP als Option, Rust außer MapLibre, Material 3,
+Produktion nie anfassen, Rechte entscheidet der Worker).
+
+## 1. Bilanz: was heute im Repo liegt
+
+Geprüft am Code, nicht an den Plänen.
+
+| Teil | Zeilen | Urteil | Begründung |
+| --- | --- | --- | --- |
+| `flyermap-identity` (Rechte, Einladungen, Anmeldemittel) | 1 587 | gut | eine reine Funktion `decide`; aber Rechte und Kryptografie in einem Crate: die App hängt beim Bauen an P-256 und CBOR, die nur der Server braucht |
+| `flyermap-protocol` + `flyermap-aktion` (Akteur) | 6 328 | gut | Protokoll als Log, alles-oder-nichts, Eigenschaftstests, Fehlerinjektion. Schwäche: die Regeln sind mit SQL-Abfragen verwoben (`cmd/gebiet.rs` fragt mitten in der Prüfung Tabellen ab); das Gerät kann sie deshalb nicht ausführen |
+| `flyermap-server` (Rand, Verzeichnis, DO-Hülle) | 5 697 | brauchbar | der Live-Kanal ist eine saubere Zustandsmaschine, liegt aber im Host-Crate; Kartendaten in D1 in 512-KB-Stücken sind ein Notbehelf (D1 ist kein Blob-Speicher) |
+| `flyermap-area`, `flyermap-search`, `flyermap-diag` | 5 078 | gut | rein, getestet, ohne Altlast |
+| `flyermap-engine`, `flyermap-pack` | 5 160 | Kern gut, Hülle alt | Ableitung, Kacheln, Route, Lasso sind richtig; die Anbindung ist eine handgeschriebene C-Schnittstelle mit `unsafe` und einem JS-Worker, weil die Engine für die TypeScript-App gebaut wurde |
+| `flyermap-core`, `flyermap-sync`, `flyermap-wire`, `flyermap-rights` | 3 532 | größtenteils verwerfen | Übersetzung des v5-Modells (Ops, Cursor, v5-Rechte); es gibt damit zwei Rechte-Crates und zwei Protokoll-Crates. Aus `core` bleiben Schlüssel, Zustand und Uhr |
+| `flyermap-worker` | 3 366 | verwerfen | die v5-Schnittstelle in Rust; nur als Brücke gedacht |
+| `flyermap-web` | 15 548 | Ansichten gut, Datenanschluss falsch | Speicher, Sync und Netz (12 Dateien) sind das v5-Modell; keine Datei benutzt `flyermap-protocol`, die App kann den neuen Server also nicht ansprechen. Zustand und Sync laufen auf dem Haupt-Thread, die Engine hält eine zweite Kopie der Zustände |
+
+Der Bruch in einem Satz: **der Server wurde neu gedacht, das Gerät nicht**, und beide teilen keine Logik außer `decide`. Als Ganzes ist das
+keine gute Architektur, obwohl einzelne Teile gut sind. Eine Note vergebe ich nicht nach Gefühl; §9 sagt, woran „10 von 10“ gemessen wird.
+
+## 2. Die Leitsätze von Version 7
+
+1. **Eine Aktion ist ein Protokoll.** Der Zustand einer Aktion ist allein die Folge ihrer nummerierten Ereignisse. Der Server ordnet sie, jedes
+   Gerät ist eine Kopie, die dieselben Ereignisse in derselben Reihenfolge anwendet.
+2. **Eine Logik, zwei Wirte.** Regeln (`decide`, `judge`, `apply`) sind reine Funktionen über einfachen Werten in einem geteilten Kern. Server und
+   Gerät rufen denselben Code. Was das Gerät vorab zeigt, ist deshalb genau das, was der Server entscheiden wird, solange beide denselben Stand haben.
+3. **Kerne ohne Ein-/Ausgabe, dünne Wirte.** Jede Zustandsmaschine (Akteur, Live-Kanal, Gerät, Sync) bekommt Ereignisse und gibt Anweisungen
+   zurück. Uhr, Zufall, Netz, Speicher kommen von außen. Nur die Wirte kennen Cloudflare oder den Browser, und sie enthalten keine Entscheidungen.
+4. **Das ganze System ist im Test ein Programm.** Weil alle Kerne ohne Ein-/Ausgabe sind, laufen viele Geräte, der Akteur und ein fehlerhaftes
+   Netz in einem einzigen deterministischen Prozess (Simulation mit Startwert). Fehler sind wiederholbar, nicht „manchmal“.
+5. **Die Oberfläche ist nur Ansicht.** Daten, Sync, Straßennetz und Suche leben in einem Kern-Worker; der Haupt-Thread zeichnet und nimmt
+   Gesten an. Nichts Schweres blockiert je eine Geste.
+6. **Abgeleitetes wird einmal abgeleitet und nach Inhalt benannt.** Kartendaten sind unveränderliche Stücke; welche Stücke eine Aktion benutzt,
+   steht in ihrem Protokoll, damit alle dieselben Häuser sehen.
+7. **Rechte, die aus dem Zustand folgen, sind Regeln und keine Datensätze.** Wer ein Abholgebiet übernommen hat, darf darin markieren, weil
+   `decide` das am Zustand sieht, nicht weil irgendwo ein zweiter Datensatz angelegt wurde.
+
+## 3. Laufzeitbild
+
+```
+Gerät                                                Cloudflare
+┌────────────── Haupt-Thread ──────────────┐         ┌────────── Rand-Worker (ohne Zustand) ──────────┐
+│ fm-app: Leptos-Oberfläche, MapLibre      │         │ App ausliefern · Anmelden · Verzeichnis (D1)   │
+└──────▲──────────────────┬────────────────┘         │ Kartenzellen (R2) · Tor zum Akteur             │
+   Ansichten          Absichten                      └──────────────────────┬─────────────────────────┘
+┌──────┴──────────────────▼── Kern-Worker ─┐  ein WebSocket je Aktion  ┌────▼──── AktionObject (je Aktion) ──┐
+│ fm-client: Kopie, Ausgang, Sync          │◄─────────────────────────►│ fm-aktion: Protokoll, Tabellen,     │
+│ fm-streets (Netz, Kacheln, Route, Lasso) │   HTTP: Start, Seiten,    │ Live-Kanal (SQLite im Durable Object)│
+│ fm-search · IndexedDB · Cache            │   Ausweichweg             └──────────────────────────────────────┘
+└──────────────────────────────────────────┘
+```
+
+Der Rand-Worker bleibt ohne Zustand und prüft jede Anfrage gegen das Verzeichnis. Das Durable Object ist von außen nicht erreichbar; es bekommt
+vom Rand, wer anfragt und mit welchen Grants (wie in 6 gebaut und in workerd geprüft).
+
+## 4. Daten und Sync
+
+### 4.1 Der geteilte Kern
+
+- **Welt** (Gruppen, Gebiete, Läufe, Kartenverweise): klein, einige hundert Dinge. Sie liegt im Speicher, auf dem Gerät und im Durable Object
+  (beim Aufwachen aus wenigen Zeilen geladen). `judge(welt, zugriff, befehl) -> Ereignisse | Grund` und `apply(welt, ereignis)` sind rein und
+  für beide Seiten **derselbe Code**. Das ersetzt die mit SQL verwobenen Prüfungen des heutigen Akteurs.
+- **Markierungen und Notizen**: viele (zehntausende). Jede ist ein Register „neuester Stempel gewinnt“ (HLC: Zeit, Zähler, Gerät). Die
+  Vergleichsfunktion ist geteilt; der Server liest und schreibt sie zeilenweise in SQLite (nie alle im Speicher: ein Durable Object schläft oft
+  ein, und 100 000 Zeilen bei jedem Aufwachen zu laden wäre langsam und teuer), das Gerät hält die geladenen Gebiete im Speicher.
+- **Rechte**: `decide(zugriff, handlung, ressource)` wie bisher, die einzige Stelle. Neu: die Ressource trägt, was der Zustand dazu sagt (wer das
+  Gebiet übernommen hat, ob der Lauf läuft). Damit entfällt die offene Baustelle aus 061 §12 („der Host vergibt Grants bei `Collected` und
+  `Join::Link`“) samt dem Fehlerfall, dass das Durable Object schon geschrieben hat und das Verzeichnis noch nicht.
+
+### 4.2 Das Gerät als Kopie
+
+```
+Ansicht = Bestätigt ⊕ Ausstehend
+```
+
+- **Bestätigt**: Welt und Markierungen bis zur Protokollnummer `n`, so wie der Server sie diesem Gerät zeigt.
+- **Ausstehend**: die eigenen Befehle, die der Server noch nicht beantwortet hat (der Ausgang), jeder mit einer Befehls-Id. Derselbe Befehl
+  zweimal gesendet geschieht einmal.
+- **Ansicht**: `apply` der ausstehenden Befehle auf den bestätigten Stand. Für Markierungen ist das je Schlüssel der neuere Stempel; für die Welt
+  läuft `judge` lokal, und ein Befehl, den der neue bestätigte Stand nicht mehr erlaubt, fällt sichtbar heraus (mit dem Grund), statt still zu
+  verschwinden.
+- Ein Befehl verlässt den Ausgang erst, wenn die Antwort da ist **und** die Kopie die Protokollnummer der Antwort erreicht hat. So flackert
+  nichts zwischen „noch ausstehend“ und „schon bestätigt“.
+- **Speichern**: IndexedDB je Konto und Aktion. Der Ausgang wird bei jeder Änderung sofort geschrieben, der bestätigte Stand in Eimern je
+  Gebiet, nur die geänderten. Ein Abbruch an beliebiger Stelle darf nichts kosten, was dem Nutzer als gespeichert gezeigt wurde.
+- **Ein Schreiber je Gerät**: der HLC-Stempel enthält die Geräte-Id; zwei Tabs mit derselben Id würden gleiche Stempel für verschiedene
+  Änderungen erzeugen. Der Kern-Worker hält deshalb eine Web-Lock; ein zweiter Tab zeigt „hier übernehmen“.
+
+### 4.3 Der Weg zum Server
+
+- **Ein geordneter Kanal je Aktion** (WebSocket): Befehle hin, Antworten und Ereignisse zurück, dazu Flüchtiges (Anwesenheit, Fortschritt je
+  Gebiet). HTTP nur für den Start (Schnappschuss der Welt, Markierungen seitenweise und je Gebiet nach Bedarf) und als Ausweichweg, wenn ein
+  Netz keine WebSockets durchlässt.
+- **Aufholen**: nach einer Unterbrechung ab Nummer `n`. Liegt `n` hinter der verdichteten Stelle, kommt `Resync`.
+- **Rechtewechsel**: ändert ein Befehl, wer was sehen darf, bekommen genau die Verbindungen ein `Resync`, deren sichtbare Gebiete sich geändert
+  haben (heute: alle).
+- **Fortschritt ohne Laden**: der Akteur zählt je Gebiet nach Zustand mit und schickt die Zahlen als flüchtigen Rahmen. Die Übersicht einer
+  Aktion mit 100 000 Häusern braucht damit keine einzige Markierung (Lücke aus Plan 054).
+- **Format**: JSON über serde, in jedem Rahmen die Protokollversion; neue Felder sind verträglich. Ein Binärformat erst nach Messung, denn der
+  gespeicherte Ausgang eines Geräts muss auch die nächste App-Version noch lesen können.
+
+## 5. Karte
+
+- **Zellen statt Gebietspakete.** Ein festes Raster über der Welt (wie heute für große Gebiete, künftig für alle). Eine Zelle hängt nicht vom
+  Umriss ab; benachbarte Gebiete und andere Aktionen teilen sie.
+- **Auf dem Server einmal abgeleitet.** Die Engine ist ein Rust-Crate und wird in den Worker gelinkt: Rohdaten holen, Straßennetz und Häuser
+  ableiten, binär speichern. Das Gerät lädt Fertiges und rechnet nur noch, was lokal sein muss (Kacheln, Route, Lasso, Suche).
+- **R2, nach Inhalt benannt.** `cells/<hash>` ist unveränderlich und für immer cachebar; ein kleines Verzeichnis (Zelle → Hash, Stand) liegt in D1.
+  Die D1-Stücktabellen aus 6 entfallen.
+- **Im Protokoll angeheftet.** Welche Zellen-Hashes ein Gebiet benutzt, ist ein Ereignis der Aktion. Alle Geräte sehen dieselben Häuser, und
+  „Karte aktualisieren“ ist ein Befehl, der für alle zugleich gilt. Die Zahl der Häuser je Gebiet entsteht dabei auf dem Server.
+- **Quelle austauschbar.** Heute Overpass (ein Abruf je Zelle, höchstens einer je Minute); später ein vorab verarbeiteter Länderauszug, ohne
+  dass sich darüber etwas ändert.
+
+## 6. Crates
+
+Neuer Arbeitsbereich `fm/`. Drei Ringe; ein Test liest `cargo metadata` und schlägt fehl, wenn ein Ring nach außen greift.
+
+| Ring | Crate | Aufgabe | Herkunft |
+| --- | --- | --- | --- |
+| 0 rein | `fm-domain` | Ids, Schlüssel, Zustand, HLC, Welt, `judge`, `apply`, Grenzen | neu; Typen aus `core` und `protocol`, Regeln aus `aktion` herausgelöst |
+| 0 | `fm-rights` | `decide`, Rollen, Bereiche, Grants | aus `identity`, ohne Kryptografie |
+| 0 | `fm-protocol` | Befehle, Ereignisse, Antworten, Rahmen, Seiten | aus `protocol`, erweitert |
+| 0 | `fm-area`, `fm-search`, `fm-diag` | Geometrie, Suche, Diagnose | unverändert übernommen |
+| 1 Maschinen | `fm-aktion` | Server: Protokoll, Tabellen, Zuschnitt, Live-Kanal, Verdichten; über `Sql` | aus `aktion` + Live-Kanal aus `server` |
+| 1 | `fm-client` | Gerät: Kopie, Ausgang, Sync-Sitzung, Speicherplan, Ansichtsmodelle; über `Host` | neu |
+| 1 | `fm-streets` | Ableitung, Kacheln, Route, Lasso | aus `engine`, ohne C-Schnittstelle |
+| 1 | `fm-maps` | Raster, Quelle lesen, Zellenformat | aus `pack` |
+| 1 | `fm-directory` | Personen, Sitzungen, Einladungen, Grants, Audit, Anmeldemittel; über `Db` | aus `server/directory`, `auth` und der Kryptografie von `identity` |
+| 2 Wirte | `fm-edge` | Cloudflare: Rand-Worker, `AktionObject`, D1, R2 | aus `server` |
+| 2 | `fm-core` | Browser-Worker: IndexedDB, WebSocket, Abrufe; trägt `fm-client`, `fm-streets`, `fm-search` | neu |
+| 2 | `fm-app` | Leptos-Oberfläche und MapLibre-Brücke | Ansichten aus `web`, Datenanschluss neu |
+| Test | `fm-sim` | deterministische Simulation des ganzen Systems | neu; Vorlage `aktion/tests/support/mirror.rs` |
+
+Es entfallen ersatzlos: `flyermap-worker`, `flyermap-wire`, `flyermap-rights`, `flyermap-sync`, der Gerätespeicher in `flyermap-core`, die
+v5-Anbindung der App, `engine/abi.rs` mit `engine-worker.js`. Der alte Arbeitsbereich `flyermap-rs/` bleibt bis zum Umschalten als Vorlage
+stehen und wird dann gelöscht; gut befundene Crates werden bis dahin per Pfad eingebunden, nicht kopiert.
+
+Regeln: Dateien höchstens 300 Zeilen (hart 500), `unsafe` im ganzen Arbeitsbereich verboten (mit der C-Schnittstelle fällt der letzte Grund weg;
+wird beim Umzug der Engine geprüft), `clippy -D warnings`, keine Rechte in SQL.
+
+## 7. Was bewusst so bleibt
+
+- Ein Durable Object je Aktion mit eigenem SQLite, D1 nur als Verzeichnis. Gemessen und in workerd geprüft; es gibt keinen Grund, das zu ändern.
+- `decide` als einzige Rechte-Stelle, das Protokoll als Log mit lückenloser Nummer, Befehle alles-oder-nichts mit Befehls-Id.
+- Sitzungen, Einladungen, Passkeys, TOTP, Widerruf mit Schließen offener Verbindungen (Plan 061 §3, §12).
+- Leptos und MapLibre. Eine Karte ganz in Rust gibt es für Telefone nicht in brauchbarer Reife; MapLibre bleibt das eine fremde Bauteil.
+- Das Bedienkonzept aus Plan 061 §7 (Modusknopf, Schnellleiste, Befehlsleiste, Studio, Live-Streifen).
+
+## 8. Reihenfolge
+
+Jeder Schritt endet mit einem Beweis, nicht mit einer Behauptung.
+
+1. **Kern.** `fm-domain`, `fm-rights`, `fm-protocol` und der Ring-Test. Beweis: Eigenschaftstests für `judge`/`apply` (Wiedergabe ergibt denselben
+   Zustand; kein Ereignis ohne Recht).
+2. **Akteur und Gerät.** `fm-aktion` auf dem geteilten Kern, `fm-client`, `fm-sim`. Beweis: Simulation mit vielen Startwerten; Geräte fallen aus,
+   Rahmen gehen verloren oder kommen doppelt, das Gerät stürzt an jeder Stelle ab. Am Ende zeigt jedes Gerät genau, was seine Rechte erlauben,
+   und keine als gespeichert gezeigte Änderung fehlt. Absichtlich eingebaute Fehler müssen gefunden werden.
+3. **Wirte.** `fm-edge` und `fm-core`. Beweis: Abläufe in workerd mit echtem Durable Object und im Headless-Browser mit echtem IndexedDB.
+4. **Karte.** Zellen, R2, Anheften, Engine als Crate. Beweis: dichteste Zelle (Innenstadt) im Worker innerhalb von Speicher und Rechenzeit; gemessen.
+5. **Oberfläche.** `fm-app` auf Ansichtsmodellen. Beweis: Browser-Abläufe je Rolle.
+6. **Aufräumen und Unstable.** Alten Arbeitsbereich löschen; Deploy auf Unstable erst nach Freigabe des Eigentümers, dann Messung auf echten Geräten.
+
+## 9. Woran „10 von 10“ gemessen wird
+
+| Eigenschaft | Nachweis |
+| --- | --- |
+| Jede Regel steht einmal | Ring-Test; keine Rechte- oder Fachregel in einem Wirt (Review-Regel, per Suche prüfbar) |
+| Geräte laufen nie auseinander | Simulation, feste und zufällige Startwerte, in der Prüfung jedes Commits |
+| Keine gezeigte Änderung geht verloren | Simulation mit Absturz an jeder Stelle; Browser-Test mit echtem Abbruch |
+| Niemand sieht oder ändert, was er nicht darf | Eigenschaftstests je Rolle und Angriff, auf dem Server und in der Simulation |
+| Tests prüfen wirklich | je Regel ein absichtlich eingebauter Fehler, der einen Test rot macht |
+| Gesten bleiben flüssig | nichts Schweres auf dem Haupt-Thread; Messung auf einem Mittelklasse-Telefon (Ziel: Antippen bis Farbe unter einem Bild) |
+| Größe spielt keine Rolle | Übersicht ohne Markierungen; Gebiete laden nach Bedarf; Messung mit 10, 1 000 und 100 000 Häusern |
+
+Zahlen für Ladezeit, Größe der App und Live-Verzögerung setze ich erst fest, wenn die ersten Messungen da sind; erfundene Ziele wären wertlos.
+
+## 10. Risiken, offen benannt
+
+1. **Ableiten im Worker.** Eine dichte Zelle liefert viel JSON; heute wird es als allgemeiner Baum gelesen (mehrfacher Speicherbedarf). Nötig ist
+   typisiertes Lesen. Ob die dichteste Zelle in 128 MB und die Rechenzeit passt, ist nicht gemessen. Ausweg: kleinere Zellen oder Ableiten vorab.
+2. **Zwei Wasm-Module im Browser** (Oberfläche und Kern). Das ist heute schon so (App und Engine); die Gesamtgröße ist nicht gemessen.
+3. **Umbau des Akteurs.** Er ist das am besten getestete Stück. Die Regeln werden herausgelöst, nicht neu erfunden, und die vorhandenen Tests
+   (Szenarien, Fehlerinjektion, Eigenschaften) ziehen mit um und müssen danach unverändert grün sein.
+4. **Echte Geräte.** Alles bis Schritt 5 ist nur in der Sandbox prüfbar (nativ, workerd, Headless-Chromium). iOS-Verhalten (Speicher, Schlafen
+   der PWA) zeigt erst Unstable.
