@@ -1,0 +1,2 @@
+# crate ring
+fm-rights 0

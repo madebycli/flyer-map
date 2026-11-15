@@ -1,5 +1,5 @@
 //! The rights model as scenarios (one per role and attack) and as properties over random grant sets (fixed seed).
-use flyermap_identity::{
+use fm_rights::{
     decide, may_enter, may_grant, AccessSet, Action, AktionId, Art, Capability, Decision, Denial, GebietId, Grant, GruppeId, OrgId, Resource, Role, Scope,
 };
 

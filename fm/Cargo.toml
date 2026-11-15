@@ -1,0 +1,32 @@
+# Flyer Map 7 (Plan 062). Three rings; a crate may only depend on crates of its own ring or of a ring before it, and only the hosts (ring 2) may
+# touch a platform. `rings.txt` says which crate is in which ring, `scripts/fm-rings.sh` checks it.
+#
+#   ring 0  pure values and rules: no I/O, no clock, no randomness of their own
+#   ring 1  state machines: events in, instructions out; storage, time and network come in through traits
+#   ring 2  hosts: Cloudflare and the browser; no decisions
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "UNLICENSED"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

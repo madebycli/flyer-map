@@ -2,10 +2,11 @@
 name = "flyermap-identity"
 version.workspace = true
 edition.workspace = true
-description = "Who may do what, and how people prove who they are: roles, scopes, grants, the one decision function, invite codes, session tokens, TOTP and passkeys. Pure: no database, no clock, no randomness of its own."
+description = "How people prove who they are: invite codes, session tokens, TOTP, passkeys, recovery codes. The rights come from fm-rights. Pure: no database, no clock, no randomness of its own."
 publish.workspace = true
 
 [dependencies]
+fm-rights = { path = "../../../fm/crates/fm-rights" }
 serde.workspace = true
 sha2 = "0.10"
 hmac = "0.12"

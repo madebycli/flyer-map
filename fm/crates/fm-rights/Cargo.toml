@@ -1,0 +1,12 @@
+[package]
+name = "fm-rights"
+version.workspace = true
+edition.workspace = true
+description = "Who may do what, where: roles, scopes, grants and the one decision function. Pure: no database, no clock, no cryptography."
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

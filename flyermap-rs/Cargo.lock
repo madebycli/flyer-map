@@ -653,6 +653,7 @@ name = "flyermap-identity"
 version = "0.1.0"
 dependencies = [
  "ciborium",
+ "fm-rights",
  "hmac",
  "p256",
  "rand_core",
@@ -800,6 +801,13 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "worker",
+]
+
+[[package]]
+name = "fm-rights"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
