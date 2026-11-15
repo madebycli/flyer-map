@@ -1,0 +1,16 @@
+[package]
+name = "fm-domain"
+version.workspace = true
+edition.workspace = true
+description = "What an Aktion is: its things, the events that change them and what each event means. The same code on the server and on every device. Pure: no I/O, no clock, no randomness."
+publish.workspace = true
+
+[dependencies]
+fm-rights = { path = "../fm-rights" }
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

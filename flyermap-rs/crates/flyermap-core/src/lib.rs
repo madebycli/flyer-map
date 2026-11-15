@@ -3,19 +3,20 @@
 //!
 //! Layout: `status`, `key`, `clock`, `op` are the vocabulary; `overlay`, `outbox`, `conflict`, `changes` are the parts of the store;
 //! `store` composes them and `persisted` is what survives a restart; `progress` counts houses and metres.
+//!
+//! The vocabulary (`status`, `key`, `clock`) is the crate `fm-domain` of Flyer Map 7 (Plan 062), passed on from here so that there is one copy.
 pub mod changes;
 pub mod check;
-pub mod clock;
 pub mod conflict;
-pub mod key;
 pub mod note;
 pub mod op;
 pub mod outbox;
 pub mod overlay;
 pub mod persisted;
 pub mod progress;
-pub mod status;
 pub mod store;
+
+pub use fm_domain::{clock, key, status};
 
 pub use changes::Changes;
 pub use clock::{decode_clock, encode_clock, ClockState, OpId};

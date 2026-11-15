@@ -6,6 +6,7 @@ description = "Pure domain of Verteil-Flyer: clock, status, keys, operations, la
 publish.workspace = true
 
 [dependencies]
+fm-domain = { path = "../../../fm/crates/fm-domain" }
 serde.workspace = true
 
 [dev-dependencies]

@@ -1,2 +1,3 @@
 # crate ring
 fm-rights 0
+fm-domain 0

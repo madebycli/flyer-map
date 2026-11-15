@@ -611,6 +611,7 @@ version = "0.1.0"
 name = "flyermap-core"
 version = "0.1.0"
 dependencies = [
+ "fm-domain",
  "serde",
  "serde_json",
 ]
@@ -801,6 +802,14 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "worker",
+]
+
+[[package]]
+name = "fm-domain"
+version = "0.1.0"
+dependencies = [
+ "fm-rights",
+ "serde",
 ]
 
 [[package]]
