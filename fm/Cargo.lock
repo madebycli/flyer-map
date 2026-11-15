@@ -7,11 +7,33 @@ name = "flyermap-area"
 version = "0.1.0"
 
 [[package]]
+name = "fm-aktion"
+version = "0.1.0"
+dependencies = [
+ "fm-domain",
+ "fm-protocol",
+ "fm-rights",
+ "fm-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fm-domain"
 version = "0.1.0"
 dependencies = [
  "flyermap-area",
  "fm-rights",
+ "fm-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fm-protocol"
+version = "0.1.0"
+dependencies = [
+ "fm-domain",
  "serde",
  "serde_json",
 ]
@@ -21,6 +43,14 @@ name = "fm-rights"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "fm-testkit"
+version = "0.1.0"
+dependencies = [
+ "fm-domain",
+ "fm-rights",
 ]
 
 [[package]]

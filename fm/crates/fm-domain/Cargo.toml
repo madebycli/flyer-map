@@ -12,6 +12,7 @@ flyermap-area = { path = "../../../flyermap-rs/crates/flyermap-area" }
 serde.workspace = true
 
 [dev-dependencies]
+fm-testkit = { path = "../fm-testkit" }
 serde_json.workspace = true
 
 [lints]

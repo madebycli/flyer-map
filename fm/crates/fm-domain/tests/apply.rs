@@ -6,26 +6,8 @@ use fm_domain::{
     Art, Collected, Entry, Event, Gebiet, GebietId, Gruppe, GruppeId, Join, Key, Lauf, LaufId, LaufStatus, Mark, NoteId, Notiz, OpId, Sheet, Status, Tally,
     World,
 };
+use fm_testkit::Rng;
 use std::collections::BTreeMap;
-
-/// xorshift64*: small, fixed, good enough to shuffle.
-struct Rng(u64);
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    }
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n as u64) as usize
-    }
-    fn shuffle<T>(&mut self, items: &mut [T]) {
-        for i in (1..items.len()).rev() {
-            items.swap(i, self.below(i + 1));
-        }
-    }
-}
 
 fn stamp(wall: u64, node: &str) -> OpId {
     encode_clock(&ClockState { wall, counter: 0, node: node.to_string() })

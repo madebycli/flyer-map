@@ -82,7 +82,10 @@ vom Rand, wer anfragt und mit welchen Grants (wie in 6 gebaut und in workerd gep
   Ereignissen dieses Takts als Binärblock. `blatt`: der Stand eines Gebiets als Binärblock in Teilen, geschrieben nur beim Sichern. `welt`: die
   Welt und die Zähler je Gebiet, ebenfalls beim Sichern. Beim Aufwachen liest der Akteur die Welt, die wenigen Log-Zeilen seit dem letzten
   Sichern und die Blätter der Gebiete, die darin vorkommen. Gesichert wird, wenn sich genug angesammelt hat und bevor der Akteur lange ruht.
-  Es gibt keine Zeile je Markierung, keine Indexe und keine Regeln in SQL; der Speicher ist ein schmaler Trait (`Journal`).
+  Es gibt keine Zeile je Markierung, keine Indexe und keine Regeln in SQL; der Speicher ist ein schmaler Trait (`Journal`). Gebaut ist es so:
+  eine einzige Tabelle aus Namen und Block; das Log ist ein Ring fester Größe (der neueste Takt überschreibt den ältesten, es wird nie eine
+  Zeile gelöscht), ein Blatt ist nach Schlüssel in Teile geschnitten, damit eine Änderung nur einen kleinen Block neu schreibt. Die Blöcke
+  sind zunächst kompaktes JSON; ein Binärformat erst nach Messung.
 - **Ein Blatt ist zugleich die Seite für das Gerät.** Wer ein Gebiet lesen darf, bekommt dessen Blatt-Teile unverändert und die Ereignisse
   danach; der Server muss dafür nichts umrechnen.
 - **Rechte**: `decide(zugriff, handlung, ressource)` wie bisher, die einzige Stelle. Neu: die Ressource trägt, was der Zustand dazu sagt (wer das
@@ -250,3 +253,23 @@ Zahlen für Ladezeit, Größe der App und Live-Verzögerung setze ich erst fest,
    an; trotzdem muss es auf einem Telefon gehen. Nicht gemessen.
 6. **Wache Zeit.** Nach wie vielen Sekunden ohne Ereignis ein Akteur schläft, habe ich nicht nachlesen können (aus der Erinnerung rund 10 s).
    Davon hängt ab, ab welchem Takt er zwischen den Schlägen schläft; messbar erst auf Unstable.
+
+## 11. Stand
+
+**Schritt 1, Kern: fertig.** `fm-rights`, `fm-domain` (Welt, Blatt, `apply`, alle Regeln als `judge`, `handle`), `fm-protocol`, der Ring-Test.
+Anders als in 6: Markierungen gehören zu einem Gebiet (seinem Blatt) statt in eine Tabelle für alles; wer ein Gebiet übernommen hat, arbeitet
+darin durch eine Regel über den Zustand; ein Entfernen bekommt je Eintrag den Stempel, der genau ihn schlägt (ein Test fand, dass ein einziger
+Stempel für ein ganzes Aufräumen bei einem Telefon mit vorgehender Uhr ehrliche Änderungen der nächsten Minuten verlieren lässt).
+
+**Schritt 2, Akteur: der Speicherteil ist fertig** (`fm-aktion`): Befehle werden zu einem Takt gesammelt, als eine Zeile geschrieben und erst
+danach beantwortet; scheitert das Schreiben, ist nichts geschehen. Gemessen im Test (nicht auf Cloudflare): 320 Markierungen einer einzelnen
+Person in 320 Takten sind 340 geschriebene Zeilen; ein Takt mit 200 Markierungen von drei Personen ist eine Zeile; ein Aufwachen mitten in
+der Arbeit liest drei Zeilen; in einem Gebiet mit 5 000 Markierungen schreibt eine weitere Markierung drei Zeilen.
+
+**Beweise bis hier:** 53 Tests im neuen Arbeitsbereich. Darunter: Markierungen enden in jeder Reihenfolge gleich; 3 000 zufällige Befehle mit
+Invarianten nach jedem und Wiedergabe am Ende; ein Speicherfehler an jeder einzelnen Stelle; zufällige Takte gegen den Akteur und gegen die
+bloßen Regeln mit Aufwachen und Fehlern dazwischen, Ergebnis nach jedem Takt gleich. 47 absichtlich eingebaute Fehler (7 in `apply`, 23 in den
+Regeln, 17 im Akteur) machten jeweils einen Test rot; einer zunächst nicht, der Test dafür wurde ergänzt.
+
+**Offen in Schritt 2:** der Live-Kanal (Verbindungen, Zuschnitt je Gerät, Anwesenheit, Fortschritt, Resync je Verbindung), das Gerät
+(`fm-client`) und die Simulation (`fm-sim`).

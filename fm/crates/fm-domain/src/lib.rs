@@ -9,6 +9,7 @@
 //!
 //! Everything here is pure. Time comes in as milliseconds, stamps come from the clock of whoever made the edit.
 mod answer;
+pub mod block;
 mod caller;
 pub mod clock;
 mod command;

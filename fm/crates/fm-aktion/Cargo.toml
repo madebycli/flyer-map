@@ -1,0 +1,19 @@
+[package]
+name = "fm-aktion"
+version.workspace = true
+edition.workspace = true
+description = "The server of one Aktion as a state machine: commands gathered into beats, one stored row per beat, the state saved in a few blocks, reads cut to the caller. No I/O but through the Journal trait."
+publish.workspace = true
+
+[dependencies]
+fm-domain = { path = "../fm-domain" }
+fm-protocol = { path = "../fm-protocol" }
+fm-rights = { path = "../fm-rights" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+fm-testkit = { path = "../fm-testkit" }
+
+[lints]
+workspace = true

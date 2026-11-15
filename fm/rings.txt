@@ -1,3 +1,6 @@
 # crate ring
 fm-rights 0
 fm-domain 0
+fm-protocol 0
+fm-testkit 0
+fm-aktion 1

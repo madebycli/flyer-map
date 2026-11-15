@@ -1,0 +1,16 @@
+[package]
+name = "fm-protocol"
+version.workspace = true
+edition.workspace = true
+description = "What a device and the server of an Aktion say to each other: the frames of the live channel, the snapshot, a sheet as it is sent, catching up. Types only."
+publish.workspace = true
+
+[dependencies]
+fm-domain = { path = "../fm-domain" }
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

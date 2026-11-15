@@ -1,0 +1,13 @@
+[package]
+name = "fm-testkit"
+version.workspace = true
+edition.workspace = true
+description = "For tests only: a small Aktion's people, places and common commands, and a fixed random source. Shared by the tests of the kernel, the server and the device."
+publish.workspace = true
+
+[dependencies]
+fm-domain = { path = "../fm-domain" }
+fm-rights = { path = "../fm-rights" }
+
+[lints]
+workspace = true
