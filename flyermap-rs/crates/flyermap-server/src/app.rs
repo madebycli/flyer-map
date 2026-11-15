@@ -118,6 +118,9 @@ impl<D: Db, A: Akteure> App<D, A> {
         match (found, method) {
             (Route::Akteur(_, Part::Live), _) => Err(fail(Code::InvalidRequest, "this is a WebSocket route")),
             (Route::Akteur(aktion, part), _) => akteur::forward(c, &self.akteure, &aktion, part).await,
+            (Route::GebietMap(aktion, gebiet), "GET") => maps::get(c, &self.akteure, &aktion, &gebiet).await,
+            (Route::GebietMap(aktion, gebiet), "POST") => maps::build_part(c, &self.akteure, &aktion, &gebiet).await,
+            (Route::MapPart(hash), "GET") => maps::part_bytes(c, &hash).await,
             (Route::Organisations, "POST") => accounts::create_organisation(c).await,
             (Route::SignInPassword, "POST") => sign_in::password(c).await,
             (Route::SignInPasskeyOptions, "POST") => passkeys::sign_in_options(c).await,

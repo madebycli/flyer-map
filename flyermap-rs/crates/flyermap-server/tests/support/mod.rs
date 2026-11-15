@@ -38,6 +38,14 @@ pub struct World {
     pub app: App<SqliteDb, LocalAkteure>,
     pub clock: Rc<Cell<u64>>,
     pub logs: Rc<RefCell<Vec<String>>>,
+    /// The map data source: answers given in order (status, body), and the queries it was asked.
+    pub source: Rc<RefCell<Source>>,
+}
+
+#[derive(Default)]
+pub struct Source {
+    pub answers: Vec<(u16, String)>,
+    pub asked: Vec<String>,
 }
 
 impl World {
@@ -82,7 +90,20 @@ impl World {
             Box::new(SoftKdf),
             &vars_from(vars),
         );
-        World { app: App::new(db, env).with_akteure(LocalAkteure::new(clock.clone())), clock, logs }
+        let source = Rc::new(RefCell::new(Source::default()));
+        let answers = source.clone();
+        let env = env.with_fetch(Box::new(move |out: flyermap_host::upstream::Outgoing| {
+            let mut s = answers.borrow_mut();
+            s.asked.push(out.body);
+            let next = if s.answers.is_empty() { None } else { Some(s.answers.remove(0)) };
+            Box::pin(async move {
+                match next {
+                    Some((status, body)) => Ok(flyermap_host::upstream::Incoming { status, body }),
+                    None => Err(flyermap_host::upstream::Failure::Unreachable),
+                }
+            })
+        }));
+        World { app: App::new(db, env).with_akteure(LocalAkteure::new(clock.clone())), clock, logs, source }
     }
 
     pub fn advance(&self, ms: u64) {

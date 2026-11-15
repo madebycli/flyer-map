@@ -47,6 +47,8 @@ pub enum Route {
     Aktionen,
     People(String),
     Akteur(String, Part),
+    GebietMap(String, String),
+    MapPart(String),
     Invites,
     Invite(String),
     InviteRedeem,
@@ -88,6 +90,8 @@ pub fn route(path: &str) -> Option<Route> {
         ["aktionen", a, "notes"] => Route::Akteur(id(a)?, Part::Notes),
         ["aktionen", a, "catchup"] => Route::Akteur(id(a)?, Part::Catchup),
         ["aktionen", a, "live"] => Route::Akteur(id(a)?, Part::Live),
+        ["aktionen", a, "gebiete", g, "map"] => Route::GebietMap(id(a)?, id(g)?),
+        ["maps", h] if h.len() == 32 && h.bytes().all(|b| b.is_ascii_hexdigit()) => Route::MapPart(h.to_string()),
         ["invites"] => Route::Invites,
         ["invites", "redeem"] => Route::InviteRedeem,
         ["invites", i] => Route::Invite(id(i)?),
@@ -126,6 +130,8 @@ impl Route {
             Route::Akteur(_, Part::Notes) => "/v6/aktionen/:id/notes",
             Route::Akteur(_, Part::Catchup) => "/v6/aktionen/:id/catchup",
             Route::Akteur(_, Part::Live) => "/v6/aktionen/:id/live",
+            Route::GebietMap(..) => "/v6/aktionen/:id/gebiete/:id/map",
+            Route::MapPart(_) => "/v6/maps/:hash",
             Route::Invites => "/v6/invites",
             Route::Invite(_) => "/v6/invites/:id",
             Route::InviteRedeem => "/v6/invites/redeem",
@@ -147,6 +153,9 @@ mod tests {
         assert_eq!(route("/v6/aktionen/a1/people"), Some(Route::People("a1".into())));
         assert_eq!(route("/v6/aktionen/a1/push"), Some(Route::Akteur("a1".into(), Part::Push)));
         assert_eq!(route("/v6/aktionen/a1/live"), Some(Route::Akteur("a1".into(), Part::Live)));
+        assert_eq!(route("/v6/aktionen/a1/gebiete/n1/map"), Some(Route::GebietMap("a1".into(), "n1".into())));
+        assert_eq!(route(&format!("/v6/maps/{}", "a".repeat(32))), Some(Route::MapPart("a".repeat(32))));
+        assert_eq!(route("/v6/maps/not-a-hash"), None);
         assert_eq!(route("/v6/devices/"), Some(Route::Devices), "a trailing slash is tolerated");
         for bad in ["/v5/me", "/v6/", "/v6/nope", "/v6/devices/a b", "/v6/aktionen/a1", "/v6/me/x/y"] {
             assert_eq!(route(bad), None, "{bad}");

@@ -17,6 +17,8 @@ pub struct Config {
     pub setup_key_sha256: Option<String>,
     /// 32 bytes (base64url) that seal TOTP secrets.
     pub seal_key: Option<String>,
+    /// The map data source (an Overpass interpreter); none: the public mirrors, one after the other.
+    pub overpass_url: Option<String>,
 }
 
 impl Config {
@@ -30,6 +32,7 @@ impl Config {
             open_signup: get("OPEN_SIGNUP").as_deref() == Some("1"),
             setup_key_sha256: get("SETUP_KEY_SHA256"),
             seal_key: get("SEAL_KEY"),
+            overpass_url: get("OVERPASS_URL"),
         }
     }
 }

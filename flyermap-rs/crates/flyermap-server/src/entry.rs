@@ -10,6 +10,9 @@ use flyermap_host::{
 };
 use worker::{event, Context, Date, Env as CfEnv, Response as CfResponse, Result};
 
+/// How long the map data source may take for one part.
+const SOURCE_LIMIT_MS: u64 = 25_000;
+
 #[event(fetch)]
 async fn fetch(mut req: worker::Request, cf: CfEnv, _ctx: Context) -> Result<CfResponse> {
     let request = request_of(&mut req).await?;
@@ -27,7 +30,8 @@ async fn fetch(mut req: worker::Request, cf: CfEnv, _ctx: Context) -> Result<CfR
         env_limiter(cf.clone()),
         Box::new(WebKdf),
         &env_vars(cf.clone()),
-    );
+    )
+    .with_fetch(flyermap_host::upstream::platform(SOURCE_LIMIT_MS));
     let app = App::new(D1Db(cf.d1("DB")?), env).with_akteure(DoAkteure { namespace: cf.durable_object("AKTION")? });
     #[cfg(feature = "probe")]
     if request.path() == "/__probe/atomic" {

@@ -4,6 +4,7 @@ pub mod akteur;
 pub mod aktionen;
 pub mod devices;
 pub mod invites;
+pub mod maps;
 pub mod passkeys;
 pub mod people;
 pub mod recovery;

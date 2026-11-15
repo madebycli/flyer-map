@@ -3,6 +3,7 @@ use crate::{config::Config, kdf::Kdf};
 use flyermap_host::{
     platform::{Limiter, Vars},
     rand::{base64url, uuid_v4},
+    upstream::{offline, Fetch},
 };
 
 pub struct Env {
@@ -17,6 +18,8 @@ pub struct Env {
     pub limit: Limiter,
     pub kdf: Box<dyn Kdf>,
     pub config: Config,
+    /// Requests to the map data source. Offline until the host gives one ([`Env::with_fetch`]).
+    pub fetch: Fetch,
 }
 
 impl Env {
@@ -29,7 +32,12 @@ impl Env {
         kdf: Box<dyn Kdf>,
         vars: &Vars,
     ) -> Env {
-        Env { now, random, log, new_id, limit, kdf, config: Config::from_vars(vars) }
+        Env { now, random, log, new_id, limit, kdf, config: Config::from_vars(vars), fetch: offline() }
+    }
+
+    pub fn with_fetch(mut self, fetch: Fetch) -> Env {
+        self.fetch = fetch;
+        self
     }
 
     pub fn now(&self) -> u64 {

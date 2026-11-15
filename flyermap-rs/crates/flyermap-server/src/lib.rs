@@ -17,10 +17,11 @@ pub mod error;
 pub mod kdf;
 #[cfg(target_arch = "wasm32")]
 mod kdf_web;
+pub mod maps;
 pub mod seal;
 
 pub use app::App;
 pub use env::Env;
 
-/// The directory schema, applied by tools and tests (`wrangler d1 migrations` uses the same file).
-pub const SCHEMA: &str = include_str!("../migrations/0001_directory.sql");
+/// The directory schema, applied by tools and tests (`wrangler d1 migrations` uses the same files).
+pub const SCHEMA: &str = concat!(include_str!("../migrations/0001_directory.sql"), "\n", include_str!("../migrations/0002_maps.sql"));

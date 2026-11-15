@@ -18,6 +18,8 @@ flyermap-host = { path = "../flyermap-host" }
 flyermap-identity = { path = "../flyermap-identity" }
 flyermap-aktion = { path = "../flyermap-aktion" }
 flyermap-protocol = { path = "../flyermap-protocol" }
+flyermap-pack = { path = "../flyermap-pack" }
+percent-encoding = "2"
 flyermap-diag = { path = "../flyermap-diag" }
 serde.workspace = true
 serde_json.workspace = true

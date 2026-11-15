@@ -81,6 +81,20 @@ is(setup.json.head, 4, 'four entries in the log');
 const snapshot = await call('GET', `/v6/aktionen/${aktion}/snapshot`, { cookie: owner });
 is([snapshot.json.gruppen.length, snapshot.json.gebiete.length, snapshot.json.head], [2, 2, 4], 'the snapshot has what was pushed');
 
+// 1b. the map of a Gebiet: one part, built once from the (made-up) map data source, then served by its name for ever
+const mapPath = `/v6/aktionen/${aktion}/gebiete/n1/map`;
+const empty = await call('GET', mapPath, { cookie: owner });
+is([empty.status, empty.json.parts, empty.json.complete], [200, 1, false], 'the map is one part and not built yet');
+const built = await call('POST', mapPath, { body: {}, cookie: owner });
+is([built.status, built.json.complete], [200, true], 'the map is built');
+const hash = built.json.ready[0].hash;
+const bytes = await fetch(`${base}/v6/maps/${hash}`, { headers: { cookie: owner } });
+const body = Buffer.from(await bytes.arrayBuffer());
+is([bytes.status, body.length], [200, built.json.ready[0].total_bytes], 'its bytes come back by their name');
+is(bytes.headers.get('cache-control'), 'private, max-age=31536000, immutable', 'and may be cached for ever');
+ok(body[0] === 0x1f && body[1] === 0x8b, 'gzip, as the engine on the device reads it');
+is((await call('POST', mapPath, { body: {}, cookie: owner })).status, 200, 'built already: no second request to the source');
+
 // 2. who gets in
 const guest = async (gruppe) => {
   const invite = await call('POST', '/v6/invites', { body: { role: 'member', scope: { kind: 'gruppe', org, aktion, gruppe } }, cookie: owner });
