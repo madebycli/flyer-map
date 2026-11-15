@@ -808,6 +808,7 @@ dependencies = [
 name = "fm-domain"
 version = "0.1.0"
 dependencies = [
+ "flyermap-area",
  "fm-rights",
  "serde",
 ]

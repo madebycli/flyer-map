@@ -3,9 +3,14 @@
 version = 4
 
 [[package]]
+name = "flyermap-area"
+version = "0.1.0"
+
+[[package]]
 name = "fm-domain"
 version = "0.1.0"
 dependencies = [
+ "flyermap-area",
  "fm-rights",
  "serde",
  "serde_json",
