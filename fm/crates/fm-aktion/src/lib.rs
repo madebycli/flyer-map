@@ -4,12 +4,14 @@
 //!
 //! The storage is a [`Journal`]. Nothing is stored per mark and nothing is ever deleted: the log is a ring, a sheet is a handful of parts.
 mod aktion;
+mod channel;
 mod journal;
 mod read;
 mod record;
 mod state;
 
 pub use aktion::{Aktion, Committed};
+pub use channel::{Channel, ConnState, Out};
 pub use journal::{log_key, sheet_key, Fault, Journal, MemJournal, WORLD};
 pub use read::SheetBytes;
 pub use state::OpenError;

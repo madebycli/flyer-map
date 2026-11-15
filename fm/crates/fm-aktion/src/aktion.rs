@@ -102,6 +102,11 @@ impl<J: Journal> Aktion<J> {
         live.filter(|g| cx.may(fm_rights::Action::Outline, g)).map(|g| (g.id.clone(), cx.may(fm_rights::Action::Read, g))).collect()
     }
 
+    /// How far a Gebiet is (live marks by status).
+    pub fn tally(&self, gebiet: &GebietId) -> fm_domain::Tally {
+        self.state.tally(gebiet)
+    }
+
     fn reload(&mut self) {
         match State::load(&mut self.journal, &self.frame, &self.config) {
             Ok(state) => {
