@@ -1,0 +1,73 @@
+/* Things that come over the content: the bottom sheet (on a wide screen: a side sheet), the dialog, the menu, the scrim behind them. */
+.scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity var(--fade); }
+.scrim.open { opacity: 1; pointer-events: auto; }
+
+.sheet {
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 50; display: flex; flex-direction: column;
+  max-height: calc(100dvh - var(--safe-top) - 3.5rem); margin-inline: auto; max-width: 40rem;
+  border-radius: var(--shape-xl) var(--shape-xl) 0 0; background: var(--surface-low); color: var(--on-surface); box-shadow: var(--elev-3);
+  transform: translateY(105%); visibility: hidden; transition: transform var(--move-slow), visibility 0s 0.6s; will-change: transform;
+}
+.sheet.open { transform: translateY(var(--drag, 0px)); visibility: visible; transition: transform var(--move-slow); }
+.sheet.dragging { transition: none; }
+.sheet-handle { flex: none; display: grid; place-items: center; height: 1.5rem; cursor: grab; touch-action: none; }
+.sheet-handle::before { content: ""; width: 2rem; height: 0.25rem; border-radius: 0.125rem; background: var(--outline); opacity: 0.6; }
+.sheet-head { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem 0.5rem 1.5rem; }
+.sheet-head h2 { flex: 1 1 auto; min-width: 0; font: var(--type-headline); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1rem calc(1rem + var(--safe-bottom)); display: flex; flex-direction: column; gap: 1rem; }
+.sheet-foot { flex: none; display: flex; gap: 0.5rem; padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom)); background: var(--surface-low); }
+.sheet-foot > .btn { flex: 1 1 0; }
+
+/* From 900 px a sheet stands at the side and the content stays visible next to it. */
+@media (min-width: 56.25rem) {
+  .sheet.side {
+    inset: 0.75rem auto 0.75rem 0.75rem; width: 25rem; max-width: none; max-height: none; margin: 0; border-radius: var(--shape-xl);
+    transform: translateX(-110%);
+  }
+  .sheet.side.open { transform: none; }
+  .sheet.side .sheet-handle { display: none; }
+  .sheet.side .sheet-head { padding-top: 1rem; }
+  .sheet.side.end { inset-inline: auto 0.75rem; transform: translateX(110%); }
+  .sheet.side.end.open { transform: none; }
+}
+
+.dialog {
+  position: fixed; z-index: 60; inset: 0; margin: auto; width: min(calc(100vw - 3rem), 28rem); height: fit-content; max-height: calc(100dvh - 4rem);
+  display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; border-radius: var(--shape-xl);
+  background: var(--surface-high); color: var(--on-surface); box-shadow: var(--elev-3);
+  opacity: 0; transform: scale(0.9); pointer-events: none; transition: opacity var(--fade), transform var(--move-fast);
+}
+.dialog.open { opacity: 1; transform: none; pointer-events: auto; }
+.dialog h2 { font: var(--type-headline); letter-spacing: -0.01em; }
+.dialog p { font: var(--type-body); color: var(--on-surface-variant); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+
+/* A menu: a short list that grows out of what opened it. Groups are separate small surfaces with a gap. */
+.menu {
+  position: absolute; z-index: 55; min-width: 12rem; display: flex; flex-direction: column; gap: 0.125rem; padding: 0.25rem; border-radius: var(--shape-lg);
+  background: var(--surface-container); box-shadow: var(--elev-2); transform-origin: var(--origin, top left);
+  opacity: 0; transform: scale(0.85); pointer-events: none; transition: opacity var(--fade-fast), transform var(--move-fast);
+}
+.menu.open { opacity: 1; transform: none; pointer-events: auto; }
+.menu-item {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0 1rem; border-radius: var(--shape-sm); text-align: start;
+  color: var(--on-surface); --ink: var(--on-surface); font: var(--type-label-l); transition: border-radius var(--move-fast), background-color var(--fade);
+}
+.menu-item:first-child { border-start-start-radius: var(--shape-md); border-start-end-radius: var(--shape-md); }
+.menu-item:last-child { border-end-start-radius: var(--shape-md); border-end-end-radius: var(--shape-md); }
+.menu-item[aria-checked="true"], .menu-item[aria-current="true"] { background: var(--tertiary-container); color: var(--on-tertiary-container); --ink: var(--on-tertiary-container); border-radius: var(--shape-md); }
+.menu-item .icon { width: 1.25rem; height: 1.25rem; }
+.menu-item.danger { color: var(--error); --ink: var(--error); }
+
+/* The snackbar: one line about something that just happened, and maybe one way to take it back. */
+.snackbar {
+  position: fixed; z-index: 70; inset-inline: 1rem; bottom: calc(1rem + var(--safe-bottom) + var(--snack-lift, 0px)); margin-inline: auto; max-width: 30rem;
+  display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0.25rem 0.5rem 0.25rem 1rem; border-radius: var(--shape-lg);
+  background: var(--inverse-surface); color: var(--inverse-on-surface); font: var(--type-body); box-shadow: var(--elev-3);
+  opacity: 0; transform: translateY(1.5rem) scale(0.95); pointer-events: none; transition: opacity var(--fade), transform var(--move-fast), bottom var(--move);
+}
+.snackbar.open { opacity: 1; transform: none; pointer-events: auto; }
+.snackbar .btn { --bg: transparent; --ink: var(--inverse-primary); }
+.snackbar .btn.icon-only { --ink: var(--inverse-on-surface) !important; }
+.menu-scrim { position: fixed; inset: 0; z-index: 54; }
+.menu-host { position: relative; display: inline-flex; }

@@ -1,0 +1,10 @@
+/* The Baukasten page (src/screens/gallery.rs). */
+.gallery { max-width: 60rem; margin: 0 auto; padding: calc(1.5rem + var(--safe-top)) 1rem 8rem; display: flex; flex-direction: column; gap: 2rem; }
+.gallery-head { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.gallery-head .btn-group { flex: 0 1 20rem; }
+.gallery-part { display: flex; flex-direction: column; gap: 0.75rem; }
+.gallery-box { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem; border-radius: var(--shape-xl); background: var(--surface-low); }
+.gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.gallery-row.end { align-items: flex-end; }
+.gallery-row.tall { min-height: 19rem; }
+.gallery-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }

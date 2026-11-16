@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5fbf7" />
+    <meta name="description" content="Flyer Map: die Karte für das Verteilen von Tür zu Tür." />
+    <!-- An invitation ends in /beitreten/<code>; the paths below are relative, so they are taken from the place before that. -->
+    <script>(function(){var p=location.pathname,i=p.indexOf('/beitreten/');if(i>=0){document.write('<base href="'+p.slice(0,i+1)+'">')}})()</script>
+    <!-- The colour scheme before the first paint: the stored choice, else what the device asks for. -->
+    <script>(function(){var t=null;try{t=localStorage.getItem('fm-theme')}catch(e){}var q=location.search;if(q.indexOf('dunkel')>=0)t='dark';if(q.indexOf('hell')>=0)t='light';var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';if(d)document.querySelector('meta[name="theme-color"]').setAttribute('content','#0f1513')})()</script>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Flyer Map</title>
+    <link rel="preload" href="fm_app_bg.wasm" as="fetch" type="application/wasm" crossorigin />
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      #splash{position:fixed;inset:0;z-index:1000;display:grid;place-content:center;justify-items:center;gap:1rem;background:var(--surface);color:var(--on-surface-variant);font:var(--type-label-l)}
+      #splash i{width:3rem;height:3rem;border-radius:30% 70% 62% 38%/45% 40% 60% 55%;background:var(--primary);animation:splash 2.4s linear infinite}
+      @keyframes splash{50%{border-radius:60% 40% 35% 65%/55% 62% 38% 45%}to{transform:rotate(360deg)}}
+      @media (prefers-reduced-motion:reduce){#splash i{animation:none}}
+    </style>
+  </head>
+  <body>
+    <div id="splash" role="status"><i aria-hidden="true"></i><span id="splash-text">Wird gestartet …</span></div>
+    <script type="module">
+      import init from './fm_app.js';
+      init({ module_or_path: new URL('fm_app_bg.wasm', import.meta.url) }).catch((error) => {
+        console.error(error);
+        const text = document.getElementById('splash-text');
+        if (text) text.textContent = 'Die App konnte nicht starten. Bitte lade die Seite neu.';
+      });
+    </script>
+  </body>
+</html>

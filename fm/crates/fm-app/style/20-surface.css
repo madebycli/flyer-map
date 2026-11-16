@@ -1,0 +1,55 @@
+/* Surfaces that hold content: cards, lists, dividers. */
+.card { border-radius: var(--shape-lg-inc); background: var(--surface-container); color: var(--on-surface); padding: var(--pad); }
+.card.low { background: var(--surface-low); }
+.card.high { background: var(--surface-high); }
+.card.outlined { background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline-variant); }
+.card.elevated { background: var(--surface-low); box-shadow: var(--elev-1); }
+.card.primary { background: var(--primary-container); color: var(--on-primary-container); }
+.card.tertiary { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.card.hero { border-radius: var(--shape-xl); padding: var(--pad-l); }
+button.card { display: block; width: 100%; text-align: start; transition: border-radius var(--move-fast); --ink: currentColor; }
+button.card:active { border-radius: var(--shape-md); }
+
+/* A list is a stack of rows that belong together: each row its own small surface, the outer corners of the stack round, the gaps hairline.
+   A row that is pressed or selected rounds itself out of the stack. */
+.list { display: flex; flex-direction: column; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+.list-item {
+  display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 3.5rem; padding: 0.5rem 1rem; text-align: start;
+  background: var(--surface-container); color: var(--on-surface); --ink: var(--on-surface); border-radius: var(--shape-xs);
+  transition: border-radius var(--move-fast), background-color var(--fade);
+}
+.list > :first-child, .list > :first-child > .list-item { border-start-start-radius: var(--shape-lg); border-start-end-radius: var(--shape-lg); }
+.list > :last-child, .list > :last-child > .list-item { border-end-start-radius: var(--shape-lg); border-end-end-radius: var(--shape-lg); }
+button.list-item:active, .list-item[aria-selected="true"], .list-item[aria-current="true"] { border-radius: var(--shape-lg); }
+.list-item[aria-selected="true"], .list-item[aria-current="true"] { background: var(--secondary-container); color: var(--on-secondary-container); --ink: var(--on-secondary-container); }
+.list-item.two { min-height: 4.5rem; }
+.list-lead { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: var(--shape-md); background: var(--surface-highest); color: var(--on-surface-variant); }
+.list-lead.round { border-radius: 50%; }
+.list-lead.primary { background: var(--primary-container); color: var(--on-primary-container); }
+.list-lead.tertiary { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.list-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.list-headline { font: var(--type-body-l); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-support { font: var(--type-body); color: var(--on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-item[aria-selected="true"] .list-support, .list-item[aria-current="true"] .list-support { color: inherit; opacity: 0.8; }
+.list-trail { flex: none; display: flex; align-items: center; gap: 0.5rem; color: var(--on-surface-variant); font: var(--type-label-l); }
+.list-heading { font: var(--type-label-l); color: var(--on-surface-variant); padding: 1rem 1rem 0.5rem; }
+
+.divider { height: 1px; border: 0; margin: 0; background: var(--outline-variant); }
+
+/* Chips: small facts and filters. */
+.chip {
+  display: inline-flex; align-items: center; gap: 0.5rem; height: 2rem; padding: 0 1rem; border-radius: var(--shape-sm); flex: none;
+  color: var(--on-surface-variant); --ink: var(--on-surface-variant); font: var(--type-label-l); box-shadow: inset 0 0 0 1px var(--outline-variant);
+  transition: border-radius var(--move-fast), background-color var(--fade), color var(--fade), box-shadow var(--fade);
+}
+.chip .icon { width: 1.125rem; height: 1.125rem; margin-inline-start: -0.5rem; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--secondary-container); color: var(--on-secondary-container); --ink: var(--on-secondary-container); box-shadow: none; border-radius: var(--shape-full); }
+.chip.tonal { background: var(--surface-high); box-shadow: none; }
+.chips { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); }
+
+.badge { display: inline-grid; place-items: center; min-width: 1rem; height: 1rem; padding: 0 0.25rem; border-radius: 0.5rem; background: var(--error); color: var(--on-error); font: var(--type-label-s); }
+.badge.dot { min-width: 0.375rem; width: 0.375rem; height: 0.375rem; padding: 0; }
+.badge.primary { background: var(--primary); color: var(--on-primary); }
+.avatar { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50%; background: var(--tertiary-container); color: var(--on-tertiary-container); font: var(--type-title-s); }
+.btn > .badge.corner { position: absolute; top: 0.25rem; inset-inline-end: 0.25rem; }

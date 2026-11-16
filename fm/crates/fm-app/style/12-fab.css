@@ -1,0 +1,53 @@
+/* The floating action button: the one thing the screen is for. Three sizes; pressed, it squares a little like every button. */
+.fab {
+  --h: 3.5rem; --r: var(--shape-lg); --bg: var(--primary-container); --ink: var(--on-primary-container);
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.75rem; flex: none;
+  min-width: var(--h); height: var(--h); padding: 0 1rem; border-radius: var(--r);
+  background: var(--bg); color: var(--ink); font: var(--type-title); box-shadow: var(--elev-3);
+  transition: border-radius var(--move-fast), background-color var(--fade), color var(--fade), box-shadow var(--fade), transform var(--move-fast), width var(--move), padding var(--move);
+}
+.fab:active { box-shadow: var(--elev-1); border-radius: var(--shape-md); }
+.fab.m { --h: 5rem; --r: var(--shape-lg-inc); padding: 0 1.5rem; font: var(--type-title-l); }
+.fab.l { --h: 6rem; --r: var(--shape-xl); padding: 0 1.75rem; font: var(--type-headline); }
+.fab .icon { width: 1.5rem; height: 1.5rem; transition: transform var(--move); }
+.fab.m .icon { width: 1.75rem; height: 1.75rem; }
+.fab.l .icon { width: 2.25rem; height: 2.25rem; }
+.fab.primary { --bg: var(--primary); --ink: var(--on-primary); }
+.fab.secondary { --bg: var(--secondary-container); --ink: var(--on-secondary-container); }
+.fab.tertiary { --bg: var(--tertiary-container); --ink: var(--on-tertiary-container); }
+.fab.done { --bg: var(--done-container); --ink: var(--on-done-container); }
+.fab.later { --bg: var(--later-container); --ink: var(--on-later-container); }
+.fab.nope { --bg: var(--nope-container); --ink: var(--on-nope-container); }
+
+/* FAB menu: the button opens into its choices. The button itself turns into the round close button; the choices rise one after the other. */
+.fab-menu { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.fab-menu.start { align-items: flex-start; }
+.fab-menu > .fab[aria-expanded="true"] { --h: 3.5rem; --r: 1.75rem; --bg: var(--primary); --ink: var(--on-primary); padding: 0; width: 3.5rem; }
+.fab-menu > .fab[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.fab-menu-list { display: flex; flex-direction: column; align-items: inherit; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.fab-menu-item {
+  display: inline-flex; align-items: center; gap: 0.5rem; height: 3.5rem; padding: 0 1.5rem 0 1.25rem; border-radius: 1.75rem;
+  background: var(--primary-container); color: var(--on-primary-container); --ink: var(--on-primary-container); font: var(--type-title); box-shadow: var(--elev-2);
+  opacity: 0; transform: translateY(1rem) scale(0.9); transform-origin: 100% 100%; pointer-events: none;
+  transition: opacity var(--fade), transform var(--move-fast), border-radius var(--move-fast), background-color var(--fade), color var(--fade);
+  transition-delay: calc(var(--i, 0) * 28ms);
+}
+.fab-menu.start .fab-menu-item { transform-origin: 0 100%; }
+.fab-menu.open .fab-menu-item { opacity: 1; transform: none; pointer-events: auto; }
+.fab-menu-item:active { border-radius: var(--shape-md); }
+.fab-menu-item[aria-current="true"] { background: var(--primary); color: var(--on-primary); --ink: var(--on-primary); border-radius: var(--shape-lg); }
+.fab-menu-item .icon { width: 1.5rem; height: 1.5rem; }
+
+/* Toolbar: a few tools that belong together, floating over the content as one pill (or standing upright), or docked to an edge. */
+.toolbar {
+  display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.5rem; border-radius: 2rem;
+  background: var(--surface-container); color: var(--on-surface); box-shadow: var(--elev-3);
+}
+.toolbar.upright { flex-direction: column; }
+.toolbar.vibrant { background: var(--primary-container); color: var(--on-primary-container); }
+.toolbar.vibrant .btn.icon-only:not(.filled) { --ink: var(--on-primary-container); }
+.toolbar.vibrant .btn[aria-pressed="true"] { --bg: var(--surface-lowest); --ink: var(--on-surface); }
+.toolbar.docked { display: flex; border-radius: 0; box-shadow: none; padding: 0.5rem 1rem calc(0.5rem + var(--safe-bottom)); justify-content: space-between; }
+.toolbar .btn { --h: 3rem; }
+.toolbar-sep { width: 1px; height: 1.5rem; background: var(--outline-variant); margin: 0 0.25rem; }
+.toolbar.upright .toolbar-sep { width: 1.5rem; height: 1px; margin: 0.25rem 0; }

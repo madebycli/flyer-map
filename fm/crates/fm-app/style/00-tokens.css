@@ -1,0 +1,89 @@
+/* Flyer Map 7 — design tokens. Material 3 Expressive: tonal colour roles, a wide shape scale, emphasized type, and motion as springs.
+   Everything else in style/ uses these names and no raw value. The colours here are the default scheme (first paint, no script needed);
+   a chosen seed colour overrides the roles inline on <html> (src/ui/palette). */
+:root {
+  color-scheme: light;
+  /* colour roles, light */
+  --primary: #006b56; --on-primary: #ffffff; --primary-container: #a1f2d9; --on-primary-container: #005141;
+  --secondary: #4b635b; --on-secondary: #ffffff; --secondary-container: #cde8de; --on-secondary-container: #344b44;
+  --tertiary: #7c5800; --on-tertiary: #ffffff; --tertiary-container: #ffdea4; --on-tertiary-container: #5e4200;
+  --error: #ba1a1a; --on-error: #ffffff; --error-container: #ffdad6; --on-error-container: #93000a;
+  --surface: #f5fbf7; --surface-dim: #d5dbd8; --surface-bright: #f5fbf7;
+  --surface-lowest: #ffffff; --surface-low: #eff5f1; --surface-container: #e9efec; --surface-high: #e3eae6; --surface-highest: #dee4e1;
+  --on-surface: #171d1b; --on-surface-variant: #3f4945; --outline: #6f7975; --outline-variant: #bfc9c4;
+  --inverse-surface: #2b3230; --inverse-on-surface: #ecf2ef; --inverse-primary: #84d6bd; --scrim: rgb(0 0 0 / 40%);
+  /* what the map means: done, later, not deliverable. Fixed meanings, so they do not follow the seed colour. */
+  --done: #2a7d3b; --on-done: #ffffff; --done-container: #c5f0cb; --on-done-container: #0b4a1b;
+  --later: #8a6100; --on-later: #ffffff; --later-container: #ffe2a3; --on-later-container: #5c4000;
+  --nope: #b3261e; --on-nope: #ffffff; --nope-container: #ffdad6; --on-nope-container: #8c1d18;
+  --shadow-color: 30 50 45;
+
+  /* shape: corner radii. Controls change corner on press and on selection (round <-> square), so both ends are tokens. */
+  --shape-xs: 0.25rem; --shape-sm: 0.5rem; --shape-md: 0.75rem; --shape-lg: 1rem; --shape-lg-inc: 1.25rem;
+  --shape-xl: 1.75rem; --shape-xl-inc: 2rem; --shape-xxl: 3rem; --shape-full: 999rem;
+
+  /* type. No web font: the system's variable sans keeps the first paint fast and works offline. */
+  --font: "Google Sans Flex", "Roboto Flex", "Google Sans", Roboto, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --type-display: 800 2.25rem/2.75rem var(--font);
+  --type-headline-l: 750 2rem/2.5rem var(--font);
+  --type-headline: 750 1.5rem/2rem var(--font);
+  --type-title-l: 650 1.375rem/1.75rem var(--font);
+  --type-title: 650 1rem/1.5rem var(--font);
+  --type-title-s: 650 0.875rem/1.25rem var(--font);
+  --type-body-l: 400 1rem/1.5rem var(--font);
+  --type-body: 400 0.875rem/1.25rem var(--font);
+  --type-body-s: 400 0.75rem/1rem var(--font);
+  --type-label-l: 600 0.875rem/1.25rem var(--font);
+  --type-label: 600 0.75rem/1rem var(--font);
+  --type-label-s: 600 0.6875rem/1rem var(--font);
+
+  /* motion: springs (scripts/fm-springs.py). "Spatial" moves and reshapes things and may overshoot; "effects" fades and recolours and must not. */
+  --spring-fast-spatial: linear(0, 0.045, 0.155, 0.302, 0.46, 0.614, 0.751, 0.865, 0.954, 1.019, 1.062, 1.085, 1.094, 1.093, 1.084, 1.07, 1.056, 1.041, 1.027, 1.016, 1.007, 1, 0.995, 0.992, 0.991, 0.991, 0.992, 0.993, 0.994, 0.996, 0.997, 0.998, 0.999, 1, 1, 1.001, 1);
+  --spring-spatial: linear(0, 0.025, 0.089, 0.175, 0.273, 0.375, 0.473, 0.566, 0.649, 0.723, 0.786, 0.839, 0.883, 0.919, 0.947, 0.968, 0.985, 0.997, 1.005, 1.01, 1.013, 1.015, 1.015, 1.015, 1.014, 1.012, 1.011, 1.009, 1.008, 1.006, 1.005, 1.004, 1.003, 1.002, 1.002, 1.001, 1);
+  --spring-effects: linear(0, 0.028, 0.094, 0.18, 0.274, 0.367, 0.455, 0.536, 0.608, 0.671, 0.726, 0.773, 0.812, 0.846, 0.874, 0.897, 0.916, 0.932, 0.945, 0.955, 0.964, 0.971, 0.977, 0.981, 0.985, 0.988, 0.99, 0.992, 0.994, 0.995, 0.996, 0.997, 0.998, 0.998, 0.998, 0.999, 1);
+  --move-fast: 407ms var(--spring-fast-spatial);
+  --move: 442ms var(--spring-spatial);
+  --move-slow: 610ms var(--spring-spatial);
+  --fade-fast: 150ms var(--spring-effects);
+  --fade: 231ms var(--spring-effects);
+  --fade-slow: 327ms var(--spring-effects);
+
+  /* elevation: a soft key shadow and a wide ambient one. Level 0 is flat. */
+  --elev-1: 0 1px 2px rgb(var(--shadow-color) / 22%), 0 1px 3px 1px rgb(var(--shadow-color) / 10%);
+  --elev-2: 0 1px 2px rgb(var(--shadow-color) / 22%), 0 2px 6px 2px rgb(var(--shadow-color) / 11%);
+  --elev-3: 0 1px 3px rgb(var(--shadow-color) / 22%), 0 4px 8px 3px rgb(var(--shadow-color) / 12%);
+  --elev-4: 0 2px 3px rgb(var(--shadow-color) / 22%), 0 6px 10px 4px rgb(var(--shadow-color) / 13%);
+
+  /* state layers: how much of the content colour is laid over a control */
+  --state-hover: 8%; --state-focus: 10%; --state-press: 12%; --state-drag: 16%;
+
+  /* sizes: nothing a finger must hit is smaller than --touch */
+  --touch: 3rem; --gap: 0.5rem; --gap-l: 1rem; --pad: 1rem; --pad-l: 1.5rem;
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #84d6bd; --on-primary: #00382c; --primary-container: #005141; --on-primary-container: #a1f2d9;
+  --secondary: #b2ccc2; --on-secondary: #1d352e; --secondary-container: #344b44; --on-secondary-container: #cde8de;
+  --tertiary: #f4bf48; --on-tertiary: #412d00; --tertiary-container: #5e4200; --on-tertiary-container: #ffdea4;
+  --error: #ffb4ab; --on-error: #690005; --error-container: #93000a; --on-error-container: #ffdad6;
+  --surface: #0f1513; --surface-dim: #0f1513; --surface-bright: #343b38;
+  --surface-lowest: #0a0f0e; --surface-low: #171d1b; --surface-container: #1b211f; --surface-high: #252b29; --surface-highest: #303634;
+  --on-surface: #dee4e1; --on-surface-variant: #bfc9c4; --outline: #89938f; --outline-variant: #3f4945;
+  --inverse-surface: #dee4e1; --inverse-on-surface: #2b3230; --inverse-primary: #006b56; --scrim: rgb(0 0 0 / 55%);
+  --done: #8bd896; --on-done: #00390f; --done-container: #0b5220; --on-done-container: #c5f0cb;
+  --later: #f1c04c; --on-later: #402d00; --later-container: #5c4200; --on-later-container: #ffe2a3;
+  --nope: #ffb4ab; --on-nope: #690005; --nope-container: #8c1d18; --on-nope-container: #ffdad6;
+  --shadow-color: 0 0 0;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 45%), 0 1px 3px 1px rgb(0 0 0 / 22%);
+  --elev-2: 0 1px 2px rgb(0 0 0 / 45%), 0 2px 6px 2px rgb(0 0 0 / 24%);
+  --elev-3: 0 1px 3px rgb(0 0 0 / 45%), 0 4px 8px 3px rgb(0 0 0 / 26%);
+  --elev-4: 0 2px 3px rgb(0 0 0 / 45%), 0 6px 10px 4px rgb(0 0 0 / 28%);
+}
+
+/* People who ask for less motion get none of the bounce: things still change, at once. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --move-fast: 1ms linear; --move: 1ms linear; --move-slow: 1ms linear; --fade-fast: 1ms linear; --fade: 1ms linear; --fade-slow: 1ms linear; }
+}

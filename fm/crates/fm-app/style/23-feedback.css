@@ -1,0 +1,45 @@
+/* How far, and that something is happening. Progress is a wave that runs while it grows; waiting is a shape that keeps changing. */
+.progress { --value: 0; --wave: 0.1875rem; position: relative; display: flex; align-items: center; gap: 0.25rem; height: 0.75rem; }
+.progress-done {
+  flex: 0 0 auto; width: calc(var(--value) * 1%); min-width: 0.25rem; height: 100%; background: var(--primary);
+  -webkit-mask: var(--wave-mask) 0 50% / 2.5rem 100% repeat-x; mask: var(--wave-mask) 0 50% / 2.5rem 100% repeat-x;
+  animation: wave-run 1.6s linear infinite; transition: width var(--move);
+}
+.progress-rest { flex: 1 1 0; position: relative; height: 0.25rem; border-radius: 0.125rem; background: var(--secondary-container); }
+.progress-rest::after { content: ""; position: absolute; inset-inline-end: 0; top: 0; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--primary); }
+.progress.flat .progress-done { -webkit-mask: none; mask: none; height: 0.25rem; border-radius: 0.125rem; animation: none; }
+.progress.full .progress-rest { display: none; }
+.progress.done .progress-done, .progress.done .progress-rest::after { background: var(--done); }
+.progress.done .progress-rest { background: var(--done-container); }
+.progress.later .progress-done, .progress.later .progress-rest::after { background: var(--later); }
+.progress.later .progress-rest { background: var(--later-container); }
+.progress.thick { height: 1rem; }
+.progress.thick .progress-rest { height: 0.5rem; border-radius: 0.25rem; }
+:root {
+  --wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'%3E%3Cpath d='M-10 6 Q-5 1.5 0 6 T10 6 T20 6 T30 6 T40 6 T50 6' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+@keyframes wave-run { to { -webkit-mask-position: 2.5rem 50%; mask-position: 2.5rem 50%; } }
+@media (prefers-reduced-motion: reduce) { .progress-done { animation: none; } }
+
+/* A share of a whole as a ring (how far a Gebiet is, at a glance). */
+.ring { --value: 0; --size: 3rem; --stroke: 0.375rem; position: relative; display: grid; place-items: center; width: var(--size); height: var(--size); flex: none; border-radius: 50%; font: var(--type-label); color: var(--on-surface);
+  background: conic-gradient(var(--tone, var(--primary)) calc(var(--value) * 1%), var(--surface-highest) 0); }
+.ring::before { content: ""; position: absolute; inset: var(--stroke); border-radius: 50%; background: var(--ring-hole, var(--surface-container)); }
+.ring > * { position: relative; }
+.ring.done { --tone: var(--done); }
+
+/* Waiting: a shape that turns and changes (the shapes are in src/ui/loading.rs). In a container it is the small sign of a busy control. */
+.loading { width: 3rem; height: 3rem; color: var(--primary); flex: none; }
+.loading svg { width: 100%; height: 100%; animation: loading-turn 4.5s linear infinite; }
+.loading path { fill: currentColor; }
+.loading.contained { padding: 0.5rem; border-radius: 50%; background: var(--primary-container); color: var(--on-primary-container); }
+.loading.s { width: 1.5rem; height: 1.5rem; }
+.loading.l { width: 5rem; height: 5rem; }
+@keyframes loading-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading svg { animation: none; } }
+
+.banner { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--shape-lg); background: var(--tertiary-container); color: var(--on-tertiary-container); font: var(--type-body); }
+.banner.error { background: var(--error-container); color: var(--on-error-container); }
+.banner.quiet { background: var(--surface-high); color: var(--on-surface-variant); }
+.empty { display: grid; justify-items: center; gap: 0.75rem; padding: 2rem 1rem; text-align: center; color: var(--on-surface-variant); }
+.empty .shape { width: 5rem; height: 5rem; display: grid; place-items: center; border-radius: 30% 70% 62% 38% / 45% 40% 60% 55%; background: var(--secondary-container); color: var(--on-secondary-container); }

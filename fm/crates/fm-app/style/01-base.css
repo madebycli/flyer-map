@@ -1,0 +1,47 @@
+/* The page, and the two things every control shares: the state layer (hover, focus, press as a veil of its own content colour) and the
+   focus ring. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+html { background: var(--surface); -webkit-text-size-adjust: 100%; }
+body {
+  font: var(--type-body-l); color: var(--on-surface); background: var(--surface);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+}
+h1, h2, h3, p { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+svg { display: block; flex: none; }
+[hidden] { display: none !important; }
+
+/* A control that takes the state layer names its content colour in --ink; the veil is that colour at the strength of the state. */
+.state { position: relative; isolation: isolate; overflow: hidden; }
+.state::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink, currentColor); opacity: 0;
+  transition: opacity var(--fade-fast); pointer-events: none;
+}
+@media (hover: hover) { .state:hover:not(:disabled)::before { opacity: var(--state-hover); } }
+.state:focus-visible::before { opacity: var(--state-focus); }
+.state:active:not(:disabled)::before { opacity: var(--state-press); }
+:focus-visible { outline: 0.1875rem solid var(--secondary); outline-offset: 0.125rem; }
+:disabled, [aria-disabled="true"] { opacity: 0.38; }
+
+/* Type roles as classes, for text that is not inside a component. */
+.display { font: var(--type-display); letter-spacing: -0.02em; }
+.headline-l { font: var(--type-headline-l); letter-spacing: -0.015em; }
+.headline { font: var(--type-headline); letter-spacing: -0.01em; }
+.title-l { font: var(--type-title-l); }
+.title { font: var(--type-title); }
+.title-s { font: var(--type-title-s); }
+.body-l { font: var(--type-body-l); }
+.body { font: var(--type-body); }
+.body-s { font: var(--type-body-s); }
+.label-l { font: var(--type-label-l); }
+.label { font: var(--type-label); letter-spacing: 0.02em; }
+.muted { color: var(--on-surface-variant); }
+
+.icon { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.row { display: flex; align-items: center; gap: var(--gap); }
+.stack { display: flex; flex-direction: column; gap: var(--gap); }
+.grow { flex: 1 1 auto; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

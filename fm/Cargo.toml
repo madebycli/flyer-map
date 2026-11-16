@@ -30,3 +30,8 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The web app: the release profile, optimised for size.
+[profile.web]
+inherits = "release"
+opt-level = "z"
