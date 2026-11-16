@@ -100,12 +100,12 @@ fn each_device_is_told_what_it_may_know() {
 }
 
 #[test]
-fn whoever_loses_sight_of_a_gebiet_starts_over_and_nobody_else_does() {
+fn whoever_sees_more_or_less_than_before_starts_over_and_nobody_else_does() {
     let mut live = Live::new();
     live.send(ADMIN, area("a1", Art::Austeilen, Some("sued"), None, square(0, 0), 1));
     let out = live.commit();
     assert_eq!(told(&out, ANNA), "resync", "a1 was her Gruppe's: she may no longer read it");
-    assert_eq!(told(&out, BEN), "entries[gebiet-set]", "ben gains it and simply learns of it");
+    assert_eq!(told(&out, BEN), "resync", "ben gains it, and with it things he was never told (a Lauf in it, how far it is)");
     assert_eq!(told(&out, ADMIN), "answers[ok], entries[gebiet-set]");
     assert_eq!(told(&out, HUGO), "entries[]", "nothing for him to see, but he learns where the log stands");
     live.send(ADMIN, one("a1", 1));
@@ -124,7 +124,7 @@ fn a_device_that_comes_back_gets_what_it_missed_or_is_told_to_start_over() {
     live.send(ADMIN, one("a1", 2));
     assert_eq!(told(&live.channel.connect(&live.aktion, ANNA, anna(), NOW), ANNA), "hello");
     let back = live.say(ANNA, ClientMsg::Subscribe { since: Some(head) });
-    assert_eq!(told(&back, ANNA), "entries[mark-set mark-set]", "the open beat was stored first; ben's mark is not hers to see");
+    assert_eq!(told(&back, ANNA), "entries[mark-set mark-set], progress[a1]", "the open beat was stored first; ben's mark is not hers to see");
     assert_eq!(told(&back, ADMIN), "answers[ok], entries[mark-set], progress[a1], presence[admin ben hugo]", "anna had gone; she is back with the next beat");
     assert_eq!(told(&live.commit(), ADMIN), "presence[admin anna ben hugo]");
     assert_eq!(told(&live.say(ANNA, ClientMsg::Subscribe { since: Some(head + 99) }), ANNA), "resync", "a position that never was");

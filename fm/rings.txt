@@ -4,3 +4,5 @@ fm-domain 0
 fm-protocol 0
 fm-testkit 0
 fm-aktion 1
+fm-client 1
+fm-sim 1

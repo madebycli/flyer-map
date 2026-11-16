@@ -32,7 +32,7 @@ pub use caller::Caller;
 pub use clock::OpId;
 pub use command::{Body, Command, GebietIn, GruppeIn, LaufIn, MarkIn, NoteIn};
 pub use event::{Entry, Event};
-pub use fm_rights::{AktionId, Art, GebietId, GruppeId, OrgId};
+pub use fm_rights::{Action, AktionId, Art, GebietId, GruppeId, OrgId};
 pub use handle::{handle, Frame, Handled};
 pub use ids::{CommandId, LaufId, NoteId};
 pub use key::{EntityKind, Key};

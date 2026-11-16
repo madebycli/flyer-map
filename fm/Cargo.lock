@@ -19,6 +19,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "fm-client"
+version = "0.1.0"
+dependencies = [
+ "fm-aktion",
+ "fm-domain",
+ "fm-protocol",
+ "fm-rights",
+ "fm-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fm-domain"
 version = "0.1.0"
 dependencies = [
@@ -34,6 +47,7 @@ name = "fm-protocol"
 version = "0.1.0"
 dependencies = [
  "fm-domain",
+ "fm-rights",
  "serde",
  "serde_json",
 ]
@@ -43,6 +57,17 @@ name = "fm-rights"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "fm-sim"
+version = "0.1.0"
+dependencies = [
+ "fm-aktion",
+ "fm-client",
+ "fm-domain",
+ "fm-protocol",
+ "fm-testkit",
 ]
 
 [[package]]

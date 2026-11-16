@@ -1,0 +1,20 @@
+[package]
+name = "fm-client"
+version.workspace = true
+edition.workspace = true
+description = "One Aktion on a device, as a state machine: the confirmed copy, the edits not yet confirmed laid over it, sending on the beat, catching up, what to store. No I/O: the host carries frames and bytes."
+publish.workspace = true
+
+[dependencies]
+fm-domain = { path = "../fm-domain" }
+fm-protocol = { path = "../fm-protocol" }
+fm-rights = { path = "../fm-rights" }
+serde.workspace = true
+
+[dev-dependencies]
+fm-aktion = { path = "../fm-aktion" }
+fm-testkit = { path = "../fm-testkit" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

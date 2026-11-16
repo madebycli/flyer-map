@@ -4,11 +4,13 @@ use fm_domain::{Answer, Command, Entry, GebietId, LaufId, Tally};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Who the server takes the device for.
+/// Who the server takes the device for, and what it lets them do. The device asks its own copy of the rules with these grants (to offer or
+/// grey out); the server asks again with its own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct You {
     /// The label under which the device's edits are logged (`by` of the entries).
     pub principal: String,
+    pub access: fm_rights::AccessSet,
 }
 
 /// One person (device) that is there, and the Lauf it is in, if any.
@@ -112,7 +114,13 @@ mod tests {
         assert_eq!(text, r#"{"v":7,"msg":{"t":"subscribe","since":12}}"#);
         assert_eq!(serde_json::from_str::<ClientFrame>(&text).unwrap(), frame);
         assert!(!serde_json::from_str::<ClientFrame>(r#"{"v":6,"msg":{"t":"subscribe"}}"#).unwrap().is_supported());
-        let hello = ServerFrame::new(ServerMsg::Hello { head: 3, floor: 0, server_now: 9, pace_ms: 4000, you: You { principal: "p1".into() } });
+        let hello = ServerFrame::new(ServerMsg::Hello {
+            head: 3,
+            floor: 0,
+            server_now: 9,
+            pace_ms: 4000,
+            you: You { principal: "p1".into(), access: Default::default() },
+        });
         assert_eq!(serde_json::from_str::<ServerFrame>(&serde_json::to_string(&hello).unwrap()).unwrap(), hello);
     }
 }

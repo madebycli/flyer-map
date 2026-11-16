@@ -36,7 +36,7 @@ pub struct Committed {
     /// The new entries, for every device that is connected: show each one only what it may see.
     pub entries: Vec<Entry>,
     pub head: u64,
-    /// A command changed who may read a Gebiet: a device that lost sight of one must start over from a snapshot.
+    /// A command changed who may read a Gebiet: a device whose sight changed must start over from a snapshot.
     pub rights_moved: bool,
     /// Storing failed: nothing of this beat happened, and the answers say so.
     pub fault: Option<Fault>,
@@ -94,8 +94,8 @@ impl<J: Journal> Aktion<J> {
         Ctx::new(&self.frame.org, &self.frame.aktion, caller, &self.state.world, now, &self.frame.limits)
     }
 
-    /// The live Gebiete a caller may know of, and whether it may read them. A caller whose sight lost something after a beat that moved rights
-    /// holds data it may no longer have.
+    /// The live Gebiete a caller may know of, and whether it may read them. A device whose sight changed after a beat that moved rights starts
+    /// over from a snapshot.
     pub fn sight(&self, caller: &Caller, now: u64) -> BTreeMap<GebietId, bool> {
         let cx = self.ctx(caller, now);
         let live = self.state.world.gebiete.values().filter(|h| !h.deleted).map(|h| &h.value);

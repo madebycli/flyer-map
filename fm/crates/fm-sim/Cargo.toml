@@ -1,0 +1,16 @@
+[package]
+name = "fm-sim"
+version.workspace = true
+edition.workspace = true
+description = "The whole system as one program: devices, the server of an Aktion with its live channel, and a network and storage that fail on purpose. Everything from one seed, so a failure can be repeated."
+publish.workspace = true
+
+[dependencies]
+fm-aktion = { path = "../fm-aktion" }
+fm-client = { path = "../fm-client" }
+fm-domain = { path = "../fm-domain" }
+fm-protocol = { path = "../fm-protocol" }
+fm-testkit = { path = "../fm-testkit" }
+
+[lints]
+workspace = true

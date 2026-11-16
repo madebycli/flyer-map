@@ -271,5 +271,29 @@ Invarianten nach jedem und Wiedergabe am Ende; ein Speicherfehler an jeder einze
 bloßen Regeln mit Aufwachen und Fehlern dazwischen, Ergebnis nach jedem Takt gleich. 47 absichtlich eingebaute Fehler (7 in `apply`, 23 in den
 Regeln, 17 im Akteur) machten jeweils einen Test rot; einer zunächst nicht, der Test dafür wurde ergänzt.
 
-**Offen in Schritt 2:** der Live-Kanal (Verbindungen, Zuschnitt je Gerät, Anwesenheit, Fortschritt, Resync je Verbindung), das Gerät
-(`fm-client`) und die Simulation (`fm-sim`).
+**Schritt 2, Live-Kanal, Gerät und Simulation: fertig.** `fm-aktion::Channel` (Zuschnitt je Gerät, Neustart für jedes Gerät, dessen Sicht
+sich ändert, Anwesenheit, Fortschritt), `fm-client` (die Kopie mit ausstehenden Änderungen, Senden im Takt, Aufholen, Speichern) und `fm-sim`
+(acht Telefone, der echte Akteur mit Kanal, ein Netz und ein Speicher, die absichtlich versagen). Die Simulation läuft bei jeder Prüfung über
+sechs Startwerte mit je 9 000 Schritten; von Hand über 150 weitere. Am Ende zeigt jedes Telefon genau, was der Server seiner Person zeigt, und
+keine Markierung, die jemand gesetzt hat, fehlt.
+
+Die Simulation hat fünf echte Fehler gefunden, die kein Einzeltest gefunden hätte:
+
+1. Wer ein Gebiet neu sehen darf, erfuhr dessen laufenden Lauf nicht (der entstand, als er ihn nicht sehen durfte). Jetzt startet jedes Gerät
+   neu, dessen Sicht sich ändert, nicht nur bei Verlust.
+2. Ging die Nachricht „neu starten“ mit einer Verbindung verloren, behielt das Gerät, was es nicht mehr sehen durfte. Jetzt erkennt es den
+   Wechsel selbst an den Einträgen.
+3. Kam ein Schnappschuss an, nachdem die Verbindung dazu schon weg war, hielt sich das Gerät für verbunden und verband sich nie wieder.
+4. Starb die App zwischen „ich brauche einen Schnappschuss“ und dessen Ankunft, wusste sie es beim nächsten Start nicht mehr. Das steht jetzt
+   beim gespeicherten Stand.
+5. Rechte, die sich in Abwesenheit geändert haben: das Gerät bekommt sie jetzt beim Verbinden gesagt.
+
+Dazu eine Lehre über die Simulation selbst: In ihrer ersten Fassung war das Wetter so schlecht, dass kaum ein Telefon je arbeitete (ein Mitglied
+setzte in 6 000 Schritten keine Markierung), und alles war „grün“. Der Test verlangt jetzt, dass auf jedem Telefon gearbeitet wurde und dass
+jede Art von Störung oft genug vorkam.
+
+**Beweise bis hier:** 68 Tests im neuen Arbeitsbereich (einer davon lang und nur von Hand). 63 absichtlich eingebaute Fehler (7 in `apply`,
+23 in den Regeln, 17 im Akteur, 16 im Gerät) machten jeweils einen Test rot; fünf zunächst nicht, die Tests dafür wurden ergänzt.
+
+**Als Nächstes:** die Hüllen (`fm-edge` für Cloudflare, `fm-core` für den Browser), das Verzeichnis (Anmelden, Einladen), die Karte als
+Zellen, die Oberfläche.

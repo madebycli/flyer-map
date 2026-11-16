@@ -68,6 +68,11 @@ impl Channel {
         channel
     }
 
+    /// Has this connection asked for the feed? (`None`: there is no such connection.)
+    pub fn is_subscribed(&self, id: u64) -> Option<bool> {
+        self.conns.get(&id).map(|c| c.subscribed)
+    }
+
     pub fn len(&self) -> usize {
         self.conns.len()
     }
@@ -85,7 +90,7 @@ impl Channel {
             floor: aktion.floor(),
             server_now: now,
             pace_ms: self.pace_ms,
-            you: You { principal: caller.principal.clone() },
+            you: You { principal: caller.principal.clone(), access: caller.access.clone() },
         };
         let conn = Conn { sight: aktion.sight(&caller, now), caller, subscribed: false, lauf: None };
         let out = vec![Out::Store(id, conn.state()), Out::Send(id, hello)];
@@ -148,7 +153,7 @@ impl Channel {
                 conn.subscribed = true;
                 conn.sight = aktion.sight(&conn.caller, now);
                 let mut out = vec![Out::Store(id, conn.state())];
-                let mut from = since.unwrap_or(aktion.head());
+                let (mut from, mut starts_over) = (since.unwrap_or(aktion.head()), false);
                 // everything the device missed, in pages; a device too far behind starts over
                 loop {
                     match aktion.catchup(&conn.caller, from, MAX_PAGE_ENTRIES, now) {
@@ -163,6 +168,7 @@ impl Channel {
                         }
                         Ok(Catchup::Resync { head, floor }) => {
                             out.push(Out::Send(id, ServerMsg::Resync { head, floor }));
+                            starts_over = true;
                             break;
                         }
                         Err(Reason::Forbidden { .. }) => {
@@ -172,6 +178,12 @@ impl Channel {
                         // the storage did not answer: the device asks again
                         Err(_) => break,
                     }
+                }
+                // how far every Gebiet it may read is: progress is not in the log, so a device that was away has to be told (one that starts
+                // over reads it in its snapshot)
+                let tallies: BTreeMap<GebietId, Tally> = conn.sight.iter().filter(|(_, read)| **read).map(|(g, _)| (g.clone(), aktion.tally(g))).collect();
+                if !tallies.is_empty() && !starts_over {
+                    out.push(Out::Send(id, ServerMsg::Progress { tallies }));
                 }
                 self.presence_due = true;
                 out
@@ -185,7 +197,7 @@ impl Channel {
     }
 
     /// Store the open beat and tell everybody what they are to know: each sender its answers, each subscriber the entries it may see (or that
-    /// it must start over, when it lost sight of something), how far the touched Gebiete now are, and who is there.
+    /// it must start over, when what it may see has changed), how far the touched Gebiete now are, and who is there.
     pub fn commit<J: Journal>(&mut self, aktion: &mut Aktion<J>, now: u64) -> Vec<Out> {
         let done = aktion.commit();
         let mut out = Vec::new();
@@ -202,10 +214,12 @@ impl Channel {
         let tallies: BTreeMap<GebietId, Tally> = touched.into_iter().map(|g| (g.clone(), aktion.tally(g))).collect();
         for (id, conn) in self.conns.iter_mut().filter(|(_, c)| c.subscribed) {
             if done.rights_moved {
+                // what it may see changed. Losing sight means it holds what it may no longer have; gaining sight means there are things of
+                // the Gebiet (its Läufe, how far it is) that it was never told. Either way it starts over.
                 let sight = aktion.sight(&conn.caller, now);
-                let lost = conn.sight.iter().any(|(gebiet, read)| sight.get(gebiet).is_none_or(|still| *read && !*still));
+                let changed = sight != conn.sight;
                 conn.sight = sight;
-                if lost {
+                if changed {
                     out.push(Out::Send(*id, ServerMsg::Resync { head: done.head, floor: aktion.floor() }));
                     continue;
                 }
