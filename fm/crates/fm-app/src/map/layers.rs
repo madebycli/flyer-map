@@ -151,6 +151,11 @@ pub fn streets(field: &Field) -> String {
     )
 }
 
+/// Plain lines (the base map of the try-out mode).
+pub fn lines(lines: &[Vec<[f64; 2]>]) -> String {
+    collection(lines.iter().map(|l| json!({"type": "Feature", "properties": {}, "geometry": {"type": "LineString", "coordinates": l}})).collect())
+}
+
 pub fn houses(field: &Field) -> String {
     collection(
         field

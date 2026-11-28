@@ -19,6 +19,7 @@ mod ids;
 pub mod judge;
 pub mod key;
 pub mod limits;
+pub mod map;
 mod model;
 pub mod note;
 mod rights;

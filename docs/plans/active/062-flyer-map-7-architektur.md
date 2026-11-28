@@ -314,7 +314,27 @@ geprüft werden kann, bevor sich das Netz dazwischenschiebt.
   Doppelausleihe in der Fingerzählung brach Wasm ab; der Zeichenhinweis schluckte Taps; die Suche öffnete nach Escape nicht wieder; Treffer
   nicht in natürlicher Reihenfolge; die zwei alten Fehler aus 6 (Studio-Reiter bei 900 px abgeschnitten, Meldung über der Leiste) neu gelöst.
 
+**Schritt 4, Karte als Zellen: der Kern steht, im Probe-Modus von Anfang bis Ende.**
+
+- `fm-domain::map`: das feste Raster (0,03° × 0,02°), welche Zellen ein Umriss braucht (jede, mit der er Fläche teilt; auch eine ganz innen
+  liegende), und die Regel `MapPin`: anheften darf, wer das Gebiet zeichnen darf, genau die Zellen des Umrisses in ihrer Reihenfolge, mit
+  Namen aus 64 Hex-Zeichen; ein neuer Umriss löst die Anheftung, ein neuer Name nicht.
+- `fm-maps`: was für eine Zelle abgefragt wird, das Ableiten mit der Engine aus 6 (als Bibliothek ohne C-Schnittstelle, per Pfad eingebunden,
+  wie §6 es vorsieht; ein eigenes `fm-streets` war unnötig), das Stück als Bytes mit SHA-256 als Namen, das Zusammensetzen eines Gebiets aus
+  seinen Stücken, und eine erfundene Quelle im Format von Overpass, deren Ids vom Abfragekasten unabhängig sind (wie bei echten Daten).
+- Bewiesen: dieselben Daten in jeder Reihenfolge ergeben dieselben Bytes (die Engine nimmt die Quelle nach Id und bricht Gleichstände über
+  Ids; zwei eigene Absicherungen dafür waren überflüssig, ein Mutationstest zeigte es, sie sind entfernt); kein Haus in zwei Stücken; zwei
+  Stücke zusammen ergeben dasselbe wie das Ganze; Bytes, die nicht ihr Name sind, werden abgelehnt; die Regeln einer Aktion nehmen die
+  Anheftung an. Ein echter Fehler im Entwurf, gefunden am Südviertel: die Straße seiner nördlichsten Häuser beginnt genau auf der Zellkante
+  und gehört damit zur Nachbarzelle, die das Gebiet nicht anheftet. Jetzt enthält ein Stück auch jedes Straßenstück, zu dem eines seiner
+  Häuser gehört (Häuser bleiben streng aufgeteilt).
+- Gemessen, erfundene dichte Bebauung: eine ganze Zelle (4 134 Häuser, 10 331 Straßenstücke à 10 m) nativ in 39 ms abgeleitet; das Stück ist
+  2,2 MB JSON, gezippt 206 kB (die Straßenstücke machen den Großteil; ein Binärformat erst nach Messung echter Daten). Im Headless-Chromium,
+  Release-Wasm (2,28 MB, gezippt 656 kB, mit Engine): Start der Probe-Aktion samt Ableiten zweier Zellen 757 ms bis zur Karte.
+- Im Probe-Modus läuft die ganze Kette: beim Zeichnen leitet das Gerät die Zellen ab, lädt die Stücke hoch (der Probe-Server prüft sie wie R2
+  es täte), heftet sie an; jedes Gerät setzt das Gebiet aus den angehefteten Stücken zusammen.
+
 **Noch nicht da (ehrlich):** die Hüllen (`fm-edge` mit Durable Object und D1, Netz-Wirt im Browser mit IndexedDB), das Verzeichnis mit
-Anmelden, Passkeys und Beitreten über einen echten Server (der Beitreten-Weg der App sagt das), die Karte aus echten Daten als Zellen in R2
-(der Probe-Modus nimmt die erfundene Stadt), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
+Anmelden, Passkeys und Beitreten über einen echten Server (der Beitreten-Weg der App sagt das), die Karte aus echten Daten: Overpass vom Gerät aus (aus der Sandbox gesperrt, nicht
+geprüft), das Hochladen in R2 über den Rand, und das Ableiten in einem Worker statt auf dem Hauptthread; Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
 nach Neuladen frisch.

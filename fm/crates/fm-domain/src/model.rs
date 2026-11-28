@@ -46,6 +46,9 @@ pub struct Gebiet {
     /// Abholen only: set while somebody has taken the Gebiet over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collected: Option<Collected>,
+    /// The pieces of map its houses come from. Gone when the outline changes: the new one may need other cells and holds other houses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<crate::map::MapPins>,
 }
 
 /// Who may join a Lauf.

@@ -8,6 +8,11 @@ use std::collections::HashMap;
 /// The side of a grid cell, in metres.
 const CELL: f64 = 60.0;
 
+/// The street a house's address names: its own, else that of its piece.
+fn street_name<'a>(field: &'a Field, h: &'a crate::House) -> &'a str {
+    h.addr.as_deref().or_else(|| h.street.and_then(|s| field.streets.get(s as usize)).map(|s| s.name.as_str())).unwrap_or("")
+}
+
 pub struct Index {
     frame: Frame,
     houses: Vec<Metres>,
@@ -31,7 +36,7 @@ impl Index {
         let mut by_street = vec![Vec::new(); streets.len()];
         for (i, p) in houses.iter().enumerate() {
             house_cells.entry(cell(*p)).or_default().push(i as u32);
-            if let Some(list) = by_street.get_mut(field.houses[i].street as usize) {
+            if let Some(list) = field.houses[i].street.and_then(|s| by_street.get_mut(s as usize)) {
                 list.push(i as u32);
             }
         }
@@ -129,11 +134,11 @@ impl Index {
     /// the order of the walk. Houses on different streets have nothing between them: just the two.
     pub fn between(&self, field: &Field, a: u32, b: u32) -> Vec<u32> {
         let (ha, hb) = (&field.houses[a as usize], &field.houses[b as usize]);
-        let name = |h: &crate::House| field.streets.get(h.street as usize).map(|s| s.name.as_str()).unwrap_or("");
         if a == b {
             return vec![a];
         }
-        if name(ha).is_empty() || name(ha) != name(hb) {
+        let want = street_name(field, ha);
+        if want.is_empty() || want != street_name(field, hb) {
             return vec![a, b];
         }
         let (pa, pb) = (self.houses[a as usize], self.houses[b as usize]);
@@ -143,7 +148,7 @@ impl Index {
             .houses
             .iter()
             .enumerate()
-            .filter(|(_, h)| name(h) == name(ha))
+            .filter(|(_, h)| street_name(field, h) == want)
             .filter_map(|(i, _)| {
                 let p = self.houses[i];
                 let t = ((p[0] - pa[0]) * dx + (p[1] - pa[1]) * dy) / len2;

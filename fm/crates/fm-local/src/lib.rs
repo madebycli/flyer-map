@@ -2,6 +2,7 @@
 //! with its live channel, kept in memory, furnished with a made-up town, a few people and their work. The person tries the app as one of
 //! four roles; the others go on working while they watch, so that what is live looks live.
 mod furnish;
+mod map;
 mod others;
 mod people;
 
@@ -9,7 +10,6 @@ pub use people::Persona;
 
 use fm_aktion::{Aktion, Channel, Config, MemJournal, Out};
 use fm_domain::{AktionId, Caller, Frame, GebietId, Limits, OrgId, Reason};
-use fm_field::{Field, LngLat};
 use fm_protocol::{ClientFrame, ClientMsg, Invite, Person, ServerMsg, SheetPage, Snapshot};
 
 /// The beat of the try-out server. Shorter than a real one: nobody pays for it, and waiting teaches nothing.
@@ -37,6 +37,8 @@ pub struct Local {
     pub(crate) others: Vec<others::Other>,
     pub(crate) dice: u64,
     pub(crate) cids: u64,
+    /// The pieces of map, by name: what R2 holds for the real edge.
+    pub(crate) pieces: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 impl Local {
@@ -45,19 +47,24 @@ impl Local {
         let server = Aktion::open(MemJournal::default(), frame(), Config::default()).expect("an empty journal opens");
         let people = people::cast();
         let me = people::caller_of(&people, persona.principal());
-        let mut local =
-            Local { server, channel: Channel::new(PACE_MS), me, connected: false, people, invites: Vec::new(), others: Vec::new(), dice: now | 1, cids: 0 };
+        let mut local = Local {
+            server,
+            channel: Channel::new(PACE_MS),
+            me,
+            connected: false,
+            people,
+            invites: Vec::new(),
+            others: Vec::new(),
+            dice: now | 1,
+            cids: 0,
+            pieces: Default::default(),
+        };
         furnish::furnish(&mut local, now);
         local
     }
 
     pub fn me(&self) -> &Caller {
         &self.me
-    }
-
-    /// The houses and street pieces inside an outline: the made-up town, the same for everybody.
-    pub fn field(&self, ring: &[LngLat]) -> Field {
-        fm_field::town::within(ring)
     }
 
     fn mine(&mut self, outs: Vec<Out>) -> Vec<ServerMsg> {

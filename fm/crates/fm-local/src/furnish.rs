@@ -5,7 +5,8 @@ use fm_domain::{
     clock::{encode_clock, ClockState},
     Art, Body, Command, GebietId, GebietIn, GruppeId, GruppeIn, Join, Key, LaufId, LaufIn, MarkIn, Status,
 };
-use fm_field::{town, Field};
+use fm_field::Field;
+use fm_maps::made_up;
 
 /// A Gebiet of the try-out Aktion: id, name, Gruppe, and its blocks in the town (column, row, width, height).
 pub(crate) struct Plan {
@@ -29,15 +30,38 @@ pub(crate) const PLANS: [Plan; 7] = [
     Plan { id: "ost-2", name: "Ost 2", gruppe: None, art: Art::Abholen, parent: Some("abholen"), blocks: (10, 0, 2, 2), done: 0 },
 ];
 
-/// The outline of a planned Gebiet. A sub-area is pulled in a little more, so that it lies inside its main area.
+/// The outline of a planned Gebiet: whole blocks, pulled in a little (a sub-area more, so that it lies inside its main area).
 pub(crate) fn ring_of(plan: &Plan) -> Vec<[f64; 2]> {
     let (i, j, w, h) = plan.blocks;
-    let ring = town::blocks(i, j, w, h);
-    if plan.parent.is_none() {
-        return ring;
+    made_up::blocks(i, j, w, h, if plan.parent.is_none() { 2.0 } else { 6.0 })
+}
+
+/// What the device of the Admin did when the Gebiete were drawn: derive the pieces of their cells, upload them, pin them.
+fn pin_maps(local: &mut Local, now: u64) {
+    let mut named: Vec<(String, fm_maps::Piece)> = Vec::new();
+    for plan in &PLANS {
+        let ring = ring_of(plan);
+        for cell in fm_domain::map::cells_of(&ring).unwrap_or_default() {
+            if named.iter().any(|(_, p)| p.cell == cell) {
+                continue;
+            }
+            let Ok(piece) = fm_maps::derive(&local.source(cell), cell) else { continue };
+            if let Ok(name) = local.upload(piece.bytes()) {
+                named.push((name, piece));
+            }
+        }
+        if let Some(map) = fm_maps::pins(&ring, &named) {
+            let base_rev = local.server.world().gebiet(&GebietId::new(plan.id)).map_or(0, |g| g.rev);
+            put(local, "p-kim", Body::MapPin { gebiet: GebietId::new(plan.id), base_rev, map }, now);
+        }
     }
-    let c = [(ring[0][0] + ring[2][0]) / 2.0, (ring[0][1] + ring[2][1]) / 2.0];
-    ring.iter().map(|p| [c[0] + (p[0] - c[0]) * 0.97, c[1] + (p[1] - c[1]) * 0.97]).collect()
+    let done = local.server.commit();
+    debug_assert!(done.answers.iter().all(|(_, a)| a.verdict.is_accepted()), "the maps are pinned by the rules: {:?}", done.answers);
+}
+
+/// The houses of a planned Gebiet, as its pinned pieces give them.
+fn field_of(local: &Local, plan: &Plan) -> Field {
+    local.server.world().gebiet(&GebietId::new(plan.id)).and_then(|g| local.pinned_field(g)).unwrap_or_default()
 }
 
 /// A stamp of a person's device at `wall` (ms).
@@ -67,9 +91,12 @@ pub(crate) fn furnish(local: &mut Local, now: u64) {
         };
         put(local, "p-kim", Body::Gebiet { gebiet }, now);
     }
+    let done = local.server.commit();
+    debug_assert!(done.answers.iter().all(|(_, a)| a.verdict.is_accepted()), "the Gebiete are drawn by the rules: {:?}", done.answers);
+    pin_maps(local, now);
     // the work so far: in the last hours, by the people of the Gruppe
     for plan in PLANS.iter().filter(|p| p.done > 0) {
-        let field: Field = town::within(&ring_of(plan));
+        let field = field_of(local, plan);
         let workers: &[&str] = if plan.gruppe == Some("nord") { &["p-anna", "p-mio", "p-lea"] } else { &["p-ben", "p-suse"] };
         let mut marks: Vec<(usize, MarkIn)> = Vec::new();
         for (n, house) in field.houses.iter().enumerate() {
@@ -100,10 +127,7 @@ pub(crate) fn furnish(local: &mut Local, now: u64) {
     debug_assert!(done.answers.iter().all(|(_, a)| a.verdict.is_accepted()), "the try-out Aktion is furnished by the rules: {:?}", done.answers);
     // the others: they connect, say where they are, and work on through the open houses
     for (principal, gebiet, lauf) in [("p-anna", "nordstadt", true), ("p-lea", "nordstadt", true), ("p-ben", "suedviertel", false)] {
-        let open: Vec<Key> = {
-            let field = town::within(&ring_of(PLANS.iter().find(|p| p.id == gebiet).expect("a planned Gebiet")));
-            field.houses.into_iter().map(|h| h.key).collect()
-        };
+        let open: Vec<Key> = field_of(local, PLANS.iter().find(|p| p.id == gebiet).expect("a planned Gebiet")).houses.into_iter().map(|h| h.key).collect();
         let other = Other::new(local, principal, GebietId::new(gebiet), open, lauf.then(|| LaufId::new("lauf-nordstadt")), now);
         local.others.push(other);
     }

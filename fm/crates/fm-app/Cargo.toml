@@ -13,6 +13,7 @@ fm-client = { path = "../fm-client" }
 fm-domain = { path = "../fm-domain" }
 fm-field = { path = "../fm-field" }
 fm-local = { path = "../fm-local" }
+fm-maps = { path = "../fm-maps" }
 fm-protocol = { path = "../fm-protocol" }
 fm-rights = { path = "../fm-rights" }
 serde.workspace = true

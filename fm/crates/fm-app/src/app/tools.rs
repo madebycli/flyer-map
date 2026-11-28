@@ -69,7 +69,6 @@ pub fn is_loop(points: &[LngLat]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fm_field::town;
     use std::collections::HashMap;
 
     fn g() -> GebietId {
@@ -108,7 +107,10 @@ mod tests {
 
     #[test]
     fn a_tap_hits_a_house_before_a_street_and_a_street_before_nothing() {
-        let field = town::within(&town::blocks(0, 0, 2, 2));
+        let ring = fm_maps::made_up::blocks(0, 0, 2, 2, 2.0);
+        let cell = fm_domain::map::CellId::of(ring[0]);
+        let piece = fm_maps::derive(&fm_maps::made_up::for_cell(cell), cell).unwrap();
+        let field = fm_maps::assemble(&[piece], &ring);
         let index = Index::new(&field);
         assert_eq!(hit(&index, &field, field.houses[3].at, 8.0), Hit::House(3));
         let street = &field.streets[0];

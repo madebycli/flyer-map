@@ -149,6 +149,7 @@ fn area(id: &str, rev: u64, name: &str) -> Gebiet {
         ring: vec![[13.0, 51.0], [13.01, 51.0], [13.01, 51.01], [13.0, 51.0]],
         rev,
         collected: None,
+        map: None,
     }
 }
 

@@ -30,6 +30,8 @@ struct Seen {
     may_draw: bool,
     may_collect: bool,
     working: bool,
+    /// Its map is pinned (else its houses are not known yet).
+    mapped: bool,
 }
 
 fn seen(core: Core, ui: Ui, g: &GebietId) -> Option<Seen> {
@@ -55,6 +57,7 @@ fn seen(core: Core, ui: Ui, g: &GebietId) -> Option<Seen> {
             may_draw: i.device.may(Action::DrawArea, g, now),
             may_collect: i.device.may(Action::Collect, g, now) && world.gebiete.values().all(|h| h.deleted || h.value.parent.as_ref() != Some(g)),
             working,
+            mapped: gebiet.map.is_some(),
         })
     })
     .flatten()
@@ -113,9 +116,14 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                 return view! { <Empty icon=IconName::MapPin title="Nicht mehr da" text="Dieses Gebiet gibt es nicht mehr, oder du siehst es nicht mehr." /> }.into_any();
             };
             let g = g.clone();
-            let (g1, g2, g3, g4) = (g.clone(), g.clone(), g.clone(), g.clone());
+            let (g1, g2, g3, g4, g5) = (g.clone(), g.clone(), g.clone(), g.clone(), g.clone());
             let meter = if s.progress.percent() >= 100 { Meter::Done } else { Meter::Primary };
             let name = s.name.clone();
+            let (mapped, may_draw) = (s.mapped, s.may_draw);
+            let prepare = move |()| match core.prepare_map(&g5) {
+                Ok(n) => ui.say(format!("Karte bereit · {}", words::houses(n))),
+                Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
+            };
             view! {
                 <div class="stack gebiet-sheet">
                     <p class="body muted">{s.line.clone()}</p>
@@ -158,6 +166,14 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                                     </div>
                                 </Show>
                             </div>
+                        }
+                    })}
+                    {(!mapped).then(|| {
+                        let text = if may_draw { "Die Häuser dieses Gebiets sind noch nicht ermittelt." } else { "Die Häuser dieses Gebiets ermittelt das Gerät der Leitung." };
+                        view! {
+                            <Banner icon=IconName::Download text=text kind=BannerKind::Quiet>
+                                {may_draw.then(|| view! { <Button label="Jetzt ermitteln" tone=Tone::Text on_click=prepare /> })}
+                            </Banner>
                         }
                     })}
                     <div class="stack">

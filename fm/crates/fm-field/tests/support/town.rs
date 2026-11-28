@@ -1,10 +1,11 @@
-//! A made-up town: a lattice of streets with houses on both sides, the same everywhere and for everyone (it depends only on the place asked
-//! for). It stands in for the map derivation where there is no map source: in the try-out mode of the app and in tests.
-use crate::{
+//! A made-up town for the tests of fm-field: a lattice of streets with houses on both sides, the same everywhere (it depends only on the
+//! place asked for). The app and the try-out mode take theirs through the real derivation (fm_maps::made_up).
+#![allow(dead_code)]
+use fm_domain::Key;
+use fm_field::{
     geo::{Bounds, Frame},
     Field, House, LngLat, Street,
 };
-use fm_domain::Key;
 
 /// The lattice is anchored here; nothing of it is real.
 pub const ORIGIN: LngLat = [13.0, 51.2];
@@ -31,8 +32,9 @@ fn house(frame: &Frame, field: &mut Field, key: String, at: [f64; 2], number: i6
         key: Key::house(&key),
         at: frame.lnglat(at),
         ring: ring.iter().map(|p| frame.lnglat(*p)).collect(),
-        street: field.streets.len() as u32 - 1,
+        street: Some(field.streets.len() as u32 - 1),
         number: number.to_string(),
+        addr: None,
     });
 }
 

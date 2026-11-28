@@ -127,6 +127,12 @@ pub enum Body {
         keys: Option<Vec<Key>>,
         expect: Counts,
     },
+    /// Pin the pieces of map a Gebiet uses (made by the device of whoever may draw it). Exactly the cells its outline needs, each once.
+    MapPin {
+        gebiet: GebietId,
+        base_rev: u64,
+        map: crate::map::MapPins,
+    },
     /// Give the marks and notes on `keys` that are in `from` (alive or deleted) to `to`: a Gebiet that was reshaped or drawn again keeps its progress.
     Move {
         from: GebietId,
@@ -152,6 +158,7 @@ impl Body {
             Body::RunEnd { .. } => "run-end",
             Body::Cleanup { .. } => "cleanup",
             Body::Move { .. } => "move",
+            Body::MapPin { .. } => "map-pin",
         }
     }
 }

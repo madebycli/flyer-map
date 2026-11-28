@@ -19,7 +19,8 @@ pub struct Inner {
     pub local: Local,
     pub device: Device,
     pub persona: Persona,
-    grounds: HashMap<GebietId, Rc<Ground>>,
+    /// Put together from the pinned pieces, per Gebiet and the pins they were made from.
+    grounds: HashMap<GebietId, (Vec<String>, Rc<Ground>)>,
     next_beat: u64,
 }
 
@@ -178,15 +179,44 @@ impl Core {
         INNER.with(|i| {
             let mut guard = i.borrow_mut();
             let inner = guard.as_mut()?;
-            if let Some(g) = inner.grounds.get(gebiet) {
-                return Some(g.clone());
+            let g = inner.device.world().gebiet(gebiet)?.clone();
+            let names: Vec<String> = g.map.as_ref()?.pins.iter().map(|p| p.name.clone()).collect();
+            if let Some((made_of, ground)) = inner.grounds.get(gebiet) {
+                if *made_of == names {
+                    return Some(ground.clone());
+                }
             }
-            let ring = inner.device.world().gebiet(gebiet)?.ring.clone();
-            let field = inner.local.field(&ring);
+            // the pieces as the store holds them (the try-out server; at the real edge, R2), checked against their names
+            let field = inner.local.pinned_field(&g)?;
             let ground = Rc::new(Ground { index: Index::new(&field), field });
-            inner.grounds.insert(gebiet.clone(), ground.clone());
+            inner.grounds.insert(gebiet.clone(), (names, ground.clone()));
             Some(ground)
         })
+    }
+
+    /// Make the map of a Gebiet that has none (it was just drawn): derive the pieces of its cells from the source, upload them, pin them.
+    /// The work of the device of whoever may draw it; every other device then only loads. Answers how many houses it holds.
+    pub fn prepare_map(self, gebiet: &GebietId) -> Result<u32, Reason> {
+        let out = INNER.with(|i| {
+            let mut guard = i.borrow_mut();
+            let inner = guard.as_mut().ok_or(Reason::NotFound)?;
+            let g = inner.device.world().gebiet(gebiet).ok_or(Reason::NotFound)?.clone();
+            let cells = fm_domain::map::cells_of(&g.ring).ok_or(Reason::TooLarge { limit: fm_domain::map::MAX_PINS as u32 })?;
+            let mut named = Vec::new();
+            for cell in cells {
+                let piece = fm_maps::derive(&inner.local.source(cell), cell).map_err(|_| Reason::BadValue)?;
+                let name = inner.local.upload(piece.bytes())?;
+                named.push((name, piece));
+            }
+            let map = fm_maps::pins(&g.ring, &named).ok_or(Reason::BadValue)?;
+            let houses = map.houses;
+            let body = Body::MapPin { gebiet: gebiet.clone(), base_rev: g.rev, map };
+            inner.device.check(&body, now())?;
+            Ok((houses, body))
+        });
+        let (houses, body) = out?;
+        self.act(body);
+        Ok(houses)
     }
 
     /// Ask the directory about the people of the Aktion.

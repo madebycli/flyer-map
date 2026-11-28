@@ -1,5 +1,8 @@
 //! The field and the questions of the tools, on the made-up town.
-use fm_field::{geo::Frame, town, Field, Index};
+mod support;
+
+use fm_field::{geo::Frame, Field, Index};
+use support::town;
 
 fn block_field() -> Field {
     town::within(&town::blocks(0, 0, 2, 2))
@@ -10,8 +13,8 @@ fn a_gebiet_holds_the_houses_inside_it_and_only_their_streets() {
     let field = block_field();
     // 2 x 2 blocks, pulled in: per block 3 houses north of the lower street, 3 south of the upper one, 1 east of the left, 1 west of the right
     assert_eq!(field.houses.len(), 4 * 8);
-    assert!(field.houses.iter().all(|h| (h.street as usize) < field.streets.len()));
-    let used: std::collections::BTreeSet<u32> = field.houses.iter().map(|h| h.street).collect();
+    assert!(field.houses.iter().all(|h| h.street.is_some_and(|s| (s as usize) < field.streets.len())));
+    let used: std::collections::BTreeSet<u32> = field.houses.iter().filter_map(|h| h.street).collect();
     assert_eq!(used.len(), field.streets.len(), "no street piece without a house of this Gebiet");
     assert!(field.houses.iter().all(|h| h.key.is_wire_valid()));
     assert!(field.streets.iter().all(|s| s.key.is_wire_valid()));
@@ -101,8 +104,24 @@ fn a_walk_takes_the_houses_of_the_street_between_two_of_them() {
     assert_eq!(back, by_x[1..=6].iter().rev().copied().collect::<Vec<_>>());
     assert_eq!(index.between(&field, by_x[2], by_x[2]), vec![by_x[2]]);
     // houses on different streets: only the two
-    let other = (0..field.houses.len() as u32)
-        .find(|i| field.streets[field.houses[*i as usize].street as usize].name != field.streets[field.houses[by_x[0] as usize].street as usize].name)
-        .unwrap();
+    let street_name = |i: u32| field.houses[i as usize].street.map(|s| field.streets[s as usize].name.clone()).unwrap_or_default();
+    let other = (0..field.houses.len() as u32).find(|i| street_name(*i) != street_name(by_x[0])).unwrap();
     assert_eq!(index.between(&field, by_x[0], other), vec![by_x[0], other]);
+}
+
+#[test]
+fn a_house_without_a_street_keeps_its_own_address_and_a_walk_from_it_takes_only_the_two() {
+    let mut field = block_field();
+    field.houses[0].street = None;
+    field.houses[0].addr = Some("Am Wäldchen".into());
+    field.houses[0].number = "3b".into();
+    assert_eq!(field.address(&field.houses[0]), "Am Wäldchen 3b");
+    field.houses[1].street = None;
+    field.houses[1].number = String::new();
+    assert_eq!(field.address(&field.houses[1]), "Haus ohne Adresse");
+    let index = Index::new(&field);
+    assert_eq!(index.between(&field, 0, 5), vec![0, 5]);
+    let part = field.within(&town::blocks(0, 0, 2, 2));
+    assert_eq!(part.houses.len(), field.houses.len(), "it stays in the Gebiet");
+    assert_eq!(part.houses[0].street, None);
 }

@@ -5,6 +5,7 @@ use crate::{
     answer::Reason,
     command::GebietIn,
     event::Event,
+    map::{cells_of, is_name, MapPins, MAX_PINS},
     model::{Gebiet, LaufStatus},
     rights::Ctx,
     state::Sheets,
@@ -55,8 +56,17 @@ pub(super) fn upsert(world: &World, cx: &Ctx, input: &GebietIn) -> Result<Judged
             return Err(Reason::LimitReached { limit: cx.limits.max_gebiete });
         }
         geometry::outline(world, cx, &ring, input.art, main, &input.id)?;
-        let gebiet =
-            Gebiet { id: input.id.clone(), art: input.art, gruppe: input.gruppe.clone(), parent: input.parent.clone(), name, ring, rev: 1, collected: None };
+        let gebiet = Gebiet {
+            id: input.id.clone(),
+            art: input.art,
+            gruppe: input.gruppe.clone(),
+            parent: input.parent.clone(),
+            name,
+            ring,
+            rev: 1,
+            collected: None,
+            map: None,
+        };
         return Ok(Judged::one(Event::GebietSet { gebiet }));
     }
     let held = cx.visible(world, &input.id)?;
@@ -88,7 +98,9 @@ pub(super) fn upsert(world: &World, cx: &Ctx, input: &GebietIn) -> Result<Judged
         geometry::children_stay(world, &old.id, &ring)?;
     }
     let rights_moved = old.gruppe != input.gruppe;
-    let gebiet = Gebiet { name, ring, gruppe: input.gruppe.clone(), rev: old.rev + 1, ..old.clone() };
+    // a new outline may need other cells and holds other houses: its map is made again
+    let map = if old.ring == ring { old.map.clone() } else { None };
+    let gebiet = Gebiet { name, ring, gruppe: input.gruppe.clone(), rev: old.rev + 1, map, ..old.clone() };
     Ok(Judged { rights_moved, ..Judged::one(Event::GebietSet { gebiet }) })
 }
 
@@ -110,4 +122,33 @@ pub(super) fn remove(world: &World, sheets: &impl Sheets, cx: &Ctx, id: &GebietI
     }
     let orphans = sheet(sheets, id)?.counts();
     Ok(Judged { orphans: Some(orphans), ..Judged::one(Event::GebietRemoved { id: id.clone(), rev: gebiet.rev + 1 }) })
+}
+
+/// The most houses a pinned map may say a Gebiet holds.
+const MAX_HOUSES: u32 = 2_000_000;
+
+pub(super) fn pin(world: &World, cx: &Ctx, id: &GebietId, base_rev: u64, map: &MapPins) -> Result<Judged, Reason> {
+    validate::id(id.as_str())?;
+    let held = cx.visible(world, id)?;
+    let gebiet = &held.value;
+    cx.require(Action::DrawArea, &cx.gebiet_resource(gebiet))?;
+    if held.deleted {
+        return Err(Reason::Deleted);
+    }
+    if gebiet.rev != base_rev {
+        return Err(Reason::RevMismatch { current: gebiet.rev });
+    }
+    if map.engine.is_empty() || map.engine.len() > 32 || map.houses > MAX_HOUSES || !map.pins.iter().all(|p| is_name(&p.name)) {
+        return Err(Reason::BadValue);
+    }
+    // exactly the cells the outline needs, in their order: no piece missing, none from elsewhere
+    let wanted = cells_of(&gebiet.ring).ok_or(Reason::TooLarge { limit: MAX_PINS as u32 })?;
+    if map.pins.iter().map(|p| p.cell).ne(wanted.iter().copied()) {
+        return Err(Reason::BadValue);
+    }
+    if gebiet.map.as_ref() == Some(map) {
+        return Ok(Judged::unchanged());
+    }
+    let gebiet = Gebiet { map: Some(map.clone()), rev: gebiet.rev + 1, ..gebiet.clone() };
+    Ok(Judged::one(Event::GebietSet { gebiet }))
 }

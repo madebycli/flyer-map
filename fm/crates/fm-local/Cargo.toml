@@ -9,11 +9,14 @@ publish.workspace = true
 fm-aktion = { path = "../fm-aktion" }
 fm-domain = { path = "../fm-domain" }
 fm-field = { path = "../fm-field" }
+fm-maps = { path = "../fm-maps" }
+serde_json.workspace = true
 fm-protocol = { path = "../fm-protocol" }
 fm-rights = { path = "../fm-rights" }
 
 [dev-dependencies]
 fm-client = { path = "../fm-client" }
+fm-maps = { path = "../fm-maps" }
 
 [lints]
 workspace = true

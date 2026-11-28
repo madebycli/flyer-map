@@ -1,0 +1,24 @@
+[package]
+name = "fm-maps"
+version.workspace = true
+edition.workspace = true
+description = "Map data as cells (Plan 062 §5): what to fetch for a cell, deriving its houses and streets with the street engine, the bytes of a piece and their name, and the houses of a Gebiet from its pieces. Pure; the device fetches and stores."
+publish.workspace = true
+
+[dependencies]
+fm-domain = { path = "../fm-domain" }
+fm-field = { path = "../fm-field" }
+# the street engine and the Overpass clean-up of 6, used as they are (as a library: without its C ABI, so without `unsafe`)
+flyermap-engine = { path = "../../../flyermap-rs/crates/flyermap-engine", default-features = false }
+flyermap-pack = { path = "../../../flyermap-rs/crates/flyermap-pack" }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+
+[dev-dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+fm-testkit = { path = "../fm-testkit" }
+flyermap-engine = { path = "../../../flyermap-rs/crates/flyermap-engine", default-features = false }
+
+[lints]
+workspace = true

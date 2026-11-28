@@ -61,13 +61,13 @@ fn listen(map: &MlMap, name: &str, f: impl FnMut() + 'static) {
     c.forget();
 }
 
-/// The streets of the made-up town around what is on screen (the base map of the try-out mode).
+/// The streets of the made-up place around what is on screen (the base map of the try-out mode).
 fn base_streets(map: &MlMap) {
     let size = bridge::size(map).to_vec();
     let (w, h) = (size[0], size[1]);
     let zoom = bridge::view(map).get_index(2);
     if zoom < 12.5 {
-        bridge::set_data(map, layers::BASE, &layers::streets(&fm_field::Field::default()));
+        bridge::set_data(map, layers::BASE, &layers::lines(&[]));
         return;
     }
     let corners: Vec<[f64; 2]> = [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)]
@@ -78,7 +78,7 @@ fn base_streets(map: &MlMap) {
         })
         .collect();
     let b = fm_field::geo::Bounds::of(&corners);
-    bridge::set_data(map, layers::BASE, &layers::streets(&fm_field::town::around(b.min[0], b.min[1], b.max[0], b.max[1])));
+    bridge::set_data(map, layers::BASE, &layers::lines(&fm_maps::made_up::streets([b.min[1], b.min[0], b.max[1], b.max[0]])));
 }
 
 #[component]

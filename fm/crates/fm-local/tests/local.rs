@@ -114,7 +114,7 @@ fn a_mark_of_the_person_is_stored_by_the_server() {
     let g = GebietId::new("am-hang");
     let dos = pair.device.open(&g, pair.now);
     pair.run(dos);
-    let field = pair.local.field(&pair.device.world().gebiet(&g).unwrap().ring);
+    let field = pair.local.pinned_field(pair.device.world().gebiet(&g).unwrap()).expect("its map is pinned");
     let key: Key = field.houses[0].key.clone();
     assert!(pair.device.may(Action::Mark, &g, pair.now));
     let dos = pair.device.mark(&g, &key, Status::NotDeliverable, pair.now).unwrap();
@@ -132,8 +132,38 @@ fn a_viewer_cannot_mark_and_the_device_knows_it_before_asking() {
     let mut pair = Pair::new(Persona::Viewer);
     let g = GebietId::new("nordstadt");
     assert!(!pair.device.may(Action::Mark, &g, pair.now));
-    let field = pair.local.field(&pair.device.world().gebiet(&g).unwrap().ring);
+    let field = pair.local.pinned_field(pair.device.world().gebiet(&g).unwrap()).expect("its map is pinned");
     assert!(pair.device.mark(&g, &field.houses[0].key, Status::Completed, pair.now).is_err());
+}
+
+#[test]
+fn every_gebiet_has_its_map_pinned_and_the_device_sees_the_pins() {
+    let pair = Pair::new(Persona::Member);
+    for g in pair.device.world().gebiete.values().map(|h| &h.value) {
+        let map = g.map.as_ref().unwrap_or_else(|| panic!("{} has no map", g.id));
+        let field = pair.local.pinned_field(g).unwrap();
+        assert_eq!(map.houses as usize, field.houses.len(), "{}", g.id);
+        assert!(field.houses.len() > 20, "{}: {}", g.id, field.houses.len());
+        let lost: Vec<_> = field
+            .houses
+            .iter()
+            .filter(|h| h.street.is_none())
+            .map(|h| (h.key.to_string(), h.at, h.addr.clone(), fm_domain::map::CellId::of(h.at)))
+            .take(3)
+            .collect();
+        assert!(lost.is_empty(), "{}: {lost:?} {:?}", g.id, map.pins.iter().map(|p| p.cell).collect::<Vec<_>>());
+        assert!(field.houses.iter().all(|h| h.key.is_wire_valid()));
+    }
+}
+
+#[test]
+fn a_piece_is_kept_only_when_it_is_one() {
+    let mut local = Local::new(Persona::Admin, NOW);
+    assert!(local.upload(b"not a piece".to_vec()).is_err());
+    let cell = fm_domain::map::CellId::of([13.0, 51.2]);
+    let piece = fm_maps::derive(&local.source(cell), cell).unwrap();
+    let name = local.upload(piece.bytes()).unwrap();
+    assert_eq!(local.piece(&name), Some(&piece.bytes()[..]));
 }
 
 #[test]

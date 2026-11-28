@@ -134,5 +134,6 @@ pub fn judge(world: &World, sheets: &impl Sheets, cx: &Ctx, clock: &mut ClockSta
         Body::RunEnd { id } => lauf::end(world, sheets, cx, id),
         Body::Cleanup { gebiet, keys, expect } => cleanup::clean(world, sheets, cx, clock, gebiet, keys.as_deref(), *expect),
         Body::Move { from, to, keys } => cleanup::hand_over(world, sheets, cx, clock, from, to, keys),
+        Body::MapPin { gebiet, base_rev, map } => Ok(gebiet::pin(world, cx, gebiet, *base_rev, map)?),
     }
 }
