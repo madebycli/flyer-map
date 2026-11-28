@@ -1,12 +1,12 @@
 //! The geometry rules of Gebiete, in one place: an outline must be a proper shape, must not lie over another Gebiet of the same world and level,
-//! a sub-area must lie inside its main area, and a main area must keep its sub-areas inside. The geometry itself is `flyermap-area`.
+//! a sub-area must lie inside its main area, and a main area must keep its sub-areas inside. The geometry itself is `fm-area`.
 use crate::{
     answer::{Reason, RingFault},
     model::{Gebiet, Ring},
     rights::Ctx,
     world::World,
 };
-use flyermap_area::{check, within, DrawError};
+use fm_area::{check, within, DrawError};
 use fm_rights::{Action, Art, GebietId};
 
 fn shape(error: DrawError) -> Reason {

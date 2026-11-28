@@ -1,4 +1,4 @@
-use flyermap_host::{
+use fm_host::{
     db::{decode_one, stmt, Db, DbError, Stmt},
     params,
 };

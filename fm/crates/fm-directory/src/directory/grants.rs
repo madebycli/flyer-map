@@ -1,9 +1,9 @@
-//! What people may do, and where (see `flyermap-identity`). A grant is revoked, never deleted: the audit log refers to it.
-use flyermap_host::{
+//! What people may do, and where (see `fm-identity`). A grant is revoked, never deleted: the audit log refers to it.
+use fm_host::{
     db::{decode, stmt, Db, DbError, Stmt},
     params,
 };
-use flyermap_identity::{Grant, Role, Scope};
+use fm_identity::{Grant, Role, Scope};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,7 +86,7 @@ pub async fn members_of_aktion<D: Db>(db: &D, org_id: &str, aktion_id: &str, now
 }
 
 pub async fn get<D: Db>(db: &D, id: &str) -> Result<Option<GrantRow>, DbError> {
-    flyermap_host::db::decode_one(db.first(&stmt(format!("SELECT {COLUMNS} FROM grants WHERE id = ?"), params![id])).await?)
+    fm_host::db::decode_one(db.first(&stmt(format!("SELECT {COLUMNS} FROM grants WHERE id = ?"), params![id])).await?)
 }
 
 pub async fn revoke<D: Db>(db: &D, id: &str, now: u64) -> Result<bool, DbError> {
@@ -110,5 +110,5 @@ pub async fn count_live_owners<D: Db>(db: &D, org_id: &str, now: u64) -> Result<
         n: u32,
     }
     let sql = "SELECT COUNT(DISTINCT person_id) AS n FROM grants WHERE org_id = ? AND role = 'owner' AND scope_kind = 'organisation' AND revoked_at IS NULL AND (not_after IS NULL OR not_after > ?)";
-    Ok(flyermap_host::db::decode_one::<N>(db.first(&stmt(sql, params![org_id, now])).await?)?.map_or(0, |r| r.n))
+    Ok(fm_host::db::decode_one::<N>(db.first(&stmt(sql, params![org_id, now])).await?)?.map_or(0, |r| r.n))
 }

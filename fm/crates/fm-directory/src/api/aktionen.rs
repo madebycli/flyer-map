@@ -8,8 +8,8 @@ use crate::{
     },
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::{may_enter, Action, AktionId, OrgId, Resource};
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::{may_enter, Action, AktionId, OrgId, Resource};
 use serde_json::json;
 
 /// `POST /v6/aktionen` `{org_id, name}`: needs the right to manage the Aktion level of the Organisation (owner, admin).

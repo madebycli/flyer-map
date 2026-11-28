@@ -1,5 +1,5 @@
 mod support;
-use flyermap_identity::totp;
+use fm_identity::totp;
 use serde_json::json;
 use support::*;
 

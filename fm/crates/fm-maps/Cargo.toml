@@ -9,8 +9,8 @@ publish.workspace = true
 fm-domain = { path = "../fm-domain" }
 fm-field = { path = "../fm-field" }
 # the street engine and the Overpass clean-up of 6, used as they are (as a library: without its C ABI, so without `unsafe`)
-flyermap-engine = { path = "../../../flyermap-rs/crates/flyermap-engine", default-features = false }
-flyermap-pack = { path = "../../../flyermap-rs/crates/flyermap-pack" }
+fm-engine = { path = "../fm-engine" }
+fm-pack = { path = "../fm-pack" }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
@@ -18,7 +18,7 @@ sha2 = "0.10"
 [dev-dependencies]
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 fm-testkit = { path = "../fm-testkit" }
-flyermap-engine = { path = "../../../flyermap-rs/crates/flyermap-engine", default-features = false }
+fm-engine = { path = "../fm-engine" }
 
 [lints]
 workspace = true

@@ -1,5 +1,5 @@
 //! Challenges for passkey ceremonies: made, handed to the browser, and taken back exactly once.
-use flyermap_host::{
+use fm_host::{
     db::{decode_one, stmt, Db, DbError},
     params,
 };

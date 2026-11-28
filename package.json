@@ -1,49 +1,22 @@
 {
   "name": "flyer-map",
   "private": true,
-  "version": "6.0.0",
+  "version": "7.0.0",
   "type": "module",
+  "description": "Flyer Map 7: the Rust workspace in fm/ (Plan 062). Node is only the tooling around it: MapLibre GL JS for the app, wrangler for Cloudflare.",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "npm run build && vite preview",
-    "test": "node --experimental-transform-types --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit",
-    "audit:dependencies": "node scripts/audit-dependencies.mjs",
-    "verify": "npm test && npm run typecheck && npm run audit:dependencies",
-    "check": "npm run verify && npm run build",
-    "deploy": "npm run check && wrangler deploy"
+    "check": "scripts/rs-check.sh fm",
+    "build": "scripts/fm-web-build.sh --release",
+    "e2e": "node scripts/fm-e2e/bench-flow.mjs",
+    "edge": "scripts/fm-edge-local.sh"
   },
   "dependencies": {
-    "@turf/length": "7.3.1",
-    "@turf/line-slice-along": "7.3.1",
-    "@turf/nearest-point-on-line": "7.3.1",
-    "jsts": "2.12.1",
-    "maplibre-gl": "6.13.0",
-    "qrcode.react": "4.2.0",
-    "rbush": "4.0.1",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "maplibre-gl": "6.13.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.63.1",
-    "@types/rbush": "4.0.0",
-    "@types/react": "19.2.18",
-    "@types/react-dom": "19.2.4",
-    "@vitejs/plugin-react": "6.1.0",
-    "typescript": "7.0.2",
-    "vite": "8.3.5",
     "wrangler": "4.149.0"
   },
   "overrides": {
-    "ajv": "8.20.0",
-    "brace-expansion": "3.0.6",
-    "fast-uri": "3.1.6",
-    "js-yaml": "4.3.1",
-    "nanoid": "3.3.18",
     "sharp": "0.35.5"
-  },
-  "engines": {
-    "node": ">=22"
   }
 }

@@ -13,3 +13,10 @@ fm-edge 2
 fm-app 2
 fm-derive 2
 fm-directory 1
+fm-area 0
+fm-engine 1
+fm-pack 1
+fm-identity 1
+# fm-host: the traits of the database, HTTP values and the platform; its D1/Worker side sits behind cfg(wasm32), which the native check
+# does not see. To be split into the traits (ring 1) and the platform side (ring 2) (Plan 062 §11).
+fm-host 1

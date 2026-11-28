@@ -17,8 +17,8 @@ use crate::{
     env::Env,
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::request::Request};
-use flyermap_identity::{decide, Action, Resource};
+use fm_host::{db::Db, http::request::Request};
+use fm_identity::{decide, Action, Resource};
 use serde_json::{Map, Value};
 use std::cell::RefCell;
 
@@ -106,5 +106,5 @@ pub fn opt_int(body: &Json, key: &str, min: u64, max: u64) -> Done<Option<u64>> 
 
 /// Base64url bytes from a field.
 pub fn bytes(body: &Json, key: &str, max: usize) -> Done<Vec<u8>> {
-    flyermap_identity::b64::decode(&text(body, key, max)?).ok_or_else(|| fail(Code::InvalidRequest, format!("{key} is not base64url")))
+    fm_identity::b64::decode(&text(body, key, max)?).ok_or_else(|| fail(Code::InvalidRequest, format!("{key} is not base64url")))
 }

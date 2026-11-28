@@ -83,8 +83,8 @@ fn neighbouring_pieces_share_nothing_and_together_are_the_whole() {
         assert_eq!(Some(s), west.streets.iter().find(|w| w.key == s.key), "and then the same in both");
     }
     // the whole box derived at once holds the same houses
-    let raw = flyermap_engine::parse_raw(&serde_json::to_vec(&flyermap_pack::normalize(&answer()).unwrap().0).unwrap()).unwrap();
-    let whole = flyermap_engine::derive_restricted(&raw, &box_ring(), None);
+    let raw = fm_engine::parse_raw(&serde_json::to_vec(&fm_pack::normalize(&answer()).unwrap().0).unwrap()).unwrap();
+    let whole = fm_engine::derive_restricted(&raw, &box_ring(), None);
     let together = assemble(&[west.clone(), east.clone()], &box_ring());
     assert_eq!(together.houses.len(), whole.houses.len());
     assert!(together.houses.iter().all(|h| h.street.is_some()), "every house has its street (pieces of ten metres: nearly always in its own cell)");

@@ -4,8 +4,8 @@ use crate::{
     env::Env,
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::request::Request};
-use flyermap_identity::{
+use fm_host::{db::Db, http::request::Request};
+use fm_identity::{
     b64,
     passkey::{verify_assertion, verify_registration, Assertion, Expect, Passkey, Registration},
 };
@@ -25,7 +25,7 @@ pub async fn new_challenge<D: Db>(db: &D, env: &Env, kind: &str, person: Option<
     Ok((id, challenge))
 }
 
-fn problem(_: flyermap_identity::passkey::Problem) -> crate::error::Failure {
+fn problem(_: fm_identity::passkey::Problem) -> crate::error::Failure {
     fail(Code::InvalidCredentials, "passkey refused")
 }
 

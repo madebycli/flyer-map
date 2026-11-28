@@ -8,7 +8,7 @@ publish.workspace = true
 [dependencies]
 fm-rights = { path = "../fm-rights" }
 # geometry of outlines; taken as it is from the old workspace until that is deleted (Plan 062 §6)
-flyermap-area = { path = "../../../flyermap-rs/crates/flyermap-area" }
+fm-area = { path = "../fm-area" }
 serde.workspace = true
 
 [dev-dependencies]

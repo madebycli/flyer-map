@@ -1,5 +1,5 @@
 //! Brute-force brake: too many failures within a window lock a key (a hashed address, a sign-in name, an invitation prefix) for a while.
-use flyermap_host::{
+use fm_host::{
     db::{decode_one, stmt, Db, DbError},
     params,
 };

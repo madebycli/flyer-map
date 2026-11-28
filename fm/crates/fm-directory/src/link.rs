@@ -3,7 +3,7 @@
 //!
 //! Only the grants that can matter in this Aktion travel (those of its Organisation that cover it): the Akteur learns nothing of the person's other
 //! Organisationen, and the header stays small however many grants the person has elsewhere.
-use flyermap_identity::{b64, AccessSet};
+use fm_identity::{b64, AccessSet};
 use serde::{Deserialize, Serialize};
 
 /// The header the edge puts the link in. The edge sets it on a request it builds itself; nothing of the client's request is passed on.
@@ -52,7 +52,7 @@ impl Link {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flyermap_identity::{AktionId, Grant, OrgId, Role, Scope};
+    use fm_identity::{AktionId, Grant, OrgId, Role, Scope};
 
     fn org_grant(org: &str) -> Grant {
         Grant::new(Role::Admin, Scope::Organisation { org: OrgId::new(org) })

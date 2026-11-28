@@ -6,8 +6,8 @@ use crate::{
     error::{fail, Code, Done},
     seal,
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::{recovery, totp};
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::{recovery, totp};
 use serde_json::json;
 
 fn seal_key<D: Db>(c: &Ctx<'_, D>) -> Done<[u8; 32]> {

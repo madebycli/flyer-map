@@ -4,9 +4,9 @@
 //! The edge checks right, size, name (SHA-256 of the bytes) and that the bytes begin like a piece of this format; it does not read the
 //! whole piece: a dense cell is 2 MB of JSON, more than the 10 ms of CPU a request has on the free plan. Every device reads and checks a
 //! piece in full when it loads one, so bytes that only look like a piece harm no one but who uploaded them. Nothing is derived here.
-use flyermap_host::{db::Db, http::request::Request};
 use fm_directory::{auth, env::Env};
 use fm_domain::map::is_name;
+use fm_host::{db::Db, http::request::Request};
 use fm_maps::{looks_like_piece, name_of};
 use fm_rights::Role;
 use worker::{kv::KvStore, Response, Result};

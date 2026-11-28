@@ -1,0 +1,55 @@
+# Deploys Flyer Map 7 as its own instance (`flyer-map-7`, D1 `flyer-map-7-db`, KV `flyer-map-7-pieces`) with scripts/fm-edge-deploy.sh.
+# Runs on a push to the branch of 7 whose commit message says [deploy-fm7], or by hand. It uses its own secret FM7_CLOUDFLARE_API_TOKEN (an
+# API token of the owner's Cloudflare account: Workers Scripts, D1, Workers KV Storage edit); the secrets of production are never read here.
+# The two secrets of the Worker (SEAL_KEY, SETUP_KEY_SHA256) are not set here: the setup key must not pass through a runner or a log. They are
+# set once from where the key is kept (SECRETS=only scripts/fm-edge-deploy.sh, ADR-0040).
+name: Flyer Map 7 deploy
+
+on:
+  push:
+    branches:
+      - claude/rewrite-phase5-delete-legacy
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fm7-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy-fm7]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.FM7_CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: The token is there
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::the repository secret FM7_CLOUDFLARE_API_TOKEN is missing"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cache Rust tools and builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+            fm/target
+          key: fm7-${{ runner.os }}-${{ hashFiles('fm/Cargo.lock') }}
+          restore-keys: fm7-${{ runner.os }}-
+      - name: Tools
+        run: |
+          npm ci --no-audit --no-fund
+          bash scripts/rs-setup.sh
+      - name: Checks before shipping
+        run: scripts/rs-check.sh
+      - name: Deploy
+        env:
+          SECRETS: skip
+        run: scripts/fm-edge-deploy.sh

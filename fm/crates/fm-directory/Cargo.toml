@@ -2,12 +2,12 @@
 name = "fm-directory"
 version.workspace = true
 edition.workspace = true
-description = "The directory: people, sign-in (password, passkeys, second factor, recovery), sessions, invitations, grants and audit under /v6, over the database through flyermap-host. Moved from the server of 6; its Aktion and map parts stayed behind and are gone."
+description = "The directory: people, sign-in (password, passkeys, second factor, recovery), sessions, invitations, grants and audit under /v6, over the database through fm-host. Moved from the server of 6; its Aktion and map parts stayed behind and are gone."
 publish.workspace = true
 
 [dependencies]
-flyermap-host = { path = "../../../flyermap-rs/crates/flyermap-host" }
-flyermap-identity = { path = "../../../flyermap-rs/crates/flyermap-identity" }
+fm-host = { path = "../fm-host" }
+fm-identity = { path = "../fm-identity" }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"

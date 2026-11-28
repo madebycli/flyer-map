@@ -1,6 +1,6 @@
 //! Everything the server takes from its surroundings, so that a request can be run natively in a test as well as in the Worker.
 use crate::{config::Config, kdf::Kdf};
-use flyermap_host::{
+use fm_host::{
     platform::{Limiter, Vars},
     rand::{base64url, uuid_v4},
 };

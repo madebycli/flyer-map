@@ -6,8 +6,8 @@ use crate::{
     directory::{audit, credentials, persons},
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::recovery;
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::recovery;
 use serde_json::json;
 
 /// `POST /v6/recovery-codes`: replaces the codes. Shown once.

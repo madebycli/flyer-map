@@ -5,8 +5,8 @@ use crate::{
     env::Env,
     error::Done,
 };
-use flyermap_host::db::Db;
-use flyermap_identity::token;
+use fm_host::db::Db;
+use fm_identity::token;
 
 /// The new session and the `Set-Cookie` value that carries its token.
 pub struct Opened {

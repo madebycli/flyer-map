@@ -1,6 +1,6 @@
 //! Sealing small secrets at rest (TOTP secrets) with AES-256-GCM under the server key. Format: `v1.<nonce>.<ciphertext>`, both base64url.
 use aes_gcm::{aead::Aead, Aes256Gcm, KeyInit, Nonce};
-use flyermap_identity::b64;
+use fm_identity::b64;
 
 pub fn seal(key: &[u8; 32], nonce: &[u8; 12], plain: &[u8]) -> String {
     let cipher = Aes256Gcm::new(key.into());
@@ -39,7 +39,7 @@ mod tests {
         assert!(open(&key, &broken).is_none());
         assert!(open(&key, "v2.AA.AA").is_none());
         assert!(open(&key, "v1.AA").is_none());
-        assert_eq!(key_from(&flyermap_identity::b64::encode(&key)), Some(key));
+        assert_eq!(key_from(&fm_identity::b64::encode(&key)), Some(key));
         assert_eq!(key_from("short"), None);
     }
 }

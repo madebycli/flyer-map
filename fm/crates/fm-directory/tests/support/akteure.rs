@@ -1,10 +1,10 @@
 //! The Aktionen of a test directory: a fake that answers with who the link says asks, keeps live connections by their link, and closes
 //! those a kick hits. What the Aktion itself decides is tested in `fm-aktion` and `fm-edge`; here only the directory's side counts.
-use flyermap_host::http::{request::Request, response::Response};
 use fm_directory::akteur::{
     link::{Link, HEADER},
     Akteure, Kick,
 };
+use fm_host::http::{request::Request, response::Response};
 use serde_json::json;
 use std::{
     cell::{Cell, RefCell},

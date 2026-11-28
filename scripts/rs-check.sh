@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # The checks of a Rust workspace that need no browser: file size rule, format, lints, tests. Run before every push that touches it.
-#   scripts/rs-check.sh       flyermap-rs (the v5 Worker, and the parts Flyer Map 7 still takes from it)
-#   scripts/rs-check.sh fm    fm (Flyer Map 7), and its ring rule
+#   scripts/rs-check.sh       fm (Flyer Map 7), and its ring rule
 set -euo pipefail
-WORKSPACE=${1:-flyermap-rs}
+WORKSPACE=${1:-fm}
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/../$WORKSPACE"
 SOFT=300; HARD=500

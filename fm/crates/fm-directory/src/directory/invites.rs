@@ -1,9 +1,9 @@
 //! Invitations. The code is never stored, only its hash; redeeming is one guarded update, so two devices cannot use the last place together.
-use flyermap_host::{
+use fm_host::{
     db::{decode, decode_one, stmt, Db, DbError},
     params,
 };
-use flyermap_identity::{invite::Invite, Role, Scope};
+use fm_identity::{invite::Invite, Role, Scope};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

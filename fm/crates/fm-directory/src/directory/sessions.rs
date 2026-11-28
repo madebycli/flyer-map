@@ -1,5 +1,5 @@
 //! One row per signed-in device. Only the hash of the token is stored; the token itself lives on the device.
-use flyermap_host::{
+use fm_host::{
     db::{decode, decode_one, stmt, Db, DbError},
     params,
 };

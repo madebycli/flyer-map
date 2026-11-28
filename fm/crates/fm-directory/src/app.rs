@@ -10,7 +10,7 @@ use crate::{
     env::Env,
     error::{fail, Code, Done},
 };
-use flyermap_host::{
+use fm_host::{
     db::Db,
     http::{
         observe::{log_line, request_id, server_timing, DbStats},

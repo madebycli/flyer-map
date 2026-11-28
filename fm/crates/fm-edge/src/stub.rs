@@ -1,11 +1,11 @@
 //! The edge's way to the Durable Objects: one object per Aktion, addressed by the Aktion's id. It is the server of 6's `Akteure`, so its
 //! directory (who may enter, which grants travel) stays as it is.
 use crate::convert;
-use flyermap_host::http::{request::Request, response::Response};
 use fm_directory::akteur::{
     link::{Link, HEADER},
     Akteure, Kick,
 };
+use fm_host::http::{request::Request, response::Response};
 use worker::{Headers, Method, ObjectNamespace, Request as CfRequest, RequestInit, Response as CfResponse, Stub};
 
 pub struct Aktionen {

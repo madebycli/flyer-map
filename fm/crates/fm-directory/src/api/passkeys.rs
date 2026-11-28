@@ -9,8 +9,8 @@ use crate::{
     },
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::b64;
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::b64;
 use serde_json::json;
 
 /// `POST /v6/passkeys/register-options`: what the browser needs for `navigator.credentials.create()`.

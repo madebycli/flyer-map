@@ -1,7 +1,7 @@
 //! The way from the directory to the Aktion of an Aktion (its Durable Object). The directory works out who asks and may go in
 //! ([`crate::api::akteur`]); the Aktion decides everything else. [`link`] is what it tells the Aktion about the caller; the edge implements
 //! [`Akteure`] over the Durable Objects, tests with a fake.
-use flyermap_host::http::{request::Request, response::Response};
+use fm_host::http::{request::Request, response::Response};
 use serde::{Deserialize, Serialize};
 
 pub use crate::link::{self, Link};
@@ -71,7 +71,7 @@ impl Kick {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flyermap_identity::{AccessSet, Grant, OrgId, Role, Scope};
+    use fm_identity::{AccessSet, Grant, OrgId, Role, Scope};
 
     #[test]
     fn an_empty_kick_hits_nobody_and_a_full_one_only_what_it_names() {

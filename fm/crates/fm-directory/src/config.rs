@@ -1,5 +1,5 @@
 //! Deployment settings, read once from the variables.
-use flyermap_host::platform::Vars;
+use fm_host::platform::Vars;
 
 #[derive(Clone, Debug)]
 pub struct Config {

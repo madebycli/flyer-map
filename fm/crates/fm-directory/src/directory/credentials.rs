@@ -1,5 +1,5 @@
 //! How a person proves who they are: password, passkeys, TOTP, recovery codes.
-use flyermap_host::{
+use fm_host::{
     db::{decode, decode_one, stmt, Db, DbError, Stmt},
     params,
 };

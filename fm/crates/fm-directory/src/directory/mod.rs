@@ -9,12 +9,12 @@ pub mod persons;
 pub mod sessions;
 pub mod throttle;
 
-use flyermap_host::db::{Db, DbError};
+use fm_host::db::{Db, DbError};
 
 /// Applies the schema to an empty database (tests, local tools).
 pub async fn install<D: Db>(db: &D) -> Result<(), DbError> {
     // whole-line comments go first: they may hold semicolons
     let code: String = crate::SCHEMA.lines().filter(|l| !l.trim_start().starts_with("--")).collect::<Vec<_>>().join("\n");
-    let statements: Vec<_> = code.split(';').filter(|s| !s.trim().is_empty()).map(|s| flyermap_host::db::stmt(s, Vec::new())).collect();
+    let statements: Vec<_> = code.split(';').filter(|s| !s.trim().is_empty()).map(|s| fm_host::db::stmt(s, Vec::new())).collect();
     db.batch(&statements).await.map(|_| ())
 }

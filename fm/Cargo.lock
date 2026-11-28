@@ -585,62 +585,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "flyermap-area"
-version = "0.1.0"
-
-[[package]]
-name = "flyermap-engine"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "rustc-hash",
- "serde",
- "serde_json",
- "unicode-normalization",
-]
-
-[[package]]
-name = "flyermap-host"
-version = "0.1.0"
-dependencies = [
- "js-sys",
- "percent-encoding",
- "rusqlite",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "worker",
-]
-
-[[package]]
-name = "flyermap-identity"
-version = "0.1.0"
-dependencies = [
- "ciborium",
- "fm-rights",
- "hmac",
- "p256",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
-]
-
-[[package]]
-name = "flyermap-pack"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "flate2",
- "flyermap-engine",
- "libm",
- "serde",
- "serde_json",
- "sha2",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "fm-aktion"
 version = "0.1.0"
 dependencies = [
@@ -673,6 +617,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "fm-area"
+version = "0.1.0"
+
+[[package]]
 name = "fm-client"
 version = "0.1.0"
 dependencies = [
@@ -702,8 +650,8 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "ciborium",
- "flyermap-host",
- "flyermap-identity",
+ "fm-host",
+ "fm-identity",
  "futures",
  "hmac",
  "p256",
@@ -718,7 +666,7 @@ dependencies = [
 name = "fm-domain"
 version = "0.1.0"
 dependencies = [
- "flyermap-area",
+ "fm-area",
  "fm-rights",
  "fm-testkit",
  "serde",
@@ -729,10 +677,10 @@ dependencies = [
 name = "fm-edge"
 version = "0.1.0"
 dependencies = [
- "flyermap-host",
  "fm-aktion",
  "fm-directory",
  "fm-domain",
+ "fm-host",
  "fm-maps",
  "fm-protocol",
  "fm-rights",
@@ -747,11 +695,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "fm-engine"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "fm-field"
 version = "0.1.0"
 dependencies = [
  "fm-domain",
  "serde",
+]
+
+[[package]]
+name = "fm-host"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "percent-encoding",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "worker",
+]
+
+[[package]]
+name = "fm-identity"
+version = "0.1.0"
+dependencies = [
+ "ciborium",
+ "fm-rights",
+ "hmac",
+ "p256",
+ "rand_core",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
 ]
 
 [[package]]
@@ -773,14 +760,23 @@ name = "fm-maps"
 version = "0.1.0"
 dependencies = [
  "flate2",
- "flyermap-engine",
- "flyermap-pack",
  "fm-domain",
+ "fm-engine",
  "fm-field",
+ "fm-pack",
  "fm-testkit",
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "fm-pack"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

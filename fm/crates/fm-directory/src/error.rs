@@ -1,6 +1,6 @@
 //! Failures of a request, as the API names them: a stable code for machines, a short English detail for people reading logs. The app translates
 //! the code into texts for users.
-use flyermap_host::{db::DbError, http::response::Response};
+use fm_host::{db::DbError, http::response::Response};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Code {

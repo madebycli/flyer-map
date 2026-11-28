@@ -3,7 +3,7 @@
 //!
 //! `akteur` (directory → Aktion: the link that says who asks, the kick that ends connections), `directory` (queries on the database, one
 //! file per table), `auth` (sign-in ceremonies and the caller of a request), `api` (the HTTP handlers), `app` (puts a request through:
-//! origin check, caller, route, log line). Storage, time, randomness and key derivation come in through `Env` and `flyermap_host::db`.
+//! origin check, caller, route, log line). Storage, time, randomness and key derivation come in through `Env` and `fm_host::db`.
 pub mod akteur;
 pub mod api;
 pub mod app;

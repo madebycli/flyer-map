@@ -1,7 +1,7 @@
 ---
 id: adr-0035-worker-stays-typescript
 type: decision
-status: accepted-for-v5-branch
+status: superseded (für den Zweig von Flyer Map 7 durch ADR-0040; gilt weiter für main)
 last_updated: 2026-10-09
 ---
 

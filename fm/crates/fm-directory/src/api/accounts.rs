@@ -11,8 +11,8 @@ use crate::{
     error::{fail, Code, Done},
     kdf,
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::{token::constant_time_eq, token::hash_token, Grant, OrgId, Role, Scope};
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::{token::constant_time_eq, token::hash_token, Grant, OrgId, Role, Scope};
 use serde_json::{json, Value};
 
 pub const PASSWORD_MIN: usize = 10;
@@ -94,7 +94,7 @@ pub async fn change_password<D: Db>(c: &Ctx<'_, D>) -> Done {
     brake::succeeded(c.db, &keys).await?;
     let hash = kdf::hash_password(c.env.kdf.as_ref(), &c.env.config, &new, &c.env.bytes::<16>()).await;
     credentials::set_password(c.db, &me.person.id, &hash, c.now()).await?;
-    let others = flyermap_server_sessions_revoke(c, &me.person.id, &me.session.id).await?;
+    let others = revoke_other_sessions(c, &me.person.id, &me.session.id).await?;
     super::akteur::kick_session(c, &me.access, &Kick::others(&me.person.id, &me.session.id)).await?;
     audit::record(
         c.db,
@@ -112,7 +112,7 @@ pub async fn change_password<D: Db>(c: &Ctx<'_, D>) -> Done {
     Ok(Response::json(200, &json!({ "signed_out_devices": others })))
 }
 
-async fn flyermap_server_sessions_revoke<D: Db>(c: &Ctx<'_, D>, person_id: &str, keep: &str) -> Done<u64> {
+async fn revoke_other_sessions<D: Db>(c: &Ctx<'_, D>, person_id: &str, keep: &str) -> Done<u64> {
     Ok(crate::directory::sessions::revoke_others(c.db, person_id, keep, c.now()).await?)
 }
 

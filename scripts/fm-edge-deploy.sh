@@ -2,7 +2,9 @@
 # Deploys Flyer Map 7 as its own Worker on Cloudflare: `flyer-map-7` with its own D1 (`flyer-map-7-db`), its own KV namespace for the
 # pieces of map (`flyer-map-7-pieces`; R2 would need a payment method on the account) and one Durable Object per Aktion. It never touches the Worker `flyer-map` or the D1 `flyer-map-db` (production)
 # or any other existing Worker: every name here is new, and the script stops if a name it would create belongs to something else.
-#   scripts/fm-edge-deploy.sh
+#   SETUP_KEY_FILE=~/somewhere/setup-key scripts/fm-edge-deploy.sh     build, deploy, and the secrets once
+#   SECRETS=skip scripts/fm-edge-deploy.sh                             build and deploy only (GitHub Actions: .github/workflows/fm7-deploy.yml)
+#   SETUP_KEY_FILE=... SECRETS=only scripts/fm-edge-deploy.sh          the secrets only, once (where the setup key is to be kept)
 # Needs a Cloudflare API token for wrangler (Workers Scripts, D1, Workers KV edit). The two secrets of the directory (SEAL_KEY, SETUP_KEY_SHA256)
 # are made once and stay on Cloudflare; the setup key itself (to create the first Organisation) is written to $SETUP_KEY_FILE only,
 # never printed and never into the repository.
@@ -11,11 +13,14 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CRATE="$ROOT/fm/crates/fm-edge"
 W="$ROOT/node_modules/.bin/wrangler"
 NAME=flyer-map-7 DB=flyer-map-7-db PIECES=flyer-map-7-pieces
-SETUP_KEY_FILE="${SETUP_KEY_FILE:?where the setup key goes (outside the repository)}"
+# SECRETS=skip leaves the two secrets alone (a CI run: the setup key must not end up in a log or on a runner); they are set from where the
+# key is kept, with the same script and SECRETS=only.
+SECRETS="${SECRETS:-set}"
+[ "$SECRETS" = skip ] || SETUP_KEY_FILE="${SETUP_KEY_FILE:?where the setup key goes (outside the repository)}"
 case "$NAME$DB$PIECES" in *flyer-map-db*) echo "refusing: production names"; exit 1;; esac
 export CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-proxy-injected}"
 
-"$ROOT/scripts/fm-web-build.sh" --release > /dev/null
+[ "$SECRETS" = only ] || "$ROOT/scripts/fm-web-build.sh" --release > /dev/null
 
 API=https://api.cloudflare.com/client/v4
 cf() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API$1"; }
@@ -93,9 +98,9 @@ cd "$CRATE"
 if [ "${FRESH_DB:-0}" = 1 ]; then
   for m in "$ROOT"/fm/crates/fm-directory/migrations/*.sql; do "$W" d1 execute "$DB" -c "$CONF" --remote --file "$m" > /dev/null; done
 fi
-"$W" deploy -c "$CONF"
+[ "$SECRETS" = only ] || "$W" deploy -c "$CONF"
 # the secrets, once
-if ! "$W" secret list -c "$CONF" 2>/dev/null | grep -q SEAL_KEY; then
+if [ "$SECRETS" != skip ] && ! "$W" secret list -c "$CONF" 2>/dev/null | grep -q SEAL_KEY; then
   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))" | "$W" secret put SEAL_KEY -c "$CONF" > /dev/null
   umask 077
   node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))" > "$SETUP_KEY_FILE"

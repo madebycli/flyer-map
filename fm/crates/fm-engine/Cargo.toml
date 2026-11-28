@@ -1,0 +1,17 @@
+[package]
+name = "fm-engine"
+version.workspace = true
+edition.workspace = true
+description = "The street engine of Flyer Map 7: raw map data of a cell to its street network and houses, cut to a Gebiet. A library; no I/O."
+publish.workspace = true
+
+[dependencies]
+serde ={ version = "1", features = ["derive"] }
+# exact number parsing, as JSON.parse does (coordinates must not move by a bit between the TypeScript and the Rust path)
+serde_json = { version = "1", features = ["float_roundtrip"] }
+unicode-normalization = "0.1"
+rustc-hash = "2"
+bincode = "1"
+
+[lints]
+workspace = true

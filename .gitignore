@@ -1,5 +1,4 @@
 node_modules/
-dist/
 .wrangler/
 .dev.vars
 .dev.vars.*
@@ -8,13 +7,7 @@ dist/
 !.env.example
 .DS_Store
 *.log
-coverage/
-dist-v5-harness
-scripts/v5-e2e/cookies.json
-scripts/v5-e2e/*.png
-/f5-*.png
-dist-rs/
 dist-fm/
-fm/crates/fm-edge/build/
 fm/target/
+fm/crates/fm-edge/build/
 fm/crates/fm-edge/wrangler.deploy.toml

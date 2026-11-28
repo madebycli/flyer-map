@@ -5,8 +5,8 @@ use crate::{
     directory::{aktionen, audit, grants},
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::{decide, may_grant, Action, Decision, OrgId, Resource, Role};
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::{decide, may_grant, Action, Decision, OrgId, Resource, Role};
 use serde_json::json;
 
 /// `GET /v6/aktionen/:id/people`: everybody with a grant here, as far as the caller may manage them.
@@ -26,7 +26,7 @@ pub async fn list<D: Db>(c: &Ctx<'_, D>, aktion_id: &str) -> Done {
     }
     if people.is_empty() {
         // someone who may not manage anybody here learns nothing, not even that the Aktion exists
-        c.allow(Action::ManagePeople, &Resource::aktion(&OrgId::new(&aktion.org_id), &flyermap_identity::AktionId::new(&aktion.id)))?;
+        c.allow(Action::ManagePeople, &Resource::aktion(&OrgId::new(&aktion.org_id), &fm_identity::AktionId::new(&aktion.id)))?;
     }
     Ok(Response::json(200, &json!({ "people": people })))
 }

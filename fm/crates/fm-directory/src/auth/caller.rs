@@ -8,8 +8,8 @@ use crate::{
     env::Env,
     error::Done,
 };
-use flyermap_host::{db::Db, http::request::Request};
-use flyermap_identity::{token, AccessSet};
+use fm_host::{db::Db, http::request::Request};
+use fm_identity::{token, AccessSet};
 
 pub const COOKIE: &str = "__Host-fm";
 

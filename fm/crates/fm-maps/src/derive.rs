@@ -1,5 +1,5 @@
-//! From the raw data of a cell to its piece: the Overpass answer cleaned up (`flyermap_pack::normalize`), the network derived and cut to the
-//! cell (`flyermap_engine`), and turned into houses and street pieces with keys the server accepts.
+//! From the raw data of a cell to its piece: the Overpass answer cleaned up (`fm_pack::normalize`), the network derived and cut to the
+//! cell (`fm_engine`), and turned into houses and street pieces with keys the server accepts.
 use crate::piece::{Piece, PieceHouse, PieceStreet, FORMAT};
 use fm_domain::{map::CellId, Key};
 
@@ -23,12 +23,12 @@ pub enum MapError {
 /// `[south, west, north, east]`: what is asked of the source for a cell.
 pub fn fetch_box(cell: CellId) -> [f64; 4] {
     let [w, s, e, n] = cell.bounds();
-    flyermap_pack::padded_bbox(&[[w, s], [e, n]], MARGIN_M)
+    fm_pack::padded_bbox(&[[w, s], [e, n]], MARGIN_M)
 }
 
 /// The Overpass query for a cell.
 pub fn overpass_query(cell: CellId) -> String {
-    flyermap_pack::overpass_query(&fetch_box(cell))
+    fm_pack::overpass_query(&fetch_box(cell))
 }
 
 /// Derive the piece of `cell` from an Overpass answer for [`fetch_box`]. The engine takes the source in the order of its ids and breaks
@@ -36,10 +36,10 @@ pub fn overpass_query(cell: CellId) -> String {
 /// that start in it, and every street piece one of its houses belongs to wherever it starts: a Gebiet that pins only this cell still knows
 /// the street of each of its houses. Houses are never in two pieces; such a street piece may be, and counts once when they are put together.
 pub fn derive(answer: &serde_json::Value, cell: CellId) -> Result<Piece, MapError> {
-    let (raw, _stats) = flyermap_pack::normalize(answer).map_err(|_| MapError::Source)?;
+    let (raw, _stats) = fm_pack::normalize(answer).map_err(|_| MapError::Source)?;
     let json = serde_json::to_vec(&raw).map_err(|e| MapError::Engine(e.to_string()))?;
-    let raw = flyermap_engine::parse_raw(&json).map_err(MapError::Engine)?;
-    let network = flyermap_engine::derive_parsed(&raw);
+    let raw = fm_engine::parse_raw(&json).map_err(MapError::Engine)?;
+    let network = fm_engine::derive_parsed(&raw);
     let houses: Vec<PieceHouse> = network
         .houses
         .iter()
@@ -67,7 +67,7 @@ pub fn derive(answer: &serde_json::Value, cell: CellId) -> Result<Piece, MapErro
             key,
             name: seg.name.clone().unwrap_or_default(),
             line: seg.coords.clone(),
-            path: seg.cls != flyermap_engine::model::RoadClass::Street,
+            path: seg.cls != fm_engine::model::RoadClass::Street,
         })
         .collect();
     Ok(Piece { v: FORMAT, cell, engine: ENGINE.into(), streets, houses })

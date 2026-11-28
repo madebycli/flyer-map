@@ -5,8 +5,8 @@ use crate::{
     env::Env,
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::request::Request};
-use flyermap_identity::token::hash_token;
+use fm_host::{db::Db, http::request::Request};
+use fm_identity::token::hash_token;
 
 /// A key for the caller's address (as far as the platform tells it).
 pub fn address_key(request: &Request, what: &str) -> String {

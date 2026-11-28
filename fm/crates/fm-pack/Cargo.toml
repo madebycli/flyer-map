@@ -1,0 +1,14 @@
+[package]
+name = "fm-pack"
+version.workspace = true
+edition.workspace = true
+description = "The raw map data of a cell: the box to ask for, the Overpass query, and the answer cleaned up for the street engine. Pure: the caller fetches."
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+libm = "0.2"
+
+[lints]
+workspace = true

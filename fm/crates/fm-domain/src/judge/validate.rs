@@ -53,7 +53,7 @@ pub fn ring(ring: &Ring) -> Result<Ring, Reason> {
     if !ring.iter().all(coordinate) {
         return Err(Reason::BadRing { fault: RingFault::BadCoordinate });
     }
-    let closed = flyermap_area::close(ring);
+    let closed = fm_area::close(ring);
     if closed.len() < 4 {
         return Err(Reason::BadRing { fault: RingFault::TooFewPoints });
     }

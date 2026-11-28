@@ -1,7 +1,7 @@
 //! Passkeys through the whole server, with a software authenticator.
 mod support;
 use ciborium::value::Value;
-use flyermap_identity::b64;
+use fm_identity::b64;
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
 use serde_json::json;
 use sha2::{Digest, Sha256};

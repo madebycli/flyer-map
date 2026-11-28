@@ -13,8 +13,8 @@ use crate::{
     directory::aktionen::{self, AktionRow},
     error::{fail, Code, Done, Failure},
 };
-use flyermap_host::{db::Db, http::request::Request};
-use flyermap_identity::{may_enter, AccessSet, AktionId, OrgId};
+use fm_host::{db::Db, http::request::Request};
+use fm_identity::{may_enter, AccessSet, AktionId, OrgId};
 
 /// A push of commands may be this large (the protocol bounds the commands; this bounds what is read before they are looked at).
 const MAX_BODY: usize = 2 * 1024 * 1024;

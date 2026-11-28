@@ -12,8 +12,8 @@ use crate::{
     error::{fail, Code, Done},
     kdf, seal,
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::{recovery, totp};
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::{recovery, totp};
 
 /// A response that signs the person in: the cookie and `me`.
 pub async fn signed_in<D: Db>(c: &Ctx<'_, D>, person: persons::Person, via: &str, label: &str, status: u16) -> Done {

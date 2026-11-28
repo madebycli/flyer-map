@@ -481,9 +481,31 @@ erscheinen, und in ihren Farben); Gegenproben: nur `track()` → „drawn when t
 **Overpass:** die Umgebung erlaubt den Host jetzt, aber `overpass-api.de` setzt die Verbindung von hier aus zurück (20 Versuche über
 10 Minuten). Der Weg bleibt bis zu einem Versuch auf einem echten Gerät ungeprüft.
 
-**Deploy:** `scripts/fm-edge-deploy.sh` legt eine eigene Instanz an (`flyer-map-7`, D1 `flyer-map-7-db`, KV `flyer-map-7-pieces`) und
-fasst nichts Bestehendes an. Noch nicht gelaufen: der in der Umgebung gespeicherte Cloudflare-Token hat ein Format, das Cloudflare
-ablehnt; der Eigentümer trägt einen API-Token neu ein.
+**Schritt 6, Aufräumen: erledigt (ADR-0040).** Auf diesem Zweig liegt nur noch 7. Die fünf Crates, die 7 aus `flyermap-rs/` holte,
+liegen jetzt in `fm/`: `fm-area` (Ring 0), `fm-engine`, `fm-pack`, `fm-identity`, `fm-host` (Ring 1); die Engine ohne C-Schnittstelle,
+Kacheln, Vektorkacheln, Sitzung und Suche, `fm-pack` ohne gzip- und Binärpakete. Kein `unsafe` mehr im Arbeitsbereich, auch nicht
+erlaubt. Entfernt: `flyermap-rs/` ganz (mit dem Rust-Worker von 5 und `wire`, `rights`, `core`, `diag`), die TypeScript-App und der
+TypeScript-Worker von 5 samt Tests, Migrationen, Skripten und allen Workflows von 5, die Doku nur für 5; die Pläne bis 061 liegen in
+`plans/completed/`. Produktion wird aus `main` gebaut und bleibt davon unberührt. Offen: `fm-host` mischt Traits und Plattformseite
+(hinter `cfg(wasm32)`, für die native Ringprüfung unsichtbar); aufteilen in Ring 1 und Ring 2.
+
+**Deploy: eigene Instanz, über GitHub Actions.** `scripts/fm-edge-deploy.sh` legt `flyer-map-7` an (D1 `flyer-map-7-db`, KV
+`flyer-map-7-pieces`) und fasst nichts Bestehendes an. Aus dieser Umgebung geht es nicht ganz: der Proxy setzt in jede Anfrage an
+`api.cloudflare.com` den gespeicherten Token in den `Authorization`-Kopf, auch in das Hochladen der App-Dateien, das wrangler mit einem
+eigenen kurzlebigen Token (JWT) im selben Kopf macht; Cloudflare antwortet 401 (geprüft: ein beliebiger anderer Wert im Kopf ergibt
+ebenfalls „Token gültig“). D1, KV und das Schema sind von hier aus angelegt. Gebaut und ausgeliefert wird deshalb in GitHub Actions
+(`.github/workflows/fm7-deploy.yml`, bei `[deploy-fm7]` in der Commit-Nachricht oder von Hand) mit dem eigenen Secret
+`FM7_CLOUDFLARE_API_TOKEN`; die zwei Secrets des Workers setzt `SECRETS=only` von dort, wo der Einrichtungsschlüssel liegt, damit er nie
+durch einen Runner oder ein Log geht.
+
+**Messung der Blockade beim Anlegen: in dieser Umgebung nicht stabil (2026-11-28).** `measure.mjs` verlangt, dass der Hauptthread beim
+Anlegen eines Gebiets höchstens 150 ms am Stück blockiert (CPU vierfach gedrosselt). Wiederholt gemessen: der Stand vor dem Fix der späten
+Häuser (`6ac7135`) 116/165/137/119 ms, der jetzige 95/162/180/126 ms; über der Grenze also beide, 1 bzw. 2 von 4 Läufen. Das Profil
+(`PROFILE=1`) legt rund 950 bis 1 100 ms der Spanne in „(program)“, also in den Browser selbst (Headless-Chromium zeichnet WebGL ohne
+Grafikkarte in Software); Rust/Wasm, `derive.js` und MapLibre-JS tragen je einstellige bis niedrige zweistellige Millisekunden bei. Die
+Grenze ist deshalb hier kein verlässliches Tor; ob ein Telefon mit Grafikkarte darunter bleibt, zeigt erst die Messung auf echten Geräten.
+Nicht verändert: die Grenze selbst. Einmal hing außerdem „Antippen bis Farbe“ (ein angetipptes Haus ohne Farbe nach 10 s, Zeile 91),
+nicht wiederholt; ungeklärt.
 
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (siehe oben), die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.

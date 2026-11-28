@@ -2,7 +2,7 @@
 //! the count can be raised later and old hashes still verify. In the Worker the work is done by the platform's WebCrypto (native speed); the
 //! software version here serves tests and tools.
 use crate::config::Config;
-use flyermap_identity::{b64, token::constant_time_eq};
+use fm_identity::{b64, token::constant_time_eq};
 use std::{future::Future, pin::Pin};
 
 pub type Derived<'a> = Pin<Box<dyn Future<Output = Vec<u8>> + 'a>>;
@@ -60,7 +60,7 @@ mod tests {
     use super::*;
 
     fn config() -> Config {
-        Config::from_vars(&flyermap_host::platform::vars_from(vec![("KDF_ITERATIONS".into(), "1000".into())]))
+        Config::from_vars(&fm_host::platform::vars_from(vec![("KDF_ITERATIONS".into(), "1000".into())]))
     }
 
     #[test]

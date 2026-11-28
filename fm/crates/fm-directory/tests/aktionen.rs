@@ -56,9 +56,9 @@ fn the_aktion_hears_who_the_session_is_never_what_a_client_claims() {
         &s.aktion,
         "per_forged",
         "ses_forged",
-        &flyermap_identity::AccessSet::new(vec![flyermap_identity::Grant::new(
-            flyermap_identity::Role::Owner,
-            flyermap_identity::Scope::Organisation { org: flyermap_identity::OrgId::new(&s.org) },
+        &fm_identity::AccessSet::new(vec![fm_identity::Grant::new(
+            fm_identity::Role::Owner,
+            fm_identity::Scope::Organisation { org: fm_identity::OrgId::new(&s.org) },
         )]),
     )
     .encode();

@@ -1,5 +1,5 @@
 //! The log of who did what. It names ids and actions, never secrets or the texts of users.
-use flyermap_host::{
+use fm_host::{
     db::{decode, stmt, Db, DbError, Stmt},
     params,
 };

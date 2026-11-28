@@ -6,7 +6,7 @@ use crate::{
     directory::{audit, sessions},
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::response::Response};
+use fm_host::{db::Db, http::response::Response};
 use serde_json::json;
 
 pub async fn list<D: Db>(c: &Ctx<'_, D>) -> Done {

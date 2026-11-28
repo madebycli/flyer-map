@@ -1,7 +1,7 @@
 ---
 id: ADR-0039
 type: decision
-status: accepted
+status: superseded (durch ADR-0040)
 date: 2026-10-21
 ---
 

@@ -29,7 +29,6 @@ wasm-bindgen --target web --no-typescript --out-dir "$OUT" "$CARGO_TARGET_DIR/wa
 
 cp "$CRATE/web/"* "$OUT/"
 grep -o "@import '[^']*'" "$CRATE/style/app.css" | sed "s/@import '\(.*\)'/\1/" | while read -r f; do cat "$CRATE/style/$f"; echo; done > "$OUT/app.css"
-for f in icon.svg icon-192.png icon-512.png apple-touch-icon.png; do cp "$ROOT/public/$f" "$OUT/$f"; done
 
 # MapLibre GL JS, used as it is (from node_modules after `npm ci`).
 MAPLIBRE="$ROOT/node_modules/maplibre-gl/dist"

@@ -10,8 +10,8 @@ use crate::{
     },
     error::{fail, Code, Done},
 };
-use flyermap_host::{db::Db, http::response::Response};
-use flyermap_identity::{invite, may_grant, Action, Decision, Denial, Resource, Role, Scope};
+use fm_host::{db::Db, http::response::Response};
+use fm_identity::{invite, may_grant, Action, Decision, Denial, Resource, Role, Scope};
 use serde_json::{json, Value};
 
 fn public(row: &InviteRow) -> Value {
@@ -91,7 +91,7 @@ pub async fn list<D: Db>(c: &Ctx<'_, D>) -> Done {
     let mut out = Vec::new();
     for row in invites::of_aktion(c.db, &aktion.org_id, &aktion.id).await? {
         if let Some(scope) = row.invite().map(|i| i.scope) {
-            if flyermap_identity::decide(&me.access, c.now(), Action::ManagePeople, &Resource::of_scope(&scope)).is_allowed() {
+            if fm_identity::decide(&me.access, c.now(), Action::ManagePeople, &Resource::of_scope(&scope)).is_allowed() {
                 out.push(public(&row));
             }
         }

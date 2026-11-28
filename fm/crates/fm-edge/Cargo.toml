@@ -16,7 +16,7 @@ fm-protocol = { path = "../fm-protocol" }
 fm-rights = { path = "../fm-rights" }
 # the directory (sign-in, passkeys, invitations, sessions, grants, audit)
 fm-directory = { path = "../fm-directory" }
-flyermap-host = { path = "../../../flyermap-rs/crates/flyermap-host" }
+fm-host = { path = "../fm-host" }
 serde.workspace = true
 serde_json.workspace = true
 
