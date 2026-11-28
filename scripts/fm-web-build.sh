@@ -21,9 +21,11 @@ WANT=$(grep -A1 'name = "wasm-bindgen"$' "$WS/Cargo.lock" | sed -n 's/version = 
 HAVE=$(wasm-bindgen --version 2>/dev/null | awk '{print $2}' || true)
 [ "$WANT" = "$HAVE" ] || { echo "wasm-bindgen CLI '$HAVE' does not match the crate $WANT: cargo install wasm-bindgen-cli --locked --version $WANT"; exit 1; }
 
-(cd "$WS" && cargo build -p fm-app --lib --target wasm32-unknown-unknown "${FLAG[@]}")
+(cd "$WS" && cargo build -p fm-app -p fm-derive --lib --target wasm32-unknown-unknown "${FLAG[@]}")
 rm -rf "$OUT"; mkdir -p "$OUT/vendor"
 wasm-bindgen --target web --no-typescript --out-dir "$OUT" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/$PROFILE/fm_app.wasm"
+# the background thread (web/derive-worker.js): only the derivation, its own small WebAssembly
+wasm-bindgen --target web --no-typescript --out-dir "$OUT" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/$PROFILE/fm_derive.wasm"
 
 cp "$CRATE/web/"* "$OUT/"
 grep -o "@import '[^']*'" "$CRATE/style/app.css" | sed "s/@import '\(.*\)'/\1/" | while read -r f; do cat "$CRATE/style/$f"; echo; done > "$OUT/app.css"
@@ -39,4 +41,4 @@ cat "$MAPLIBRE/maplibre-gl.css" >> "$OUT/app.css"
 node "$ROOT/scripts/fm-web-sw.mjs" "$OUT" "$CRATE/web-sw/sw.js"
 
 WASM="$OUT/fm_app_bg.wasm"
-echo "dist-fm ($PROFILE): wasm $(wc -c < "$WASM") B raw, $(gzip -9 -c "$WASM" | wc -c) B gzip; js $(wc -c < "$OUT/fm_app.js") B; css $(wc -c < "$OUT/app.css") B"
+echo "dist-fm ($PROFILE): wasm $(wc -c < "$WASM") B raw, $(gzip -9 -c "$WASM" | wc -c) B gzip; derive $(gzip -9 -c "$OUT/fm_derive_bg.wasm" | wc -c) B gzip; js $(wc -c < "$OUT/fm_app.js") B; css $(wc -c < "$OUT/app.css") B"

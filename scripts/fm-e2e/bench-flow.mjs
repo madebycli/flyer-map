@@ -114,13 +114,16 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.locator('.bench-tool').click();
   await page.waitForTimeout(500);
   await shot(page, `bench-${w}-tools`);
-  const before = await page.evaluate(() => JSON.stringify(window.__fmMap.queryRenderedFeatures().filter((f) => f.state?.s).map((f) => [f.id, f.state.s])));
+  // the status of every house and street the map holds here, read from the map's state (not from what happens to be drawn this frame)
+  const ids = await page.evaluate(() => ['fm-houses', 'fm-streets'].flatMap((source) => [...new Set(window.__fmMap.querySourceFeatures(source).map((f) => f.id))].map((id) => [source, id])));
+  const states = (list) => page.evaluate((list) => JSON.stringify(list.map(([source, id]) => [id, window.__fmMap.getFeatureState({ source, id }).s ?? null])), list);
+  const before = await states(ids);
   const map = await rect(page, '.map');
   await page.mouse.click(map.x + map.w * 0.4, map.y + map.h * 0.45);
   await page.waitForTimeout(400);
   ok(!(await unfolded(page)), `${w}: a tap on the map folds the row`);
-  const after = await page.evaluate(() => JSON.stringify(window.__fmMap.queryRenderedFeatures().filter((f) => f.state?.s).map((f) => [f.id, f.state.s])));
-  ok(before === after, `${w}: and marks nothing`);
+  const after = await states(ids);
+  ok(ids.length > 20 && before === after, `${w}: and marks nothing (${ids.length} looked at)`);
 
   // Lasso: a loop around houses sets them all, the bench steps away while the finger draws, and the count rises over it
   await page.locator('.bench-tool').click();
@@ -222,6 +225,34 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await shot(page, 'bench-draw');
   await page.getByRole('button', { name: 'Abbrechen' }).click();
   ok(await page.locator('.bench').count() === 0, 'draw: given up');
+  // drawn to the end: named, saved, the houses derived on the background thread
+  const asked = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  await page.getByRole('button', { name: 'Gebiet zeichnen' }).click();
+  await page.waitForSelector('.bench');
+  // a free square on the screen, beside every Gebiet the place already has
+  const free = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const boxes = m.querySourceFeatures('fm-areas').map((f) => {
+      const xs = f.geometry.coordinates[0].map((p) => m.project(p));
+      return [Math.min(...xs.map((p) => p.x)), Math.min(...xs.map((p) => p.y)), Math.max(...xs.map((p) => p.x)), Math.max(...xs.map((p) => p.y))];
+    });
+    const side = 50;
+    for (let y = c.height * 0.25; y < c.height * 0.7; y += 10) for (let x = 20; x < c.width - side - 20; x += 10) {
+      if (boxes.every(([a, b, cc, d]) => x + side < a - 8 || x > cc + 8 || y + side < b - 8 || y > d + 8)) return [c.x + x, c.y + y, side];
+    }
+    return null;
+  });
+  ok(free !== null, 'draw: a free place on the screen');
+  const [fx0, fy0, side] = free;
+  for (const [dx, dy] of [[0, 0], [side, 0], [side, side], [0, side]]) await page.mouse.click(fx0 + dx, fy0 + dy);
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.getByLabel('Name des Gebiets').fill('Probeviertel');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.waitForFunction(() => /Gebiet angelegt( ·|,)/.test(document.querySelector('.snackbar.open')?.textContent ?? ''), null, { timeout: 30000 });
+  const said = await page.locator('.snackbar.open').textContent();
+  ok(/Gebiet angelegt · [1-9][\d.]* Häuser/.test(said), `draw: the houses are found (${said.trim()})`);
+  ok(asked.includes('/derive-worker.js') && asked.includes('/fm_derive_bg.wasm'), 'draw: derived on the background thread');
   ok(errors.length === 0, `draw: no errors: ${errors.join(' | ')}`);
   await context.close();
 }

@@ -77,13 +77,10 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
         ui.close();
         // this device makes the map once; every other one loads it
         ui.say("Gebiet angelegt. Die Häuser werden ermittelt …");
-        core.prepare_map(
-            &id,
-            Callback::new(move |done: Result<u32, fm_domain::Reason>| match done {
-                Ok(houses) => ui.say(format!("Gebiet angelegt · {}", words::houses(houses))),
-                Err(reason) => ui.say(format!("Gebiet angelegt, die Häuser noch nicht: {}", words::reason(&reason))),
-            }),
-        );
+        core.prepare_map(&id, move |done: Result<u32, fm_domain::Reason>| match done {
+            Ok(houses) => ui.say(format!("Gebiet angelegt · {}", words::houses(houses))),
+            Err(reason) => ui.say(format!("Gebiet angelegt, die Häuser noch nicht: {}", words::reason(&reason))),
+        });
         actions::work_in(core, ui, &id);
     };
     let save = StoredValue::new(save);

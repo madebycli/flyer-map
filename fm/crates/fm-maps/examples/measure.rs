@@ -20,4 +20,13 @@ fn main() {
     };
     println!("cell {cell:?}: raw answer {} kB; {} houses, {} street pieces", raw_bytes / 1024, piece.houses.len(), piece.streets.len());
     println!("derive {derive_ms} ms, seal {seal_ms} ms; piece {} kB, gzip {} kB; name {}…", bytes.len() / 1024, gz / 1024, &name[..12]);
+    // what every device does when it opens the Gebiet: read the piece (checked against its name) and put the Gebiet together
+    let t = Instant::now();
+    let read = fm_maps::Piece::read(&bytes, &name).expect("reads");
+    let read_ms = t.elapsed().as_millis();
+    let b = cell.bounds();
+    let ring = vec![[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]];
+    let t = Instant::now();
+    let field = fm_maps::assemble(&[read], &ring);
+    println!("read {read_ms} ms, assemble {} ms ({} houses)", t.elapsed().as_millis(), field.houses.len());
 }

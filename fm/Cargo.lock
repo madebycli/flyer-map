@@ -741,6 +741,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fm-derive"
+version = "0.1.0"
+dependencies = [
+ "fm-domain",
+ "fm-maps",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "fm-domain"
 version = "0.1.0"
 dependencies = [

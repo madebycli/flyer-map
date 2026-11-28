@@ -1,6 +1,7 @@
 //! The app's one connection to its data: the device (`fm_client::Device`, the same state machine the simulation proves) and the server it
 //! talks to: the try-out Aktion on the device itself (`fm_local`), or the real server over the network ([`remote`]). The interface never
 //! holds data of its own: it reads through [`Core`] and re-reads when `rev` moves.
+mod derive;
 pub mod directory;
 mod heard;
 mod hosting;
@@ -220,29 +221,36 @@ impl Core {
     }
 
     /// Make the map of a Gebiet that has none (it was just drawn): derive the pieces of its cells from the source, upload them, pin them.
-    /// The work of the device of whoever may draw it; every other device then only loads. `done` hears how many houses it holds.
-    pub fn prepare_map(self, gebiet: &GebietId, done: Callback<Result<u32, Reason>>) {
+    /// The work of the device of whoever may draw it; every other device then only loads. `done` hears how many houses it holds; it is a
+    /// plain closure, not a `Callback`: the work outlives the sheet that started it, and with it what that sheet owns.
+    pub fn prepare_map(self, gebiet: &GebietId, done: impl FnOnce(Result<u32, Reason>) + 'static) {
         let Some((ring, rev)) = self.peek(|i| i.device.world().gebiet(gebiet).map(|g| (g.ring.clone(), g.rev))).flatten() else {
-            return done.run(Err(Reason::NotFound));
+            return done(Err(Reason::NotFound));
         };
-        let Some(cells) = fm_domain::map::cells_of(&ring) else { return done.run(Err(Reason::TooLarge { limit: fm_domain::map::MAX_PINS as u32 })) };
+        let Some(cells) = fm_domain::map::cells_of(&ring) else { return done(Err(Reason::TooLarge { limit: fm_domain::map::MAX_PINS as u32 })) };
         let gebiet = gebiet.clone();
         if self.is_remote() {
-            wasm_bindgen_futures::spawn_local(async move { done.run(run::prepare_remote(self, gebiet, ring, rev, cells).await) });
+            wasm_bindgen_futures::spawn_local(async move { done(run::prepare_remote(self, gebiet, ring, rev, cells).await) });
             return;
         }
-        let named: Result<Vec<(String, fm_maps::Piece)>, Reason> = INNER.with(|i| {
-            let mut guard = i.borrow_mut();
-            let Some(Inner { server: Server::Local(local), .. }) = guard.as_mut() else { return Err(Reason::NotFound) };
-            cells
-                .into_iter()
-                .map(|cell| {
-                    let piece = fm_maps::derive(&local.source(cell), cell).map_err(|_| Reason::BadValue)?;
-                    Ok((local.upload(piece.bytes())?, piece))
-                })
-                .collect()
+        // the try-out Aktion: the made-up source, derived on the background thread, kept by the server in memory
+        wasm_bindgen_futures::spawn_local(async move {
+            let mut named = Vec::new();
+            for cell in cells {
+                let Ok((bytes, name)) = derive::sealed(None, cell).await else { return done(Err(Reason::BadValue)) };
+                let Ok(piece) = fm_maps::Piece::read(&bytes, &name) else { return done(Err(Reason::BadValue)) };
+                let kept = INNER.with(|i| match i.borrow_mut().as_mut() {
+                    Some(Inner { server: Server::Local(local), .. }) => local.upload(bytes),
+                    // the Aktion was left meanwhile
+                    _ => Err(Reason::NotFound),
+                });
+                match kept {
+                    Ok(_) => named.push((name, piece)),
+                    Err(r) => return done(Err(r)),
+                }
+            }
+            done(self.pin(&gebiet, &ring, rev, &named));
         });
-        done.run(named.and_then(|named| self.pin(&gebiet, &ring, rev, &named)));
     }
 
     /// Pin pieces that are uploaded; answers how many houses the Gebiet holds.

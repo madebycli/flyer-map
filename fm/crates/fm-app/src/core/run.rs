@@ -72,11 +72,17 @@ pub async fn prepare_remote(core: Core, gebiet: GebietId, ring: Vec<[f64; 2]>, r
         if status != 200 {
             return Err(Reason::Storage);
         }
-        let answer: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| Reason::BadValue)?;
-        let piece = fm_maps::derive(&answer, cell).map_err(|_| Reason::BadValue)?;
-        let (bytes, name) = piece.seal();
-        match net::call("PUT", &format!("/v7/pieces/{name}"), Some(bytes), false).await {
-            Ok((200 | 201, _)) => named.push((name, piece)),
+        // parsing, the street engine and the hash run on the background thread
+        let (bytes, name) = super::derive::sealed(Some(&bytes), cell).await.map_err(|_| Reason::BadValue)?;
+        let piece = fm_maps::Piece::read(&bytes, &name).map_err(|_| Reason::BadValue)?;
+        match net::call("PUT", &format!("/v7/pieces/{name}"), Some(bytes.clone()), false).await {
+            Ok((200 | 201, _)) => {
+                // kept as loaded: opening the Gebiet next need not fetch it again
+                core.with_remote(|r| {
+                    r.pieces.insert(name.clone(), std::rc::Rc::new(bytes));
+                });
+                named.push((name, piece));
+            }
             Ok((403, _)) => return Err(Reason::Forbidden { why: fm_domain::Why::MissingCapability }),
             _ => return Err(Reason::Storage),
         }

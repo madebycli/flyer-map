@@ -136,10 +136,10 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                 ui.say("Die Häuser werden ermittelt …");
                 core.prepare_map(
                     &g5,
-                    Callback::new(move |done: Result<u32, fm_domain::Reason>| match done {
+                    move |done: Result<u32, fm_domain::Reason>| match done {
                         Ok(n) => ui.say(format!("Karte bereit · {}", words::houses(n))),
                         Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
-                    }),
+                    },
                 )
             };
             view! {

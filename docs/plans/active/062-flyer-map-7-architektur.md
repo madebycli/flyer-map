@@ -392,6 +392,19 @@ Stück der Karte (unveränderlich, also für immer); die App merkt sich die zule
 Bewiesen ist im Browser, dass der Service Worker die Seite übernimmt und App und Stück hält; der Neustart selbst ohne Netz ließ sich mit
 Playwrights Offline-Schalter nicht verlässlich nachstellen und bleibt für ein echtes Gerät.
 
-**Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), das Ableiten
-in einem Worker statt auf dem Hauptthread, Passkey-Anmeldung in der Oberfläche (der Server kann es, die App bietet nur das Passwort), der Ausgang in IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
-nach Neuladen frisch.
+**Passkeys: gebaut und geprüft.** Auf dem Start „Mit Passkey anmelden“, in den Einstellungen „Passkey für dieses Gerät anlegen“; die
+Zeremonie macht der Server von 6, die App trägt nur. Der App-Flow legt mit einem virtuellen Authenticator in Chromium einen Passkey an, meldet
+sich ab und wieder an (auf `localhost`, weil WebAuthn einen Namen braucht). Dabei gefunden und behoben: beim Verlassen einer Aktion blieb
+`onclose` am WebSocket hängen, nachdem seine Closure schon freigegeben war.
+
+**Ableiten im Hintergrund: gebaut und geprüft.** `fm-derive` (Ring 2, ein eigenes Wasm von 186 kB gezippt, nur `fm-maps`) läuft in einem
+Web Worker; dort werden die Antwort gelesen, die Straßen-Engine gerechnet und die Bytes gehasht. Gemessen nativ auf einer dichten Zelle:
+Ableiten 46 ms, Versiegeln 7 ms; Lesen 7 ms und Zusammensetzen 6 ms bleiben beim Öffnen auf dem Hauptthread (klein genug). Ohne Worker
+rechnet die App dasselbe selbst. Dabei gefunden und behoben: die Rückmeldung „… Häuser“ hing an einem `Callback` des Formulars, das beim
+Speichern schon zu war; im echten Server-Pfad (schon immer asynchron) wäre das eine Panik gewesen. Der Bench-Flow zeichnet jetzt ein Gebiet
+zu Ende und prüft Häuser und Worker; sein Check „ein Tippen markiert nichts“ las nur gerade Gezeichnetes und wackelte, er liest jetzt den
+Zustand der Karte.
+
+**Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), der Ausgang in
+IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
+ist nach Neuladen frisch.
