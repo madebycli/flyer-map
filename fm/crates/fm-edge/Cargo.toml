@@ -1,0 +1,34 @@
+[package]
+name = "fm-edge"
+version.workspace = true
+edition.workspace = true
+description = "Flyer Map 7 on Cloudflare: the Durable Object of an Aktion (fm-aktion over its SQLite, sockets that sleep, the beat as an alarm), pieces of map in R2, and the directory of 6 in front. A host: no decisions."
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+fm-aktion = { path = "../fm-aktion" }
+fm-domain = { path = "../fm-domain" }
+fm-maps = { path = "../fm-maps" }
+fm-protocol = { path = "../fm-protocol" }
+fm-rights = { path = "../fm-rights" }
+# the directory of 6 (sign-in, passkeys, invitations, sessions, grants, audit), used as a library: without its own Worker entry
+flyermap-server = { path = "../../../flyermap-rs/crates/flyermap-server", default-features = false }
+flyermap-host = { path = "../../../flyermap-rs/crates/flyermap-host" }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+worker = { version = "0.8", features = ["d1"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["WorkerGlobalScope", "Crypto"] }
+
+[dev-dependencies]
+fm-testkit = { path = "../fm-testkit" }
+
+[lints]
+workspace = true

@@ -115,6 +115,11 @@ impl Channel {
         self.drop_all(gone)
     }
 
+    /// Close these connections (a session that ended: the host knows which sockets were its).
+    pub fn close(&mut self, ids: Vec<u64>) -> Vec<Out> {
+        self.drop_all(ids)
+    }
+
     fn drop_all(&mut self, ids: Vec<u64>) -> Vec<Out> {
         let mut out = Vec::new();
         for id in ids {
@@ -199,12 +204,19 @@ impl Channel {
     /// Store the open beat and tell everybody what they are to know: each sender its answers, each subscriber the entries it may see (or that
     /// it must start over, when what it may see has changed), how far the touched Gebiete now are, and who is there.
     pub fn commit<J: Journal>(&mut self, aktion: &mut Aktion<J>, now: u64) -> Vec<Out> {
+        self.commit_answering(aktion, now, None).0
+    }
+
+    /// Like [`Channel::commit`], and the answers to `from` handed back instead of sent: a device that pushed over HTTP (no socket) waits for
+    /// them in its request.
+    pub fn commit_answering<J: Journal>(&mut self, aktion: &mut Aktion<J>, now: u64, from: Option<u64>) -> (Vec<Out>, Vec<fm_domain::Answer>) {
         let done = aktion.commit();
         let mut out = Vec::new();
         let mut answers: BTreeMap<u64, Vec<fm_domain::Answer>> = BTreeMap::new();
-        for (from, answer) in done.answers {
-            answers.entry(from).or_default().push(answer);
+        for (sender, answer) in done.answers {
+            answers.entry(sender).or_default().push(answer);
         }
+        let mine = from.and_then(|f| answers.remove(&f)).unwrap_or_default();
         for (id, answers) in answers {
             if self.conns.contains_key(&id) {
                 out.push(Out::Send(id, ServerMsg::Answers { answers, head: done.head }));
@@ -239,6 +251,6 @@ impl Channel {
                 self.conns.values().filter(|c| c.subscribed).map(|c| Online { principal: c.caller.principal.clone(), lauf: c.lauf.clone() }).collect();
             out.extend(self.conns.iter().filter(|(_, c)| c.subscribed).map(|(id, _)| Out::Send(*id, ServerMsg::Presence { online: online.clone() })));
         }
-        out
+        (out, mine)
     }
 }

@@ -3,20 +3,20 @@
 //! `akteur` (edge → Akteur: link, HTTP surface, live channel), `directory` (queries on the D1 database, one file per table), `auth` (sign-in ceremonies and the caller of a request), `api` (the HTTP
 //! handlers), `app` (puts a request through: origin check, caller, route, log line).
 pub mod akteur;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "host"))]
 mod akteur_host;
 pub mod api;
 pub mod app;
 pub mod auth;
 pub mod config;
 pub mod directory;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "host"))]
 mod entry;
 pub mod env;
 pub mod error;
 pub mod kdf;
 #[cfg(target_arch = "wasm32")]
-mod kdf_web;
+pub mod kdf_web;
 pub mod maps;
 pub mod seal;
 

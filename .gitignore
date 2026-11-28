@@ -15,3 +15,4 @@ scripts/v5-e2e/*.png
 /f5-*.png
 dist-rs/
 dist-fm/
+fm/crates/fm-edge/build/

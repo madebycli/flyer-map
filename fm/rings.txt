@@ -9,4 +9,5 @@ fm-client 1
 fm-sim 1
 fm-local 1
 fm-maps 1
+fm-edge 2
 fm-app 2

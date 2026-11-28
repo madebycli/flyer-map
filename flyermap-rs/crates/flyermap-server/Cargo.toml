@@ -9,7 +9,9 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [features]
-default = []
+# `host`: the Worker entry and the Durable Object of 6. Off when the server is linked as a library into another Worker (Flyer Map 7's edge).
+default = ["host"]
+host = []
 # Lets the end-to-end test ask a real Durable Object whether its transactions are all-or-nothing. Never part of a deployed build.
 probe = []
 
