@@ -324,6 +324,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(!vibrates || await vib.getAttribute('aria-checked') === 'false', 'feel: vibration stays off after a reload');
   await page.keyboard.press('Escape');
   await work(page);
+  await page.evaluate(() => window.__fmMap.jumpTo({ zoom: 17.2, center: window.__fmMap.getCenter() }));
+  await page.waitForFunction(() => window.__fmMap.querySourceFeatures('fm-houses').length > 20, null, { timeout: 15000 });
+  await page.waitForTimeout(800);
   const house = await page.evaluate(() => {
     const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
     for (const f of m.querySourceFeatures('fm-houses')) {
@@ -333,6 +336,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
     }
     return null;
   });
+  ok(house, 'feel: an open house on screen');
   await page.mouse.click(house.x, house.y);
   await page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s, house.key);
   ok(await page.evaluate(() => window.__fmSounds) === 1, 'feel: a mark is heard once');

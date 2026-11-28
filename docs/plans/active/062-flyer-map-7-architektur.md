@@ -451,5 +451,16 @@ einem Timer oder einer Netzanfrage in Werte einer schon verlassenen Ansicht (Pan
 **Overpass:** die Umgebung erlaubt den Host jetzt, aber `overpass-api.de` setzt die Verbindung von hier aus zurück (20 Versuche über
 10 Minuten). Der Weg bleibt bis zu einem Versuch auf einem echten Gerät ungeprüft.
 
+**Kartenstücke in Workers KV statt R2.** R2 lässt sich im Konto ohne Zahlungsmittel nicht einschalten; KV ist im Gratistarif ohne
+dabei (1 GB, 100 000 Lesezugriffe und 1 000 Schreibzugriffe am Tag, Werte bis 25 MiB). Geschrieben wird ein Stück nur, wenn jemand ein
+Gebiet anlegt, und gelesen meist aus dem Zwischenspeicher des Geräts. Beim Hochladen prüft der Rand Recht, Größe, Namen (SHA-256) und den
+Kopf `{"v":1,`, nicht den ganzen Inhalt: 2 MB JSON zu lesen passt nicht in die 10 ms CPU eines Requests im Gratistarif; jedes Gerät liest
+und prüft ein Stück beim Laden ganz. Geprüft auf workerd (Rand-Flow 34). Ton und Vibration: beide bleiben auf dem Gerät gespeichert, Ton
+ist aus, bis man ihn will, und ist auf iPhones (kein `navigator.vibrate`) die einzige Rückmeldung; Bench-Flow mit Gegenprobe.
+
+**Deploy:** `scripts/fm-edge-deploy.sh` legt eine eigene Instanz an (`flyer-map-7`, D1 `flyer-map-7-db`, KV `flyer-map-7-pieces`) und
+fasst nichts Bestehendes an. Noch nicht gelaufen: der in der Umgebung gespeicherte Cloudflare-Token hat ein Format, das Cloudflare
+ablehnt; der Eigentümer trägt einen API-Token neu ein.
+
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (siehe oben), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.
