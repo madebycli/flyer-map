@@ -11,11 +11,11 @@ use crate::{
 };
 use fm_field::LngLat;
 use leptos::{html, prelude::*, task::spawn_local};
-use std::{cell::RefCell, rc::Rc};
+use std::cell::RefCell;
 use wasm_bindgen::{closure::Closure, JsCast};
 
-struct Held {
-    map: MlMap,
+pub(super) struct Held {
+    pub(super) map: MlMap,
     painted: Painted,
     sel: Marked,
     hint: Marked,
@@ -25,8 +25,15 @@ thread_local! {
     static MAP: RefCell<Option<Held>> = const { RefCell::new(None) };
 }
 
-fn with<T>(f: impl FnOnce(&mut Held) -> T) -> Option<T> {
-    MAP.with(|m| m.borrow_mut().as_mut().map(f))
+/// Use the map. A call while it is in use (MapLibre answers some calls with an event at once, whose handler would come back here) does
+/// nothing instead of breaking: the handlers of map events are run after the call that caused them (see [`listen`]).
+pub(super) fn with<T>(f: impl FnOnce(&mut Held) -> T) -> Option<T> {
+    MAP.with(|m| m.try_borrow_mut().ok()?.as_mut().map(f))
+}
+
+/// Run `f` once the current call has returned.
+fn later(f: impl FnOnce() + 'static) {
+    wasm_bindgen_futures::spawn_local(async move { f() });
 }
 
 /// Metres per screen pixel where the map looks now.
@@ -56,7 +63,11 @@ fn install(map: &MlMap, dark: bool) {
 }
 
 fn listen(map: &MlMap, name: &str, f: impl FnMut() + 'static) {
-    let c = Closure::<dyn FnMut()>::new(f);
+    let f = std::rc::Rc::new(std::cell::RefCell::new(f));
+    let c = Closure::<dyn FnMut()>::new(move || {
+        let f = f.clone();
+        later(move || (f.borrow_mut())());
+    });
     bridge::on(map, name, c.as_ref().unchecked_ref());
     c.forget();
 }
@@ -117,12 +128,12 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
                     ([p[0], p[1]], crate::app::tools::metres_per_px(p[1], v[2]))
                 });
                 if let Some(point) = point {
-                    on_tap.run(point);
+                    later(move || on_tap.run(point));
                 }
             });
             bridge::on(&map, "click", tap.as_ref().unchecked_ref());
             tap.forget();
-            wire_strokes(&map, ui, stroke, on_stroke);
+            super::strokes::wire(&map, ui, stroke, on_stroke);
             MAP.with(|m| *m.borrow_mut() = Some(Held { map, painted: Painted::default(), sel: Marked::default(), hint: Marked::default() }));
         });
     });
@@ -146,8 +157,14 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     });
 
     // the houses and streets of the Gebiet being worked in
+    // which ground is there: it changes when the pieces of the Gebiet have arrived (from R2 they come later), not with every mark
+    let made = Memo::new(move |_| {
+        core.rev.track();
+        ui.working.get().and_then(|g| core.ground(&g).map(|gr| (g, std::rc::Rc::as_ptr(&gr) as usize)))
+    });
     Effect::new(move |_| {
         epoch.track();
+        made.track();
         let ground = ui.working.get().and_then(|g| core.ground(&g));
         let empty = fm_field::Field::default();
         let field = ground.as_ref().map(|g| &g.field).unwrap_or(&empty);
@@ -235,66 +252,4 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     });
 
     view! { <div class="map" node_ref=host></div> }
-}
-
-/// One finger draws a stroke while a stroke tool is in the hand; a second finger gives the map back (pinch and pan).
-fn wire_strokes(map: &MlMap, ui: Ui, stroke: RwSignal<Vec<LngLat>>, on_stroke: Callback<Vec<LngLat>>) {
-    let canvas = bridge::canvas(map);
-    let fingers = Rc::new(std::cell::Cell::new(0i32));
-    let at = move |e: &web_sys::PointerEvent| -> Option<LngLat> {
-        with(|h| {
-            let rect = bridge::canvas(&h.map).get_bounding_client_rect();
-            let p = bridge::unproject(&h.map, f64::from(e.client_x()) - rect.left(), f64::from(e.client_y()) - rect.top()).to_vec();
-            [p[0], p[1]]
-        })
-    };
-    let active = move || ui.tool.get_untracked().strokes() && ui.drawing.with_untracked(Option::is_none);
-    let down = {
-        let fingers = fingers.clone();
-        Closure::<dyn FnMut(web_sys::PointerEvent)>::new(move |e: web_sys::PointerEvent| {
-            fingers.set(fingers.get() + 1);
-            if !active() || e.button() != 0 {
-                return;
-            }
-            if fingers.get() > 1 {
-                stroke.set(Vec::new());
-                with(|h| bridge::drag_pan(&h.map, true));
-                return;
-            }
-            if let Some(p) = at(&e) {
-                stroke.set(vec![p]);
-            }
-        })
-    };
-    let moved = Closure::<dyn FnMut(web_sys::PointerEvent)>::new(move |e: web_sys::PointerEvent| {
-        if !active() || stroke.with_untracked(Vec::is_empty) {
-            return;
-        }
-        if let Some(p) = at(&e) {
-            stroke.update(|s| s.push(p));
-        }
-    });
-    let up = {
-        let fingers = fingers.clone();
-        Closure::<dyn FnMut(web_sys::PointerEvent)>::new(move |_e: web_sys::PointerEvent| {
-            fingers.set((fingers.get() - 1).max(0));
-            let line = stroke.get_untracked();
-            if line.is_empty() {
-                return;
-            }
-            stroke.set(Vec::new());
-            if fingers.get() == 0 {
-                with(|h| bridge::drag_pan(&h.map, !ui.tool.get_untracked().strokes()));
-            }
-            if line.len() >= 2 {
-                on_stroke.run(line);
-            }
-        })
-    };
-    for (name, f) in [("pointerdown", &down), ("pointermove", &moved), ("pointerup", &up), ("pointercancel", &up)] {
-        let _ = canvas.add_event_listener_with_callback(name, f.as_ref().unchecked_ref());
-    }
-    down.forget();
-    moved.forget();
-    up.forget();
 }

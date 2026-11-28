@@ -1,9 +1,17 @@
-//! The first screen: what the app is, trying it out as one of four roles, or joining with an invitation.
-use crate::{core::Core, model::words, ui::*};
+//! The first screen. With a server: sign in, or join with an invitation, then choose the Aktion. Without one (the app opened from files),
+//! or to look first: try it out as one of four roles on a made-up Aktion on this device.
+use crate::{
+    core::{
+        directory::{self, AktionRow, Me},
+        Core,
+    },
+    model::words,
+    ui::*,
+};
 use fm_local::Persona;
 use fm_protocol::is_code;
 use fm_rights::Role;
-use leptos::prelude::*;
+use leptos::{prelude::*, task::spawn_local};
 
 fn about(p: Persona) -> (Role, &'static str, IconName) {
     match p {
@@ -14,13 +22,33 @@ fn about(p: Persona) -> (Role, &'static str, IconName) {
     }
 }
 
+/// What is known about the server.
+#[derive(Clone, PartialEq)]
+enum Found {
+    Looking,
+    /// No server answers here: only the try-out.
+    Alone,
+    SignedOut,
+    SignedIn(Me, Vec<AktionRow>),
+}
+
+fn look(found: RwSignal<Found>) {
+    spawn_local(async move {
+        found.set(match directory::me().await {
+            Err(()) => Found::Alone,
+            Ok(None) => Found::SignedOut,
+            Ok(Some(me)) => {
+                let list = directory::aktionen().await;
+                Found::SignedIn(me, list)
+            }
+        });
+    });
+}
+
 #[component]
 pub fn Start(core: Core) -> impl IntoView {
-    let code = RwSignal::new(String::new());
-    let tried = RwSignal::new(false);
-    let join = move || {
-        tried.set(true);
-    };
+    let found = RwSignal::new(Found::Looking);
+    look(found);
     view! {
         <main class="start">
             <section class="start-hero">
@@ -28,50 +56,143 @@ pub fn Start(core: Core) -> impl IntoView {
                 <h1 class="display">"Flyer Map"</h1>
                 <p class="body-l muted">"Die Karte für das Verteilen von Tür zu Tür: wer wo war, was noch fehlt, und wer gerade unterwegs ist."</p>
             </section>
-            <section class="start-card">
-                <h2 class="title-l">"Ausprobieren"</h2>
-                <p class="body muted">"Eine Probe-Aktion mit erfundener Stadt, die nur auf diesem Gerät läuft. Andere sind schon unterwegs."</p>
-                <ul class="list">
-                    {Persona::ALL
-                        .into_iter()
-                        .map(|p| {
-                            let (role, text, icon) = about(p);
-                            view! {
-                                <Row headline=words::role(role) support=text lead=Lead::Primary(icon) on_click=move |()| core.start(p)>
-                                    <Icon name=IconName::Chevron />
-                                </Row>
-                            }
-                        })
-                        .collect_view()}
-                </ul>
-            </section>
-            <section class="start-card">
-                <h2 class="title-l">"Mit Einladung beitreten"</h2>
-                <TextField
-                    label="Einladungscode"
-                    value=code
-                    on_input=move |v: String| {
-                        tried.set(false);
-                        code.set(v.trim().to_uppercase())
-                    }
-                    code=true
-                    max=6u32
-                    placeholder="K7Q2MX"
-                    on_enter=move |()| join()
-                    bad=Signal::derive(move || tried.get())
-                    help=Signal::derive(move || {
-                        if !tried.get() {
-                            "Den Code bekommst du von der Leitung deiner Gruppe.".to_string()
-                        } else if !is_code(&code.get()) {
-                            "Ein Code hat sechs Zeichen: Buchstaben und Ziffern, ohne 0, O, 1 und I.".to_string()
-                        } else {
-                            "Diese Vorschau ist noch mit keinem Server verbunden. Probier die App oben aus.".to_string()
+            {move || match found.get() {
+                Found::Looking => view! { <div class="start-card row"><Loading size=LoadingSize::Small /><span class="body muted">"Einen Moment …"</span></div> }.into_any(),
+                Found::SignedIn(me, list) => view! { <Aktionen core=core me=me list=list found=found /> }.into_any(),
+                Found::SignedOut => view! { <SignIn found=found /> <Join found=found /> }.into_any(),
+                Found::Alone => view! { <p class="banner quiet">"Diese Ausgabe ist mit keinem Server verbunden. Du kannst die App hier ausprobieren."</p> }.into_any(),
+            }}
+            <Try core=core />
+        </main>
+    }
+}
+
+#[component]
+fn Aktionen(core: Core, me: Me, list: Vec<AktionRow>, found: RwSignal<Found>) -> impl IntoView {
+    let empty = list.is_empty();
+    let name = me.name.clone();
+    view! {
+        <section class="start-card">
+            <div class="row">
+                <Avatar name=name.clone() />
+                <div class="grow">
+                    <h2 class="title-l">{format!("Hallo {name}")}</h2>
+                    <p class="body muted">"Wähle die Aktion, in der du heute unterwegs bist."</p>
+                </div>
+            </div>
+            {empty.then(|| view! { <p class="body muted">"Du gehörst noch zu keiner Aktion. Lass dir von der Leitung eine Einladung geben."</p> })}
+            <ul class="list">
+                {list
+                    .into_iter()
+                    .map(|row| {
+                        let (r, m) = (row.clone(), me.clone());
+                        view! {
+                            <Row headline=row.name.clone() support="Aktion" lead=Lead::Primary(IconName::Flag) on_click=move |()| core.join(r.clone(), m.clone())>
+                                <Icon name=IconName::Chevron />
+                            </Row>
                         }
                     })
-                />
-                <Button label="Beitreten" tone=Tone::Filled icon=IconName::Send disabled=Signal::derive(move || code.with(String::is_empty)) on_click=move |()| join() />
-            </section>
-        </main>
+                    .collect_view()}
+            </ul>
+            <Button
+                label="Abmelden"
+                tone=Tone::Text
+                icon=IconName::Exit
+                on_click=move |()| {
+                    spawn_local(async move {
+                        directory::sign_out().await;
+                        look(found);
+                    })
+                }
+            />
+        </section>
+    }
+}
+
+#[component]
+fn SignIn(found: RwSignal<Found>) -> impl IntoView {
+    let (handle, password, error, busy) = (RwSignal::new(String::new()), RwSignal::new(String::new()), RwSignal::new(None::<String>), RwSignal::new(false));
+    let go = move || {
+        busy.set(true);
+        spawn_local(async move {
+            match directory::sign_in(&handle.get_untracked(), &password.get_untracked()).await {
+                Ok(()) => look(found),
+                Err(e) => error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+    };
+    view! {
+        <section class="start-card">
+            <h2 class="title-l">"Anmelden"</h2>
+            <TextField label="Name" value=handle on_input=move |v| handle.set(v) icon=IconName::Users autofocus=true />
+            <TextField label="Passwort" value=password on_input=move |v| password.set(v) kind="password" on_enter=move |()| go() bad=Signal::derive(move || error.with(Option::is_some)) help=Signal::derive(move || error.get().unwrap_or_default()) />
+            <Button label="Anmelden" tone=Tone::Filled busy=busy disabled=Signal::derive(move || handle.with(String::is_empty) || password.with(String::is_empty)) on_click=move |()| go() />
+        </section>
+    }
+}
+
+#[component]
+fn Join(found: RwSignal<Found>) -> impl IntoView {
+    let (code, name, error, busy) = (RwSignal::new(String::new()), RwSignal::new(String::new()), RwSignal::new(None::<String>), RwSignal::new(false));
+    let valid = Signal::derive(move || is_code(&code.get()));
+    let go = move || {
+        if !valid.get_untracked() {
+            return error.set(Some("Ein Code hat zehn Zeichen, zum Beispiel ABCDE-FGHJK.".into()));
+        }
+        busy.set(true);
+        spawn_local(async move {
+            match directory::redeem(&code.get_untracked(), name.get_untracked().trim()).await {
+                Ok(()) => look(found),
+                Err(e) => error.set(Some(e)),
+            }
+            busy.set(false);
+        });
+    };
+    view! {
+        <section class="start-card">
+            <h2 class="title-l">"Mit Einladung beitreten"</h2>
+            <TextField
+                label="Einladungscode"
+                value=code
+                on_input=move |v: String| {
+                    error.set(None);
+                    code.set(v.trim().to_uppercase())
+                }
+                code=true
+                max=11u32
+                placeholder="ABCDE-FGHJK"
+                bad=Signal::derive(move || error.with(Option::is_some))
+                help=Signal::derive(move || error.get().unwrap_or_else(|| "Den Code bekommst du von der Leitung deiner Gruppe.".into()))
+            />
+            <Show when=move || valid.get()>
+                <TextField label="Dein Name" value=name on_input=move |v| name.set(v) icon=IconName::Users max=60u32 on_enter=move |()| go() help="So sehen dich die anderen." />
+            </Show>
+            <Button label="Beitreten" tone=Tone::Filled icon=IconName::Send busy=busy disabled=Signal::derive(move || !valid.get() || name.with(|n| n.trim().is_empty())) on_click=move |()| go() />
+        </section>
+    }
+}
+
+#[component]
+fn Try(core: Core) -> impl IntoView {
+    view! {
+        <section class="start-card">
+            <h2 class="title-l">"Ausprobieren"</h2>
+            <p class="body muted">"Eine Probe-Aktion mit erfundener Stadt, die nur auf diesem Gerät läuft. Andere sind schon unterwegs."</p>
+            <ul class="list">
+                {Persona::ALL
+                    .into_iter()
+                    .map(|p| {
+                        let (role, text, icon) = about(p);
+                        view! {
+                            <Row headline=words::role(role) support=text lead=Lead::Primary(icon) on_click=move |()| core.start(p)>
+                                <Icon name=IconName::Chevron />
+                            </Row>
+                        }
+                    })
+                    .collect_view()}
+            </ul>
+        </section>
     }
 }
 
@@ -80,10 +201,9 @@ mod tests {
     use fm_protocol::is_code;
 
     #[test]
-    fn a_code_has_six_unmistakable_characters() {
-        assert!(is_code("K7Q2MX"));
-        assert!(!is_code("K7Q2M"));
-        assert!(!is_code("K7Q2M0"), "no zero: it looks like an O");
-        assert!(!is_code("k7q2mx"));
+    fn a_code_is_the_directorys() {
+        assert!(is_code("ABCDE-FGHJK"));
+        assert!(is_code("abcdefghjk"));
+        assert!(!is_code("ABCDE"));
     }
 }

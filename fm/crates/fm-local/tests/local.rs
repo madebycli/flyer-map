@@ -172,7 +172,7 @@ fn people_are_managed_by_the_rule_of_the_server() {
     let nord = Scope::Gruppe { org: fm_local::org(), aktion: fm_local::aktion(), gruppe: fm_domain::GruppeId::new("nord") };
     let list = lead.people(PeopleAsk::Invite { role: Role::Member, scope: nord.clone() }, NOW).unwrap();
     assert_eq!(list.invites.len(), 1);
-    assert_eq!(list.invites[0].code.len(), 6);
+    assert!(fm_protocol::is_code(&list.invites[0].code));
     // a Lead does not hand out Admin, nor anything in another Gruppe
     assert!(lead.people(PeopleAsk::Invite { role: Role::Admin, scope: Scope::Aktion { org: fm_local::org(), aktion: fm_local::aktion() } }, NOW).is_err());
     let sued = Scope::Gruppe { org: fm_local::org(), aktion: fm_local::aktion(), gruppe: fm_domain::GruppeId::new("sued") };

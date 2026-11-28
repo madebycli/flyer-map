@@ -35,7 +35,7 @@ fn App() -> impl IntoView {
         }
     });
     view! {
-        <Show when=move || core.persona.get().is_some() fallback=move || view! { <screens::start::Start core=core /> }>
+        <Show when=move || core.running.get() fallback=move || view! { <screens::start::Start core=core /> }>
             <screens::shell::Shell core=core ui=ui />
         </Show>
     }

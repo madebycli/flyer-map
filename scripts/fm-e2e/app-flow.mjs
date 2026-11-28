@@ -1,0 +1,127 @@
+// The app in a browser against the real server on workerd (run by scripts/fm-edge-local.sh after the edge flow): sign in, choose the
+// Aktion, the houses come from R2, a mark reaches a second device that joined with a code, and a device that is offline for a while
+// keeps its edits and delivers them when it is back.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const base = process.env.BASE;
+const SETUP_KEY = process.env.SETUP_KEY;
+const PIECE = JSON.parse(process.env.PIECE);
+const pieceBytes = readFileSync(process.env.PIECE_FILE);
+let checks = 0;
+const ok = (c, what) => { checks++; assert.ok(c, what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function call(method, path, { body, raw, cookie } = {}) {
+  const headers = { origin: base };
+  if (cookie) headers.cookie = cookie;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const res = await fetch(base + path, { method, headers, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
+  const text = await res.text();
+  let json = null; try { json = JSON.parse(text); } catch { /* none */ }
+  return { status: res.status, json, cookie: res.headers.get('set-cookie')?.split(';')[0] };
+}
+let cid = 0;
+const command = (body) => ({ cid: `app-${Date.now().toString(36)}-${cid++}`, body });
+
+// the Aktion, made over the API: an owner with a password, a Gruppe, a Gebiet with its map pinned, an invitation for a member
+const res = await fetch(base + '/v6/organisations', { method: 'POST', headers: { origin: base, 'content-type': 'application/json', 'x-setup-key': SETUP_KEY }, body: JSON.stringify({ name: 'Verein App', owner: { handle: 'lea', display_name: 'Lea', password: 'correct horse battery' } }) });
+const owner = res.headers.get('set-cookie').split(';')[0];
+const org = (await res.json()).organisation.id;
+const aktion = (await call('POST', '/v6/aktionen', { body: { org_id: org, name: 'Frühjahr' }, cookie: owner })).json.aktion.id;
+assert.equal((await call('PUT', `/v7/pieces/${PIECE.name}`, { raw: pieceBytes, cookie: owner })).status, 201);
+const pushed = await call('POST', `/v6/aktionen/${aktion}/push`, { cookie: owner, body: { commands: [
+  command({ t: 'gruppe', gruppe: { id: 'nord', name: 'Nord', color: 0, base_rev: 0 } }),
+  command({ t: 'gebiet', gebiet: { id: 'nordstadt', art: 'austeilen', gruppe: 'nord', name: 'Nordstadt', ring: PIECE.ring, base_rev: 0 } }),
+  command({ t: 'map-pin', gebiet: 'nordstadt', base_rev: 1, map: { pins: [{ cell: PIECE.cell, name: PIECE.name }], engine: 'e2e', houses: 0 } }),
+] } });
+ok(pushed.json.answers.every((a) => a.verdict.t === 'accepted'), 'the Aktion is furnished');
+const invite = await call('POST', '/v6/invites', { body: { role: 'member', scope: { kind: 'gruppe', org, aktion, gruppe: 'nord' } }, cookie: owner });
+
+const browser = await chromium.launch();
+const errors = [];
+async function device(width, height) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  // every refused request is looked at: only "who is signed in?" before signing in may answer 401
+  page.on('console', (m) => { if (m.text().includes('panicked')) errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 401 && r.url().endsWith('/v6/me'))) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  await page.goto(base + '/?debug');
+  await page.waitForSelector('#splash', { state: 'detached' });
+  return { context, page };
+}
+const houseState = (page, key) => page.evaluate((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s ?? 0, key);
+
+// 1. Lea on a desktop: sign in, choose the Aktion, work in the Nordstadt
+const lea = await device(1440, 900);
+await lea.page.getByLabel('Name').fill('lea');
+await lea.page.getByLabel('Passwort').fill('correct horse battery');
+await lea.page.locator('.start-card .btn.filled').first().click();
+await lea.page.locator('.start .list-item:has-text("Frühjahr")').click();
+await lea.page.waitForSelector('.shell.desktop');
+ok(true, 'signed in and in the Aktion');
+await lea.page.locator('.panel .list-item:has-text("Nordstadt")').click();
+await lea.page.getByText('Hier verteilen').click();
+await lea.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 15000 }).catch(async (e) => {
+  console.log('  state:', JSON.stringify(await lea.page.evaluate(() => ({ houses: window.__fmMap?.querySourceFeatures('fm-houses').length, dots: window.__fmMap?.querySourceFeatures('fm-dots').length, zoom: window.__fmMap?.getZoom(), sheet: document.querySelector('.sheet.open h2')?.textContent, bar: !!document.querySelector('.workbar[role=region]') }))));
+  throw e;
+});
+ok(true, 'the houses came from R2');
+await lea.page.evaluate(() => window.__fmMap.jumpTo({ zoom: 17.3, center: window.__fmMap.getCenter() }));
+await sleep(800);
+const target = await lea.page.evaluate(() => {
+  const m = window.__fmMap; const c = m.getContainer().getBoundingClientRect();
+  for (const f of m.querySourceFeatures('fm-houses')) {
+    const r = f.geometry.coordinates[0]; const p = m.project([(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]);
+    if (p.x > 520 && p.x < c.width - 120 && p.y > 160 && p.y < c.height - 220 && !(m.getFeatureState({ source: 'fm-houses', id: f.properties.key }).s)) return { key: f.properties.key, x: c.x + p.x, y: c.y + p.y };
+  }
+  return null;
+});
+ok(target, 'an open house on screen');
+await lea.page.mouse.click(target.x, target.y);
+await lea.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, target.key);
+ok(true, 'marked at once on her device');
+
+// 2. Mio on a phone: joins with the code, sees what Lea marked
+const mio = await device(390, 844);
+await mio.page.getByLabel('Einladungscode').fill(invite.json.code);
+await mio.page.getByLabel('Dein Name').fill('Mio');
+await mio.page.locator('.start-card .btn.filled:has-text("Beitreten")').click();
+await mio.page.locator('.start .list-item:has-text("Frühjahr")').click();
+await mio.page.waitForSelector('.shell.phone');
+await mio.page.locator('.bar-nav .nav-item:has-text("Gebiete")').click();
+await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
+await mio.page.getByText('Hier verteilen').click();
+await mio.page.waitForFunction((k) => window.__fmMap?.getFeatureState({ source: 'fm-houses', id: k }).s === 1, target.key, { timeout: 15000 });
+ok(true, 'the member sees the mark of the other device');
+
+// 3. Mio offline: marks are kept on the phone and go out when it is back
+await mio.context.setOffline(true);
+const second = await lea.page.evaluate((skip) => {
+  const m = window.__fmMap;
+  const f = m.querySourceFeatures('fm-houses').find((x) => x.properties.key !== skip && !(m.getFeatureState({ source: 'fm-houses', id: x.properties.key }).s));
+  return f.properties.key;
+}, target.key);
+const where = await mio.page.evaluate((k) => {
+  const m = window.__fmMap; const f = m.querySourceFeatures('fm-houses').find((x) => x.properties.key === k); const r = f.geometry.coordinates[0];
+  m.jumpTo({ center: [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2], zoom: 17.5 }); return true;
+}, second);
+ok(where, 'the phone looks at the second house');
+await sleep(600);
+const vp = mio.page.viewportSize();
+await mio.page.mouse.click(vp.width / 2, vp.height / 2);
+await mio.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, second);
+const kept = await mio.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('fm7/out/')).map((k) => JSON.parse(localStorage.getItem(k))));
+ok(kept.some((o) => Object.values(o.marks ?? {}).some((m) => Object.keys(m).length > 0) || (o.inflight ?? []).length > 0), 'the edit is kept on the phone while offline');
+await sleep(6000);
+ok((await houseState(lea.page, second)) !== 1, 'and has not reached the other device');
+await mio.context.setOffline(false);
+await lea.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, second, { timeout: 90000 });
+ok(true, 'back online, the edit arrives');
+
+ok(errors.length === 0, `no errors in the pages: ${errors.slice(0, 3).join(' | ')}`);
+await browser.close();
+console.log(`app flow: ${checks} checks passed`);

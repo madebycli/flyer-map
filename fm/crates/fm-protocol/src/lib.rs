@@ -7,7 +7,7 @@ mod directory;
 mod frame;
 mod view;
 
-pub use directory::{is_code, Invite, People, PeopleAsk, Person, CODE_LEN, CODE_LETTERS};
+pub use directory::{display_code, is_code, normalize_code, Invite, People, PeopleAsk, Person, CODE_LEN, CODE_LETTERS};
 pub use frame::{ClientFrame, ClientMsg, Online, ProtocolError, ServerFrame, ServerMsg, You};
 pub use view::{Catchup, SheetPage, Snapshot};
 

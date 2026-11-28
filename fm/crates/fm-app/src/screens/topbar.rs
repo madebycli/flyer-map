@@ -37,7 +37,7 @@ fn entries(core: Core) -> Vec<Entry> {
     out.push(cmd("Dunkles Design", "dunkel nacht dark", Cmd::Dark));
     out.push(cmd("Helles Design", "hell tag light", Cmd::Light));
     out.push(cmd("Alle Gebiete zeigen", "übersicht karte alles", Cmd::ShowAll));
-    out.push(cmd("Probe beenden", "abmelden rolle wechseln", Cmd::Leave));
+    out.push(cmd("Aktion verlassen", "abmelden rolle wechseln probe beenden", Cmd::Leave));
     for h in world.gebiete.values().filter(|h| !h.deleted) {
         let g = &h.value;
         let houses = core.ground(&g.id).map_or(0, |gr| gr.field.houses.len() as u32);

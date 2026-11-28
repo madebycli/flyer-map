@@ -334,7 +334,25 @@ geprüft werden kann, bevor sich das Netz dazwischenschiebt.
 - Im Probe-Modus läuft die ganze Kette: beim Zeichnen leitet das Gerät die Zellen ab, lädt die Stücke hoch (der Probe-Server prüft sie wie R2
   es täte), heftet sie an; jedes Gerät setzt das Gebiet aus den angehefteten Stücken zusammen.
 
-**Noch nicht da (ehrlich):** die Hüllen (`fm-edge` mit Durable Object und D1, Netz-Wirt im Browser mit IndexedDB), das Verzeichnis mit
-Anmelden, Passkeys und Beitreten über einen echten Server (der Beitreten-Weg der App sagt das), die Karte aus echten Daten: Overpass vom Gerät aus (aus der Sandbox gesperrt, nicht
-geprüft), das Hochladen in R2 über den Rand, und das Ableiten in einem Worker statt auf dem Hauptthread; Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
+**Schritt 3, Hüllen: die App läuft gegen den echten Server, lokal in workerd bewiesen.**
+
+- `fm-edge`: je Aktion ein Durable Object mit `fm-aktion` über seinem SQLite (eine Tabelle mit Blöcken, ein Schreiben ist ein
+  `transactionSync`), Sockets mit Hibernation (was eine Verbindung wissen muss, reist als Anhang des Sockets mit), der Takt als Alarm,
+  Stücke der Karte in R2 (lesen darf, wer den Namen kennt; schreiben, wer zeichnen darf; nur Bytes, die ihr Name sind). Davor unverändert das
+  Verzeichnis aus 6 (Anmelden, Passkeys, Einladungen, Zugänge), als Bibliothek eingebunden. Worker gezippt 865 kB.
+- Die App als Wirt des Geräts: Live-Kanal per WebSocket, Snapshot, Blätter und Stücke per HTTP, Ausgang und Stand im Gerät (sofort beim
+  Ändern, synchron); Start mit Anmelden, Beitreten per Code und Wahl der Aktion; ohne Server nur die Probe. Einladungscodes folgen jetzt einer
+  Regel, der des Verzeichnisses.
+- Bewiesen in workerd, dreimal hintereinander (`scripts/fm-edge-local.sh`): 25 Prüfungen über HTTP und Sockets (eine Antwort nach genau einem
+  Takt, 4 001 ms; ein Takt eine Zeile für zwei Geräte; Schlafen und Aufwachen mit Sockets; Entzug trennt), dazu 11 Prüfungen der App im
+  Browser (Anmelden am Desktop, Häuser aus R2, Markieren; ein zweites Gerät tritt am Telefon per Code bei und sieht es; offline gesetzt
+  behält es seine Änderung im Gerät und liefert sie nach dem Wiederverbinden; keine abgewiesene Anfrage außer der erwarteten).
+- Dabei gefunden: Anwesenheit wurde ohne Befehle nie gemeldet (kein Takt geplant); die Karte zeichnete Häuser, die nach dem ersten Blick
+  aus R2 kamen, nie; eine Kamerafahrt ohne Animation löst in MapLibre sofort ein Ereignis aus, dessen Handler die Karte ein zweites Mal
+  griff und die Seite abbrechen ließ (der Grund, warum das mal ging und mal nicht); ein Mitglied fragte die Personenliste ab, die es nicht
+  sehen darf.
+
+**Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), das Ableiten
+in einem Worker statt auf dem Hauptthread, Passkey-Anmeldung in der Oberfläche (der Server kann es, die App bietet nur das Passwort), ein
+Service Worker für den Start ohne Netz, der Ausgang in IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
 nach Neuladen frisch.

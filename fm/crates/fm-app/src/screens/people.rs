@@ -157,18 +157,20 @@ pub fn Access(core: Core, ui: Ui) -> impl IntoView {
             </div>
         </Show>
         <ul class="list">
-            <For each=move || invites.get() key=|i| i.code.clone() let:invite>
+            <For each=move || invites.get() key=|i| i.id.clone() let:invite>
                 {
-                    let code = invite.code.clone();
+                    let id = invite.id.clone();
                     let what = format!("{} · {} · bis {}", words::role(invite.role), namer.with_value(|f| scope_words(&invite.scope, f)), crate::model::overview::date(invite.not_after, -(js_sys::Date::new_0().get_timezone_offset() as i64)));
                     view! {
                         <li class="list-item two">
                             <span class="list-lead primary"><Icon name=IconName::Link /></span>
                             <span class="list-text">
-                                <span class="list-headline code-text">{invite.code.clone()}</span>
+                                <span class="list-headline code-text">
+                                    {if invite.code.is_empty() { "Code nur beim Erzeugen sichtbar".to_string() } else { fm_protocol::display_code(&invite.code) }}
+                                </span>
                                 <span class="list-support">{what}</span>
                             </span>
-                            <IconButton icon=IconName::Trash label="Einladung zurückziehen" on_click=move |()| ask(core, ui, list, invites, PeopleAsk::Withdraw { code: code.clone() }, "Zurückgezogen") />
+                            <IconButton icon=IconName::Trash label="Einladung zurückziehen" on_click=move |()| ask(core, ui, list, invites, PeopleAsk::Withdraw { id: id.clone() }, "Zurückgezogen") />
                         </li>
                     }
                 }

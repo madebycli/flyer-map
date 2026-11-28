@@ -1,11 +1,18 @@
 //! The app's one connection to its data: the device (`fm_client::Device`, the same state machine the simulation proves) and the server it
-//! talks to. In this build that server is the try-out Aktion on the device itself (`fm_local`); the network host comes with the Cloudflare
-//! edge. The interface never holds data of its own: it reads through [`Core`] and re-reads when `rev` moves.
-use crate::ui::Snack;
-use fm_client::{Device, Do, Notice};
+//! talks to: the try-out Aktion on the device itself (`fm_local`), or the real server over the network ([`remote`]). The interface never
+//! holds data of its own: it reads through [`Core`] and re-reads when `rev` moves.
+pub mod directory;
+mod heard;
+mod hosting;
+mod net;
+pub mod remote;
+mod run;
+
+use fm_client::{Device, Do};
 use fm_domain::{Body, CommandId, GebietId, Key, NoteId, Reason, Status};
 use fm_field::{Field, Index};
 use fm_local::{Local, Persona};
+pub use heard::{snack_of, Heard};
 use leptos::prelude::*;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -15,30 +22,22 @@ pub struct Ground {
     pub index: Index,
 }
 
+/// The server the device talks to.
+pub enum Server {
+    Local(Box<Local>),
+    Remote(Box<remote::Remote>),
+}
+
 pub struct Inner {
-    pub local: Local,
+    pub server: Server,
     pub device: Device,
-    pub persona: Persona,
     /// Put together from the pinned pieces, per Gebiet and the pins they were made from.
     grounds: HashMap<GebietId, (Vec<String>, Rc<Ground>)>,
     next_beat: u64,
 }
 
 thread_local! {
-    static INNER: RefCell<Option<Inner>> = const { RefCell::new(None) };
-}
-
-/// What happened that the person should hear about, in words.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Heard {
-    /// The server said no to something the person did.
-    No(Reason),
-    /// The server has used up its day: edits wait on the device.
-    Later,
-    /// Access to the Aktion is gone.
-    Shut,
-    /// The app is older than the server.
-    Update,
+    pub(super) static INNER: RefCell<Option<Inner>> = const { RefCell::new(None) };
 }
 
 /// The handle the interface holds. It is `Copy`: every closure can have one.
@@ -48,8 +47,10 @@ pub struct Core {
     pub rev: RwSignal<u64>,
     /// The last thing heard (for the snackbar and the banner).
     pub heard: RwSignal<Option<(u64, Heard)>>,
-    /// The persona the app is tried as; `None` before the person has chosen.
+    /// The persona the app is tried as (the try-out only).
     pub persona: RwSignal<Option<Persona>>,
+    /// An Aktion is open (tried or real).
+    pub running: RwSignal<bool>,
 }
 
 pub fn now() -> u64 {
@@ -58,7 +59,7 @@ pub fn now() -> u64 {
 
 impl Core {
     pub fn new() -> Core {
-        Core { rev: RwSignal::new(0), heard: RwSignal::new(None), persona: RwSignal::new(None) }
+        Core { rev: RwSignal::new(0), heard: RwSignal::new(None), persona: RwSignal::new(None), running: RwSignal::new(false) }
     }
 
     /// Start (or start over) as `persona`: a fresh try-out Aktion and a fresh device.
@@ -67,14 +68,21 @@ impl Core {
         let local = Local::new(persona, at);
         let node = format!("w{}", at % 1_000_000);
         let device = Device::new(fm_local::frame(), local.me().clone(), &node, fm_client::Config::default(), None, None, at);
-        INNER.with(|i| *i.borrow_mut() = Some(Inner { local, device, persona, grounds: HashMap::new(), next_beat: at }));
+        INNER.with(|i| *i.borrow_mut() = Some(Inner { server: Server::Local(Box::new(local)), device, grounds: HashMap::new(), next_beat: at }));
         self.persona.set(Some(persona));
+        self.running.set(true);
         self.pulse();
     }
 
     pub fn stop(self) {
-        INNER.with(|i| *i.borrow_mut() = None);
+        INNER.with(|i| {
+            if let Some(Inner { server: Server::Remote(r), .. }) = i.borrow_mut().as_mut() {
+                r.close();
+            }
+            *i.borrow_mut() = None
+        });
         self.persona.set(None);
+        self.running.set(false);
         self.rev.update(|r| *r += 1);
     }
 
@@ -95,7 +103,7 @@ impl Core {
             let mut guard = i.borrow_mut();
             let inner = guard.as_mut()?;
             let (value, dos) = f(inner, at);
-            let heard = run(inner, dos, at);
+            let heard = run::run(inner, dos, at, self);
             Some((value, heard))
         });
         let (value, heard) = out?;
@@ -114,11 +122,13 @@ impl Core {
     pub fn pulse(self) {
         let moved = self.change(|inner, at| {
             let mut dos = inner.device.tick(at);
-            if at >= inner.next_beat {
-                inner.next_beat = at + u64::from(fm_local::PACE_MS);
-                let msgs = inner.local.beat(at);
-                for msg in msgs {
-                    dos.extend(inner.device.frame(msg, at));
+            // the try-out server keeps its own beat; the real one keeps it on Cloudflare
+            if let Server::Local(local) = &mut inner.server {
+                if at >= inner.next_beat {
+                    inner.next_beat = at + u64::from(fm_local::PACE_MS);
+                    for msg in local.beat(at) {
+                        dos.extend(inner.device.frame(msg, at));
+                    }
                 }
             }
             ((), dos)
@@ -186,8 +196,22 @@ impl Core {
                     return Some(ground.clone());
                 }
             }
-            // the pieces as the store holds them (the try-out server; at the real edge, R2), checked against their names
-            let field = inner.local.pinned_field(&g)?;
+            // the pieces as the store holds them (the try-out server, or R2 through the network), checked against their names
+            let field = match &mut inner.server {
+                Server::Local(local) => local.pinned_field(&g)?,
+                Server::Remote(remote) => {
+                    let names: Vec<String> = g.map.as_ref()?.pins.iter().map(|p| p.name.clone()).collect();
+                    let missing: Vec<String> = names.iter().filter(|n| !remote.pieces.contains_key(*n)).cloned().collect();
+                    if !missing.is_empty() {
+                        for n in missing {
+                            remote.load_piece(self, &n);
+                        }
+                        return None;
+                    }
+                    let pieces: Option<Vec<fm_maps::Piece>> = names.iter().map(|n| fm_maps::Piece::read(&remote.pieces[n], n).ok()).collect();
+                    fm_maps::assemble(&pieces?, &g.ring)
+                }
+            };
             let ground = Rc::new(Ground { index: Index::new(&field), field });
             inner.grounds.insert(gebiet.clone(), (names, ground.clone()));
             Some(ground)
@@ -195,34 +219,57 @@ impl Core {
     }
 
     /// Make the map of a Gebiet that has none (it was just drawn): derive the pieces of its cells from the source, upload them, pin them.
-    /// The work of the device of whoever may draw it; every other device then only loads. Answers how many houses it holds.
-    pub fn prepare_map(self, gebiet: &GebietId) -> Result<u32, Reason> {
-        let out = INNER.with(|i| {
+    /// The work of the device of whoever may draw it; every other device then only loads. `done` hears how many houses it holds.
+    pub fn prepare_map(self, gebiet: &GebietId, done: Callback<Result<u32, Reason>>) {
+        let Some((ring, rev)) = self.peek(|i| i.device.world().gebiet(gebiet).map(|g| (g.ring.clone(), g.rev))).flatten() else {
+            return done.run(Err(Reason::NotFound));
+        };
+        let Some(cells) = fm_domain::map::cells_of(&ring) else { return done.run(Err(Reason::TooLarge { limit: fm_domain::map::MAX_PINS as u32 })) };
+        let gebiet = gebiet.clone();
+        if self.is_remote() {
+            wasm_bindgen_futures::spawn_local(async move { done.run(run::prepare_remote(self, gebiet, ring, rev, cells).await) });
+            return;
+        }
+        let named: Result<Vec<(String, fm_maps::Piece)>, Reason> = INNER.with(|i| {
             let mut guard = i.borrow_mut();
-            let inner = guard.as_mut().ok_or(Reason::NotFound)?;
-            let g = inner.device.world().gebiet(gebiet).ok_or(Reason::NotFound)?.clone();
-            let cells = fm_domain::map::cells_of(&g.ring).ok_or(Reason::TooLarge { limit: fm_domain::map::MAX_PINS as u32 })?;
-            let mut named = Vec::new();
-            for cell in cells {
-                let piece = fm_maps::derive(&inner.local.source(cell), cell).map_err(|_| Reason::BadValue)?;
-                let name = inner.local.upload(piece.bytes())?;
-                named.push((name, piece));
-            }
-            let map = fm_maps::pins(&g.ring, &named).ok_or(Reason::BadValue)?;
-            let houses = map.houses;
-            let body = Body::MapPin { gebiet: gebiet.clone(), base_rev: g.rev, map };
-            inner.device.check(&body, now())?;
-            Ok((houses, body))
+            let Some(Inner { server: Server::Local(local), .. }) = guard.as_mut() else { return Err(Reason::NotFound) };
+            cells
+                .into_iter()
+                .map(|cell| {
+                    let piece = fm_maps::derive(&local.source(cell), cell).map_err(|_| Reason::BadValue)?;
+                    Ok((local.upload(piece.bytes())?, piece))
+                })
+                .collect()
         });
-        let (houses, body) = out?;
+        done.run(named.and_then(|named| self.pin(&gebiet, &ring, rev, &named)));
+    }
+
+    /// Pin pieces that are uploaded; answers how many houses the Gebiet holds.
+    pub(crate) fn pin(self, gebiet: &GebietId, ring: &[[f64; 2]], rev: u64, named: &[(String, fm_maps::Piece)]) -> Result<u32, Reason> {
+        let map = fm_maps::pins(ring, named).ok_or(Reason::BadValue)?;
+        let houses = map.houses;
+        let body = Body::MapPin { gebiet: gebiet.clone(), base_rev: rev, map };
+        self.check(&body)?;
         self.act(body);
         Ok(houses)
     }
 
     /// Ask the directory about the people of the Aktion.
     pub fn people(self, ask: fm_protocol::PeopleAsk) -> Result<fm_protocol::People, Reason> {
+        if self.is_remote() {
+            // the directory answers later; the screens show what it last said and look again when it answers
+            if ask != fm_protocol::PeopleAsk::List {
+                directory::ask(self, ask);
+            }
+            return Ok(self.peek_remote(|r| r.people.clone()).flatten().unwrap_or_default());
+        }
         let changes = ask != fm_protocol::PeopleAsk::List;
-        let out = INNER.with(|i| i.borrow_mut().as_mut().map(|inner| inner.local.people(ask, now())));
+        let out = INNER.with(|i| {
+            i.borrow_mut().as_mut().and_then(|inner| match &mut inner.server {
+                Server::Local(local) => Some(local.people(ask, now())),
+                Server::Remote(_) => None,
+            })
+        });
         if changes {
             self.rev.update(|r| *r += 1);
         }
@@ -234,60 +281,4 @@ impl Default for Core {
     fn default() -> Core {
         Core::new()
     }
-}
-
-/// Do what the device says, until it says nothing more. Answers come back at once: the server is in the same process.
-fn run(inner: &mut Inner, dos: Vec<Do>, at: u64) -> Vec<Heard> {
-    let mut heard = Vec::new();
-    let mut todo = dos;
-    // a bound, so that a fault in a state machine cannot hang the page
-    for _ in 0..64 {
-        if todo.is_empty() {
-            break;
-        }
-        let mut next = Vec::new();
-        for what in todo {
-            match what {
-                Do::Connect => {
-                    next.extend(inner.device.connected());
-                    for msg in inner.local.connect(at) {
-                        next.extend(inner.device.frame(msg, at));
-                    }
-                }
-                Do::Send(msg) => {
-                    for back in inner.local.send(msg, at) {
-                        next.extend(inner.device.frame(back, at));
-                    }
-                }
-                Do::FetchSnapshot => match inner.local.snapshot(at) {
-                    Ok(s) => next.extend(inner.device.got_snapshot(s, at)),
-                    Err(r) => next.extend(inner.device.refused(None, &r)),
-                },
-                Do::FetchSheet(g) => match inner.local.sheet(&g, at) {
-                    Ok(p) => next.extend(inner.device.got_sheet(p)),
-                    Err(r) => next.extend(inner.device.refused(Some(&g), &r)),
-                },
-                // the try-out Aktion lives in memory: there is nothing to keep across a reload
-                Do::SaveOutbox | Do::SaveBase => {}
-                Do::Tell(notice) => heard.push(match notice {
-                    Notice::Rejected { reason, .. } | Notice::Refused { reason, .. } => Heard::No(reason),
-                    Notice::Later => Heard::Later,
-                    Notice::Shut => Heard::Shut,
-                    Notice::Update => Heard::Update,
-                }),
-            }
-        }
-        todo = next;
-    }
-    heard
-}
-
-/// The words for what was heard.
-pub fn snack_of(heard: &Heard) -> Snack {
-    Snack::say(match heard {
-        Heard::No(reason) => format!("Nicht gespeichert: {}", crate::model::words::reason(reason)),
-        Heard::Later => "Der Server ist für heute voll. Deine Änderungen warten auf dem Gerät.".into(),
-        Heard::Shut => "Du hast keinen Zugang mehr zu dieser Aktion.".into(),
-        Heard::Update => "Es gibt eine neue Version der App. Bitte neu laden.".into(),
-    })
 }

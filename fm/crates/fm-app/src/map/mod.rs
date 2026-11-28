@@ -2,6 +2,7 @@
 pub mod bridge;
 pub mod layers;
 mod paint;
+mod strokes;
 mod view;
 
 pub use view::{view_scale, MapView};

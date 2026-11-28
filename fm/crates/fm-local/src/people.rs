@@ -87,10 +87,10 @@ impl Local {
                 let letters = fm_protocol::CODE_LETTERS.as_bytes();
                 let code: String = (0..fm_protocol::CODE_LEN).map(|_| letters[self.roll(letters.len() as u64) as usize] as char).collect();
                 let by = self.me().principal.clone();
-                self.invites.push(Invite { code, role, scope, not_after: now + INVITE_MS, by });
+                self.invites.push(Invite { id: code.clone(), code, role, scope, not_after: now + INVITE_MS, by });
             }
-            PeopleAsk::Withdraw { code } => {
-                let Some(at) = self.invites.iter().position(|i| i.code == code) else { return Err(Reason::NotFound) };
+            PeopleAsk::Withdraw { id } => {
+                let Some(at) = self.invites.iter().position(|i| i.id == id) else { return Err(Reason::NotFound) };
                 if !self.manages(&self.invites[at].scope, now) {
                     return Err(no());
                 }

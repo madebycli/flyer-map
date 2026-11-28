@@ -132,9 +132,15 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
             let meter = if s.progress.percent() >= 100 { Meter::Done } else { Meter::Primary };
             let name = s.name.clone();
             let (mapped, may_draw) = (s.mapped, s.may_draw);
-            let prepare = move |()| match core.prepare_map(&g5) {
-                Ok(n) => ui.say(format!("Karte bereit · {}", words::houses(n))),
-                Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
+            let prepare = move |()| {
+                ui.say("Die Häuser werden ermittelt …");
+                core.prepare_map(
+                    &g5,
+                    Callback::new(move |done: Result<u32, fm_domain::Reason>| match done {
+                        Ok(n) => ui.say(format!("Karte bereit · {}", words::houses(n))),
+                        Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
+                    }),
+                )
             };
             view! {
                 <div class="stack gebiet-sheet">

@@ -16,7 +16,10 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                     <Avatar name=Signal::derive(move || who.get().0) />
                     <div class="grow">
                         <p class="title">{move || who.get().0}</p>
-                        <p class="body muted">{move || format!("{} · Probe-Aktion auf diesem Gerät", who.get().1.map(words::role).unwrap_or("Gast"))}</p>
+                        <p class="body muted">{move || {
+                            let place = core.peek_remote(|r| r.name.clone()).unwrap_or_else(|| "Probe-Aktion auf diesem Gerät".into());
+                            format!("{} · {place}", who.get().1.map(words::role).unwrap_or("Gast"))
+                        }}</p>
                     </div>
                 </div>
                 <p class="body muted">{move || match live.get() {
@@ -24,7 +27,12 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                     (true, n) => format!("Verbunden. {n} Änderungen gehen mit dem nächsten Takt raus."),
                     (false, n) => format!("Nicht verbunden. {n} Änderungen warten auf dem Gerät."),
                 }}</p>
-                <Button label="Andere Rolle ausprobieren" tone=Tone::Tonal icon=IconName::Swap on_click=move |()| crate::screens::topbar::run_cmd(core, ui, crate::model::search::Cmd::Leave) />
+                <Button
+                    label=Signal::derive(move || if core.is_remote() { "Andere Aktion wählen".to_string() } else { "Andere Rolle ausprobieren".to_string() })
+                    tone=Tone::Tonal
+                    icon=IconName::Swap
+                    on_click=move |()| crate::screens::topbar::run_cmd(core, ui, crate::model::search::Cmd::Leave)
+                />
             </div>
             <h3 class="title-s">"Design"</h3>
             <Choice label="Design" tonal=true options=vec![(Theme::System, "Wie Gerät", None), (Theme::Light, "Hell", Some(IconName::Sun)), (Theme::Dark, "Dunkel", Some(IconName::Moon))] value=ui.theme on_change=move |t| ui.theme.set(t) />
