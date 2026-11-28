@@ -198,8 +198,8 @@ Neuer Arbeitsbereich `fm/`. Drei Ringe; ein Test liest `cargo metadata` und schl
 | Test | `fm-sim` | deterministische Simulation des ganzen Systems | neu; Vorlage `aktion/tests/support/mirror.rs` |
 
 Es entfallen ersatzlos: `flyermap-worker`, `flyermap-wire`, `flyermap-rights`, `flyermap-sync`, der Gerätespeicher in `flyermap-core`, die
-v5-Anbindung der App, `engine/abi.rs` mit `engine-worker.js`. Der alte Arbeitsbereich `flyermap-rs/` bleibt bis zum Umschalten als Vorlage
-stehen und wird dann gelöscht; gut befundene Crates werden bis dahin per Pfad eingebunden, nicht kopiert.
+v5-Anbindung der App, `engine/abi.rs` mit `engine-worker.js`. Der alte Arbeitsbereich `flyermap-rs/` ist gelöscht (ADR-0040); die gut
+befundenen Crates liegen als `fm-area`, `fm-engine`, `fm-pack`, `fm-identity` und `fm-host` in `fm/`.
 
 Regeln: Dateien höchstens 300 Zeilen (hart 500), `unsafe` im ganzen Arbeitsbereich verboten (mit der C-Schnittstelle fällt der letzte Grund weg;
 wird beim Umzug der Engine geprüft), `clippy -D warnings`, keine Rechte in SQL.
