@@ -11,6 +11,8 @@ pub const STREETS: &str = "fm-streets";
 pub const HOUSES: &str = "fm-houses";
 pub const DOTS: &str = "fm-dots";
 pub const INK: &str = "fm-ink";
+/// Where the device is.
+pub const ME: &str = "fm-me";
 /// Sources painted by status.
 pub const PAINTED: [&str; 3] = [STREETS, HOUSES, DOTS];
 
@@ -27,6 +29,8 @@ pub struct Colors {
     pub nope: &'static str,
     pub ink: &'static str,
     pub halo: &'static str,
+    /// The device's own position.
+    pub me: &'static str,
 }
 
 pub const LIGHT: Colors = Colors {
@@ -40,6 +44,7 @@ pub const LIGHT: Colors = Colors {
     nope: "#c4352c",
     ink: "#006b56",
     halo: "#ffffff",
+    me: "#1a6dff",
 };
 
 pub const DARK: Colors = Colors {
@@ -53,6 +58,7 @@ pub const DARK: Colors = Colors {
     nope: "#ff8a80",
     ink: "#84d6bd",
     halo: "#0f1513",
+    me: "#7aa7ff",
 };
 
 /// The colours of the Gruppen: twelve hues that stay apart in light and dark, cycled for higher numbers.
@@ -85,7 +91,7 @@ pub fn style(c: &Colors) -> String {
 }
 
 pub fn sources() -> Vec<(&'static str, Value)> {
-    vec![(BASE, empty()), (AREAS, empty()), (STREETS, empty()), (HOUSES, empty()), (DOTS, empty()), (INK, empty())]
+    vec![(BASE, empty()), (AREAS, empty()), (STREETS, empty()), (HOUSES, empty()), (DOTS, empty()), (INK, empty()), (ME, empty())]
 }
 
 pub fn layers(c: &Colors) -> Vec<Value> {
@@ -116,7 +122,25 @@ pub fn layers(c: &Colors) -> Vec<Value> {
             "paint": {"line-color": c.ink, "line-width": 4, "line-opacity": 0.85}}),
         json!({"id": "ink-points", "type": "circle", "source": INK, "filter": ["==", ["geometry-type"], "Point"],
             "paint": {"circle-color": c.halo, "circle-radius": ["case", ["==", ["get", "first"], 1], 9, 6], "circle-stroke-color": c.ink, "circle-stroke-width": 3}}),
+        // the device, over everything: a blue no status uses, the circle of how far off it may be, a ring that keeps it apart
+        json!({"id": "me-accuracy", "type": "fill", "source": ME, "filter": ["==", ["geometry-type"], "Polygon"],
+            "paint": {"fill-color": c.me, "fill-opacity": 0.14}}),
+        json!({"id": "me-accuracy-line", "type": "line", "source": ME, "filter": ["==", ["geometry-type"], "Polygon"],
+            "paint": {"line-color": c.me, "line-opacity": 0.4, "line-width": 1}}),
+        json!({"id": "me-dot", "type": "circle", "source": ME, "filter": ["==", ["geometry-type"], "Point"],
+            "paint": {"circle-color": c.me, "circle-radius": 7.5, "circle-stroke-color": c.halo, "circle-stroke-width": 3,
+                "circle-pitch-alignment": "map"}}),
     ]
+}
+
+/// The device's position and the circle of how far off it may be (nothing when it is not shown).
+pub fn me(fix: Option<crate::app::locate::Fix>) -> String {
+    let Some(fix) = fix else { return collection(vec![]) };
+    let ring = crate::app::locate::circle(fix.at, fix.accuracy.clamp(3.0, 2_000.0));
+    collection(vec![
+        json!({"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [ring]}}),
+        json!({"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": fix.at}}),
+    ])
 }
 
 fn collection(features: Vec<Value>) -> String {

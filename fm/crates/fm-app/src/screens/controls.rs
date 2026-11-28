@@ -1,7 +1,7 @@
 //! The controls over the map: the rail at the side (zoom, north, everything) and, while nothing is being worked on, the way to draw a
 //! Gebiet. Working and drawing have the bench (`bench.rs`).
 use crate::{
-    app::state::{Camera, Ui},
+    app::state::{Camera, Locate, Ui},
     core::Core,
     ui::*,
 };
@@ -26,6 +26,20 @@ pub fn Rail(core: Core, ui: Ui) -> impl IntoView {
                     <IconButton icon=IconName::Minus label="Weiter weg" on_click=move |()| ui.camera.set(Some(Camera::ZoomOut)) />
                     <ToolbarSep />
                 </Show>
+                <IconButton
+                    icon=Signal::derive(move || if ui.locate.get() == Locate::Following { IconName::Located } else { IconName::Locate })
+                    label=Signal::derive(move || {
+                        match ui.locate.get() {
+                            Locate::Off => "Mein Standort",
+                            Locate::Seeking => "Standort wird gesucht …",
+                            Locate::Shown => "Zum Standort",
+                            Locate::Following => "Standort ausblenden",
+                        }
+                        .to_string()
+                    })
+                    pressed=Signal::derive(move || matches!(ui.locate.get(), Locate::Following | Locate::Seeking))
+                    on_click=move |()| crate::app::locate::tap(ui)
+                />
                 <IconButton icon=IconName::Compass label="Norden oben" on_click=move |()| ui.camera.set(Some(Camera::North)) />
                 <IconButton icon=IconName::Fit label="Alle Gebiete zeigen" on_click=all />
             </Toolbar>

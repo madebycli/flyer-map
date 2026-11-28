@@ -125,6 +125,7 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             listen(&map, "dragstart", move || {
                 ui.gesture.set(true);
                 ui.picker.set(None);
+                crate::app::locate::moved(ui);
             });
             listen(&map, "dragend", move || ui.gesture.set(false));
             let tap = Closure::<dyn FnMut(f64, f64)>::new(move |x: f64, y: f64| {
@@ -218,6 +219,13 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
         with(|h| bridge::set_data(&h.map, layers::INK, &data));
     });
 
+    // where the device is
+    Effect::new(move |_| {
+        epoch.track();
+        let fix = ui.me.get();
+        with(|h| bridge::set_data(&h.map, layers::ME, &layers::me(fix)));
+    });
+
     // one finger draws with Wischen and Lasso; otherwise it moves the map
     Effect::new(move |_| {
         epoch.track();
@@ -253,6 +261,8 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             Camera::ZoomIn => bridge::zoom_by(&h.map, 1.0),
             Camera::ZoomOut => bridge::zoom_by(&h.map, -1.0),
             Camera::North => bridge::reset_north(&h.map),
+            // close enough to see houses, never further out than the person had it
+            Camera::Center([lng, lat]) => bridge::fly_to(&h.map, lng, lat, bridge::view(&h.map).get_index(2).max(16.5)),
         });
         ui.camera.set(None);
     });

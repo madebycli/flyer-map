@@ -88,6 +88,20 @@ pub enum Camera {
     ZoomIn,
     ZoomOut,
     North,
+    /// Keep the zoom (at least close enough to see houses) and put this point in the middle.
+    Center([f64; 2]),
+}
+
+/// Where the device is, on the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Locate {
+    Off,
+    /// Asked, no position yet.
+    Seeking,
+    /// Shown; the map was moved away from it.
+    Shown,
+    /// Shown, and the map keeps it in the middle.
+    Following,
 }
 
 /// What the marking bar has unfolded into (it is one row either way).
@@ -148,6 +162,9 @@ pub struct Ui {
     pub flash: RwSignal<Option<Flash>>,
     /// A list is shown: on a phone as a page over the map, on a tablet or desktop as a panel beside it.
     pub studio: RwSignal<bool>,
+    pub locate: RwSignal<Locate>,
+    /// The device's position while it is shown.
+    pub me: RwSignal<Option<super::locate::Fix>>,
 }
 
 impl Ui {
@@ -175,6 +192,8 @@ impl Ui {
             gesture: RwSignal::new(false),
             flash: RwSignal::new(None),
             studio: RwSignal::new(false),
+            locate: RwSignal::new(Locate::Off),
+            me: RwSignal::new(None),
         }
     }
 

@@ -257,6 +257,54 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await context.close();
 }
 
+// 5. where the device is: found and followed, let go by a drag, followed again, hidden; a browser that does not allow it says so
+{
+  const at = { latitude: 51.2032, longitude: 13.0101, accuracy: 25 };
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, geolocation: at, permissions: ['geolocation'] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(base + '?debug');
+  await page.waitForSelector('#splash', { state: 'detached' });
+  await page.getByText('Leitung der Aktion', { exact: true }).first().click();
+  await page.waitForFunction(() => window.__fmMap && document.querySelector('.map canvas'));
+  await page.waitForTimeout(600);
+  const away = (a) => page.evaluate(({ latitude, longitude }) => { const c = window.__fmMap.getCenter(); return Math.hypot(c.lng - longitude, c.lat - latitude) * 111320; }, a);
+  ok(await away(at) > 100, 'locate: the map starts elsewhere');
+  await page.getByRole('button', { name: 'Mein Standort' }).click();
+  await page.getByRole('button', { name: 'Standort ausblenden' }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(900);
+  ok(await away(at) < 3, 'locate: found, the map puts it in the middle');
+  ok(await page.evaluate(() => window.__fmMap.queryRenderedFeatures({ layers: ['me-dot'] }).length === 1 && window.__fmMap.queryRenderedFeatures({ layers: ['me-accuracy'] }).length === 1), 'locate: the dot and its circle are drawn');
+  ok(await page.evaluate(() => window.__fmMap.getZoom() >= 16.5), 'locate: close enough to see houses');
+  await shot(page, 'locate-follow');
+  const map = await rect(page, '.map');
+  await page.mouse.move(map.x + map.w / 2, map.y + map.h / 2);
+  await page.mouse.down();
+  await page.mouse.move(map.x + map.w / 2 - 120, map.y + map.h / 2 + 80, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Zum Standort' }).waitFor({ timeout: 5000 });
+  ok(await away(at) > 20, 'locate: a drag lets the map go, the dot stays');
+  await context.setGeolocation({ latitude: 51.2036, longitude: 13.0106, accuracy: 15 });
+  await page.waitForTimeout(800);
+  ok(await away(at) > 20, 'locate: a new position does not pull the map while it is let go');
+  await page.getByRole('button', { name: 'Zum Standort' }).click();
+  await page.waitForTimeout(900);
+  ok(await away({ latitude: 51.2036, longitude: 13.0106 }) < 3, 'locate: followed again, to where the device is now');
+  await page.getByRole('button', { name: 'Standort ausblenden' }).click();
+  await page.waitForTimeout(400);
+  ok(await page.getByRole('button', { name: 'Mein Standort' }).isVisible() && await page.evaluate(() => window.__fmMap.queryRenderedFeatures({ layers: ['me-dot'] }).length === 0), 'locate: hidden again');
+  ok(errors.length === 0, `locate: no errors: ${errors.join(' | ')}`);
+  await context.close();
+
+  const { context: c2, page: p2, errors: e2 } = await open(390, 844, 'Leitung der Aktion');
+  await p2.getByRole('button', { name: 'Mein Standort' }).click();
+  await p2.waitForFunction(() => /nicht freigegeben/.test(document.querySelector('.snackbar.open')?.textContent ?? ''), null, { timeout: 10000 });
+  ok(await p2.getByRole('button', { name: 'Mein Standort' }).isVisible(), 'locate: not allowed, said so, and the button is back');
+  ok(e2.length === 0, `locate denied: no errors: ${e2.join(' | ')}`);
+  await c2.close();
+}
+
 await browser.close();
 server.close();
 console.log(`bench flow: ${checks} checks passed`);

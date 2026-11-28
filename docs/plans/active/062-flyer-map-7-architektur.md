@@ -413,6 +413,11 @@ aus `fm-client` (`StoredOutbox::keeping`): der gespeicherte Ausgang gibt keine q
 Gefunden hat das der neue Browser-Check, bewiesen ist es im Test-Rig mit einem App-Kill genau zwischen beiden Schreibvorgängen (Gegenprobe
 fällt). Der App-Flow lädt das Telefon neu, nimmt ihm das Netz und öffnet die Aktion aus der Kopie, mit dem offline gesetzten Status.
 
+**Mein Standort: gebaut und geprüft.** Ein Knopf an der Kartenleiste: suchen, dann Punkt mit Genauigkeitskreis in einem Blau, das kein
+Status benutzt, und die Karte folgt; ein Finger, der die Karte zieht, lässt sie los (der Punkt bleibt), ein Tippen holt sie zurück, noch eines
+blendet aus. Ohne Freigabe sagt die App, wo man sie erteilt. Die Position verlässt das Gerät nicht. Der Bench-Flow prüft das mit einer
+gesetzten Position in Chromium, auch das Weiterwandern und den abgelehnten Fall.
+
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), ein Neuladen der
-Seite selbst ohne Netz (der Service Worker hält alles dafür; Playwright stellt es nicht verlässlich nach), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
+Seite selbst ohne Netz (der Service Worker hält alles dafür; Playwright stellt es nicht verlässlich nach), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.
