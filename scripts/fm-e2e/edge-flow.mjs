@@ -1,5 +1,5 @@
 // Flyer Map 7 on workerd (scripts/fm-edge-local.sh): the directory of 6 in front, the Aktion of 7 in a real Durable Object with SQLite,
-// sockets, the beat as an alarm, pieces of map in R2. Everything over real HTTP and WebSockets.
+// sockets, the beat as an alarm, pieces of map in Workers KV. Everything over real HTTP and WebSockets.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import WebSocket from 'ws';
@@ -98,12 +98,15 @@ console.log(`  answer after ${waited} ms (beat 4000 ms)`);
 const progress = await until('progress after the beat', () => of(kim.inbox, 'progress').find((p) => p.tallies.a1 && p.tallies.a1.houses.some((n) => n > 0)));
 is(progress.tallies.a1.houses, [0, 1, 1, 1], 'how far the Gebiet is, told to who may read it');
 
-// 4. pieces of map in R2: named by their bytes, written by who may draw, read by anyone who can name them
+// 4. pieces of map in Workers KV: named by their bytes, written by who may draw, read by anyone who can name them. The edge checks the name
+//    and the head of a piece, not the whole of it (10 ms of CPU); a device reads a piece whole when it loads it.
 const piece = Buffer.from(JSON.stringify({ v: 1, cell: { x: 433, y: 2560 }, engine: 'e2e', streets: [], houses: [] }));
 const name = createHash('sha256').update(piece).digest('hex');
 is((await call('PUT', `/v7/pieces/${name}`, { raw: piece, cookie: member })).status, 403, 'a member uploads no map');
 is((await call('PUT', `/v7/pieces/${name}`, { raw: piece })).status, 401, 'nor does nobody');
 is((await call('PUT', `/v7/pieces/${'0'.repeat(64)}`, { raw: piece, cookie: owner })).status, 422, 'bytes that are not their name');
+const headless = Buffer.from(JSON.stringify({ cell: { x: 433, y: 2560 }, v: 1, engine: 'e2e', streets: [], houses: [] }));
+is((await call('PUT', `/v7/pieces/${createHash('sha256').update(headless).digest('hex')}`, { raw: headless, cookie: owner })).status, 422, 'bytes of their name without the head of a piece');
 is((await call('PUT', `/v7/pieces/${name}`, { raw: piece, cookie: owner })).status, 201, 'uploaded');
 is((await call('PUT', `/v7/pieces/${name}`, { raw: piece, cookie: owner })).status, 200, 'the same again writes nothing');
 const got = await call('GET', `/v7/pieces/${name}`);
@@ -146,7 +149,7 @@ ok(of(tablet.inbox, 'error').length > 0, 'its connection ends, told why');
 await sleep(500);
 ok(kim.ws.readyState === WebSocket.OPEN, 'the first device stays connected');
 
-// the map routes of 6 are gone from the edge: maps are pieces in R2 (/v7/pieces)
+// the map routes of 6 are gone from the edge: maps are pieces in KV (/v7/pieces)
 for (const path of [`/v6/aktionen/${aktion}/gebiete/g1/map`, `/v6/maps/${'a'.repeat(32)}`]) {
   is((await call('GET', path, { cookie: owner })).status, 404, `${path} is gone`);
   is((await call('POST', path, { body: {}, cookie: owner })).status, 404, `POST ${path} is gone`);

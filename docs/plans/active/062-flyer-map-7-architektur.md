@@ -56,7 +56,7 @@ keine gute Architektur, obwohl einzelne Teile gut sind. Eine Note vergebe ich ni
 Gerät                                                Cloudflare
 ┌────────────── Haupt-Thread ──────────────┐         ┌────────── Rand-Worker (ohne Zustand) ──────────┐
 │ fm-app: Leptos-Oberfläche, MapLibre      │         │ App ausliefern · Anmelden · Verzeichnis (D1)   │
-└──────▲──────────────────┬────────────────┘         │ Kartenzellen (R2) · Tor zum Akteur             │
+└──────▲──────────────────┬────────────────┘         │ Kartenzellen (KV) · Tor zum Akteur             │
    Ansichten          Absichten                      └──────────────────────┬─────────────────────────┘
 ┌──────┴──────────────────▼── Kern-Worker ─┐  ein WebSocket je Aktion  ┌────▼──── AktionObject (je Aktion) ──┐
 │ fm-client: Kopie, Ausgang, Sync          │◄─────────────────────────►│ fm-aktion: Protokoll, Tabellen,     │
@@ -138,17 +138,21 @@ Ansicht = Bestätigt ⊕ Ausstehend
 - **Einmal abgeleitet, auf dem Gerät dessen, der das Gebiet anlegt.** Im kostenlosen Tarif hat eine Anfrage 10 ms Rechenzeit; eine Zelle
   abzuleiten braucht ein Vielfaches. Die Engine ist ohnehin Rust und läuft im Kern-Worker: das Gerät holt die Rohdaten der Zelle selbst bei der
   Kartenquelle, leitet Straßennetz und Häuser ab und lädt das fertige Stück einmal hoch. Alle anderen Geräte laden nur noch Fertiges.
-- **R2, nach Inhalt benannt.** `cells/<hash>` ist unveränderlich und für immer cachebar. Der Rand prüft beim Hochladen nur Recht, Größe und
-  Hash; lesen kann das Stück jeder, der es nennen kann. Die D1-Stücktabellen aus 6 entfallen.
+- **Workers KV, nach Inhalt benannt** (zuerst R2 geplant; R2 lässt sich im Konto nur mit hinterlegter Zahlungskarte einschalten, KV nicht).
+  Ein Stück ist unter seinem SHA-256-Namen unveränderlich und für immer cachebar. Der Rand prüft beim Hochladen Recht, Größe, Namen und den
+  Kopf `{"v":1,` (`fm_maps::looks_like_piece`); den ganzen Inhalt liest er nicht, weil eine dichte Zelle (2 MB JSON) mehr kostet als die
+  10 ms Rechenzeit einer Anfrage im Gratistarif. Jedes Gerät liest ein Stück beim Laden ganz (`Piece::read`): Bytes, die nur wie ein Stück
+  aussehen, schaden nur dem, der sie hochgeladen hat, weil eine Aktion nur anheftet, was ein Berechtigter in ihr hochgeladen hat. Lesen kann
+  das Stück jeder, der es nennen kann. Die D1-Stücktabellen aus 6 entfallen.
 - **Im Protokoll angeheftet.** Welche Zellen-Hashes ein Gebiet benutzt und wie viele Häuser darin liegen, ist ein Ereignis der Aktion. Alle
   Geräte sehen dieselben Häuser, und „Karte aktualisieren“ ist ein Befehl, der für alle zugleich gilt. Eine Aktion heftet nur an, was ein
   Berechtigter in ihr hochgeladen hat: eine fremde Aktion kann ihr nichts unterschieben.
-- **Quelle austauschbar.** Heute Overpass vom Gerät aus; später ein vorab verarbeiteter Länderauszug (dann liegt alles schon in R2), ohne dass
+- **Quelle austauschbar.** Heute Overpass vom Gerät aus; später ein vorab verarbeiteter Länderauszug (dann liegt alles schon im Speicher der Stücke), ohne dass
   sich am Rest etwas ändert.
 
 ## 5a. Die Grenzen des kostenlosen Cloudflare-Tarifs
 
-Stand der Cloudflare-Dokumentation vom 2026-11-15. Alle Tageslimits gelten für das ganze Konto, werden um 00:00 UTC zurückgesetzt, und wer sie
+Stand der Cloudflare-Dokumentation vom 2026-11-15 (die Zeile zu KV vom 2026-11-28). Alle Tageslimits gelten für das ganze Konto, werden um 00:00 UTC zurückgesetzt, und wer sie
 überschreitet, bekommt Fehler statt Antworten (D1 erzwingt das seit dem 2026-09-01).
 
 | Grenze (je Tag) | Wert | Was sie bei uns verbraucht | Antwort der Architektur |
@@ -159,7 +163,7 @@ Stand der Cloudflare-Dokumentation vom 2026-11-15. Alle Tageslimits gelten für 
 | Anfragen, Worker und Durable Objects | je 100 000 | HTTP-Aufrufe; 20 eingehende WebSocket-Nachrichten zählen als eine Anfrage | Sync über den WebSocket, die App selbst kommt als statische Datei (zählt nicht) |
 | Rechenzeit je Anfrage | 10 ms | alles, was der Worker rechnet | Ableiten auf dem Gerät, Binärblöcke statt JSON-Bäume, träges Laden |
 | Zeilen geschrieben, D1 | 100 000 | Anmelden, Einladen, Grants, Audit | keine Schreibzugriffe im Normalbetrieb einer Sitzung; „zuletzt gesehen“ höchstens einmal am Tag |
-| R2 | 10 GB, 1 Mio. Schreib- und 10 Mio. Lesezugriffe im Monat | Kartenzellen | einmal hochladen, auf dem Gerät für immer cachen |
+| Workers KV | 1 000 geschriebene und 100 000 gelesene Schlüssel je Tag, 1 GB, 25 MiB je Wert | Kartenzellen (ein Schlüssel je Stück) | einmal hochladen (ein Stück, das schon da ist, wird nicht noch einmal geschrieben), auf dem Gerät für immer cachen; 1 000 neue Zellen am Tag sind die Grenze für neu angelegte Gebiete |
 | Größe des Workers | 3 MB gepackt | das Wasm des Rand-Workers | schlanker Rand ohne Engine; wird beim Bau gemessen |
 
 Was das an Last trägt, grob gerechnet und noch nicht gemessen: Bei 4 s Takt schreibt eine den ganzen Tag (8 Stunden) durchgehend aktive Aktion
@@ -188,7 +192,7 @@ Neuer Arbeitsbereich `fm/`. Drei Ringe; ein Test liest `cargo metadata` und schl
 | 1 | `fm-streets` | Ableitung, Kacheln, Route, Lasso (läuft nur auf dem Gerät) | aus `engine`, ohne C-Schnittstelle |
 | 1 | `fm-maps` | Raster, Quelle lesen, Zellenformat | aus `pack` |
 | 1 | `fm-directory` | Personen, Sitzungen, Einladungen, Grants, Audit, Anmeldemittel; über `Db` | aus `server/directory`, `auth` und der Kryptografie von `identity` |
-| 2 Wirte | `fm-edge` | Cloudflare: Rand-Worker, `AktionObject`, D1, R2; ohne Engine | aus `server` |
+| 2 Wirte | `fm-edge` | Cloudflare: Rand-Worker, `AktionObject`, D1, KV; ohne Engine | aus `server` |
 | 2 | `fm-core` | Browser-Worker: IndexedDB, WebSocket, Abrufe; trägt `fm-client`, `fm-streets`, `fm-search` | neu |
 | 2 | `fm-app` | Leptos-Oberfläche und MapLibre-Brücke | Ansichten aus `web`, Datenanschluss neu |
 | Test | `fm-sim` | deterministische Simulation des ganzen Systems | neu; Vorlage `aktion/tests/support/mirror.rs` |
@@ -224,7 +228,7 @@ Jeder Schritt endet mit einem Beweis, nicht mit einer Behauptung.
    Rahmen gehen verloren oder kommen doppelt, das Gerät stürzt an jeder Stelle ab. Am Ende zeigt jedes Gerät genau, was seine Rechte erlauben,
    und keine als gespeichert gezeigte Änderung fehlt. Absichtlich eingebaute Fehler müssen gefunden werden.
 3. **Wirte.** `fm-edge` und `fm-core`. Beweis: Abläufe in workerd mit echtem Durable Object und im Headless-Browser mit echtem IndexedDB.
-4. **Karte.** Zellen, R2, Anheften, Engine als Crate im Kern-Worker. Beweis: dichteste Zelle (Innenstadt) im Headless-Browser abgeleitet und
+4. **Karte.** Zellen, Speicher der Stücke (KV), Anheften, Engine als Crate im Kern-Worker. Beweis: dichteste Zelle (Innenstadt) im Headless-Browser abgeleitet und
    gemessen; dieselben Rohdaten ergeben dieselben Bytes (sonst wäre der Name nach Inhalt wertlos).
 5. **Oberfläche.** `fm-app` auf Ansichtsmodellen. Beweis: Browser-Abläufe je Rolle.
 6. **Aufräumen und Unstable.** Alten Arbeitsbereich löschen; Deploy auf Unstable erst nach Freigabe des Eigentümers, dann Messung auf echten Geräten.
@@ -448,8 +452,34 @@ Cloudflares Assets leiten `/index.html` auf `/` um; der Service Worker hielt die
 nimmt; ohne Netz wäre die App auf echten Geräten nicht gestartet. Ebenfalls gefunden: die Snackbar und der Startbildschirm schrieben nach
 einem Timer oder einer Netzanfrage in Werte einer schon verlassenen Ansicht (Panik, wenn man innerhalb von 4 s die Ansicht wechselt).
 
+**Ton und Vibration: gebaut und geprüft.** Beides bleibt als Wahl auf dem Gerät (`localStorage`, `fm-sound`, `fm-vibrate`). Der Ton ist
+aus, bis jemand ihn einschaltet (auf der Straße keine Überraschung). Ein Browser ohne `navigator.vibrate` (Safari auf dem iPhone) zeigt keinen
+Vibrationsschalter, nur den Ton. Bewiesen im Bench-Flow (Abschnitte 7 und 7b, Release-Build): ohne Ton am Anfang, beide Wahlen überstehen ein
+Neuladen, eine Markierung erklingt genau einmal, ohne Vibration kein Schalter. Gegenproben: Ton von Anfang an, Ton bzw. Vibration nicht
+gespeichert, Ton nie gespielt, Schalter immer gezeigt; jede machte den Flow an der erwarteten Prüfung rot. Ein Debug-Build ist für die
+Zeitgrenzen des Flows zu langsam (er scheitert dort schon ohne Fehler); Gegenproben deshalb nur mit `--release`. Nicht geprüft: echter Ton
+auf einem Telefon (Lautstärke, stummgeschaltetes iPhone).
+
+**Kartenstücke in Workers KV statt R2: gebaut und lokal geprüft.** R2 verlangt im Konto eine Zahlungskarte, KV nicht (§5, §5a). Der Rand
+prüft beim Hochladen Recht, Größe, Namen und den Kopf `{"v":1,` (`fm_maps::looks_like_piece`, beim Format, damit Rand und Format nicht
+auseinanderlaufen), nicht mehr das ganze Stück. Bewiesen: ein nativer Test, dass jedes abgeleitete Stück mit dem Kopf beginnt und
+Verwandtes (`{"v":10,`, `v` nicht vorn, Leerzeichen davor) nicht durchgeht (Gegenproben: Kopf ohne Komma, `v` nicht als erstes Feld); in
+workerd mit lokalem KV der Rand-Flow (34 Prüfungen, neu: Bytes ihres Namens ohne Kopf → 422; Gegenprobe ohne Kopfprüfung → 201, rot) und
+der App-Flow (25). Was der Rand damit annimmt, ohne es ganz zu lesen: Bytes mit richtigem Kopf und Namen, die kein gültiges Stück sind. Sie
+werden auf jedem Gerät beim Lesen abgewiesen und können nur in einer Aktion angeheftet werden, in der der Hochladende zeichnen darf.
+
+**Häuser, die nach „Hier verteilen“ kommen: zwei Fehler gefunden und behoben.** Gefunden, weil der Bench-Flow nach dem Öffnen im
+Hintergrund in etwa jedem zweiten Lauf in Abschnitt 7 hängen blieb; im Nachbau mit Protokoll der Nachrichten an den Hintergrund-Worker
+eingegrenzt. (1) Die Karte las den Memo `made` nur mit `track()`; ein so verfolgter Memo wird nie berechnet und folgte deshalb nie `rev`.
+Kam die Antwort des Workers auch nur Millisekunden nach dem Tipp auf „Hier verteilen“, blieb die Karte leer (im Nachbau 1 von 8 bis
+2 von 12 Läufen). (2) Danach sichtbar: das Neuzeichnen der Häuser löscht ihre Farben, und die Farbwirkung lief, je nach Reihenfolge,
+vorher; alle Häuser erschienen grau, auch erledigte. Jetzt liest die Wirkung den Memo, und Farben und Markierungen zeichnen nach jedem
+Neuzeichnen (`drawn`). Bewiesen mit Abschnitt 8 des Bench-Flows, der den Worker absichtlich 1,5 s verzögert (spät gekommene Häuser
+erscheinen, und in ihren Farben); Gegenproben: nur `track()` → „drawn when they come“ rot; Farben ohne `drawn` → „in their colours“ rot
+(3 von 3). Danach vier volle Läufe grün.
+
 **Overpass:** die Umgebung erlaubt den Host jetzt, aber `overpass-api.de` setzt die Verbindung von hier aus zurück (20 Versuche über
 10 Minuten). Der Weg bleibt bis zu einem Versuch auf einem echten Gerät ungeprüft.
 
-**Noch nicht da (ehrlich):** Overpass vom Gerät aus (siehe oben), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
+**Noch nicht da (ehrlich):** Overpass vom Gerät aus (siehe oben), die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.

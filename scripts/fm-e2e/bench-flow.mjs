@@ -27,9 +27,25 @@ let checks = 0;
 const ok = (c, what) => { checks++; assert.ok(c, what); };
 const browser = await chromium.launch();
 
-async function open(width, height, persona, dark = false) {
+async function open(width, height, persona, dark = false, { noVibrate = false, slowGround = 0 } = {}) {
   const touch = width < 600;
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, colorScheme: dark ? 'dark' : 'light' });
+  // a browser without vibration (Safari on an iPhone)
+  if (noVibrate) await context.addInitScript(() => { delete Navigator.prototype.vibrate; });
+  // a slow background thread: every answer of the worker that opens Gebiete comes `slowGround` ms late (a slow phone, a big Gebiet)
+  if (slowGround) {
+    await context.addInitScript((ms) => {
+      const desc = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+      const W = window.Worker;
+      window.Worker = function (url, opts) {
+        const w = new W(url, opts);
+        if (String(url).includes('derive')) {
+          Object.defineProperty(w, 'onmessage', { get: () => desc.get.call(w), set: (fn) => desc.set.call(w, (e) => setTimeout(() => fn(e), ms)) });
+        }
+        return w;
+      };
+    }, slowGround);
+  }
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -54,6 +70,9 @@ async function work(page) {
   await page.mouse.click(x, y);
   await page.getByRole('button', { name: /Hier verteilen|Häuser ansehen/ }).first().click();
   await page.waitForSelector('.bench');
+  // the houses come from the worker that opens the Gebiet in the background: wait for them, not for a time
+  // (as areas below zoom 16, as dots above it)
+  await page.waitForFunction(() => ['fm-houses', 'fm-dots'].some((s) => window.__fmMap.querySourceFeatures(s).length > 0), null, { timeout: 15000 });
   await page.waitForTimeout(800);
 }
 
@@ -324,19 +343,62 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(!vibrates || await vib.getAttribute('aria-checked') === 'false', 'feel: vibration stays off after a reload');
   await page.keyboard.press('Escape');
   await work(page);
+  // an open house well inside the screen: a dot on a phone (below zoom 16), an area on a desktop
   const house = await page.evaluate(() => {
     const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
-    for (const f of m.querySourceFeatures('fm-houses')) {
-      if (m.getFeatureState({ source: 'fm-houses', id: f.properties.key }).s) continue;
-      const r = f.geometry.coordinates[0]; const p = m.project([(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]);
-      if (p.x > 40 && p.x < c.width - 40 && p.y > 140 && p.y < c.height - 160) return { key: f.properties.key, x: c.x + p.x, y: c.y + p.y };
+    for (const source of ['fm-dots', 'fm-houses']) {
+      for (const f of m.querySourceFeatures(source)) {
+        const key = f.properties.key;
+        if (m.getFeatureState({ source, id: key }).s) continue;
+        const g = f.geometry; const at = g.type === 'Point' ? g.coordinates : [(g.coordinates[0][0][0] + g.coordinates[0][2][0]) / 2, (g.coordinates[0][0][1] + g.coordinates[0][2][1]) / 2];
+        const p = m.project(at);
+        if (p.x > 40 && p.x < c.width - 40 && p.y > 140 && p.y < c.height - 160) return { source, key, x: c.x + p.x, y: c.y + p.y };
+      }
     }
     return null;
   });
+  ok(house, 'feel: an open house on screen');
   await page.mouse.click(house.x, house.y);
-  await page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s, house.key);
+  await page.waitForFunction(({ source, key }) => window.__fmMap.getFeatureState({ source, id: key }).s, house);
   ok(await page.evaluate(() => window.__fmSounds) === 1, 'feel: a mark is heard once');
   ok(errors.length === 0, `feel: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+// 7b. a phone that cannot vibrate: no switch for it, the tone says why it is the way
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied', false, { noVibrate: true });
+  ok(await page.evaluate(() => typeof navigator.vibrate) === 'undefined', 'no vibration: the browser has none');
+  await page.getByRole('button', { name: 'Konto und Einstellungen' }).click();
+  await page.getByRole('switch', { name: /^Ton/ }).waitFor();
+  ok(await page.getByRole('switch', { name: /^Vibration/ }).count() === 0, 'no vibration: no switch offered for it');
+  ok(await page.getByRole('switch', { name: /^Ton/ }).getAttribute('aria-checked') === 'false', 'no vibration: the tone is still off unless asked for');
+  ok(errors.length === 0, `no vibration: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 8. the houses of a Gebiet come after "Hier verteilen" (the background thread is slower than the finger): they are drawn when they come
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied', false, { slowGround: 1500 });
+  const [x, y] = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const ring = m.querySourceFeatures('fm-areas').find((f) => f.properties.key === 'nordstadt').geometry.coordinates[0];
+    const xs = ring.map((p) => m.project(p));
+    return [c.x + xs.reduce((a, p) => a + p.x, 0) / xs.length, c.y + xs.reduce((a, p) => a + p.y, 0) / xs.length];
+  });
+  await page.mouse.click(x, y);
+  await page.getByRole('button', { name: /Hier verteilen/ }).first().click();
+  await page.waitForSelector('.bench');
+  const count = () => page.evaluate(() => ['fm-houses', 'fm-dots'].reduce((n, s) => n + window.__fmMap.querySourceFeatures(s).length, 0));
+  ok(await count() === 0, 'late houses: working before they are there');
+  const came = await page.waitForFunction(() => ['fm-houses', 'fm-dots'].some((s) => window.__fmMap.querySourceFeatures(s).length > 0), null, { timeout: 8000 }).then(() => true, () => false);
+  ok(came, 'late houses: drawn when they come');
+  // and in their colours: the Nordstadt of the try-out has houses done already
+  const painted = await page.waitForFunction(() => {
+    const m = window.__fmMap;
+    return ['fm-houses', 'fm-dots'].some((source) => m.querySourceFeatures(source).some((f) => m.getFeatureState({ source, id: f.properties.key }).s));
+  }, null, { timeout: 3000 }).then(() => true, () => false);
+  ok(painted, 'late houses: in their colours');
+  ok(errors.length === 0, `late houses: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 

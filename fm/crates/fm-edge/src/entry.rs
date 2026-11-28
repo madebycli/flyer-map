@@ -1,5 +1,5 @@
 //! The Cloudflare entry: translate the platform's request, let the directory of 6 say who asks, hand the Aktion's paths to its object and
-//! the pieces to R2. Nothing here decides anything.
+//! the pieces to Workers KV. Nothing here decides anything.
 use crate::kdf_web::WebKdf;
 use crate::{convert, pieces, stub::Aktionen};
 use flyermap_host::{

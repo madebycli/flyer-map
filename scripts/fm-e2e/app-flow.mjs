@@ -1,5 +1,5 @@
 // The app in a browser against the real server on workerd (run by scripts/fm-edge-local.sh after the edge flow): sign in, choose the
-// Aktion, the houses come from R2, a mark reaches a second device that joined with a code, and a device that is offline for a while
+// Aktion, the houses come from KV, a mark reaches a second device that joined with a code, and a device that is offline for a while
 // keeps its edits and delivers them when it is back.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -78,7 +78,7 @@ await lea.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-hou
   console.log('  state:', JSON.stringify(await lea.page.evaluate(() => ({ houses: window.__fmMap?.querySourceFeatures('fm-houses').length, dots: window.__fmMap?.querySourceFeatures('fm-dots').length, zoom: window.__fmMap?.getZoom(), sheet: document.querySelector('.sheet.open h2')?.textContent, bar: !!document.querySelector('.workbar[role=region]') }))));
   throw e;
 });
-ok(true, 'the houses came from R2');
+ok(true, 'the houses came from KV');
 await lea.page.evaluate(() => window.__fmMap.jumpTo({ zoom: 17.3, center: window.__fmMap.getCenter() }));
 await sleep(800);
 const target = await lea.page.evaluate(() => {

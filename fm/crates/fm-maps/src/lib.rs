@@ -11,4 +11,4 @@ mod piece;
 
 pub use assemble::{assemble, ground, pins};
 pub use derive::{derive, fetch_box, overpass_query, MapError, ENGINE};
-pub use piece::{name_of, Piece, PieceHouse, PieceStreet, FORMAT};
+pub use piece::{looks_like_piece, name_of, Piece, PieceHouse, PieceStreet, FORMAT, HEAD};

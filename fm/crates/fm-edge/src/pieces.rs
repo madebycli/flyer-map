@@ -7,7 +7,7 @@
 use flyermap_host::{db::Db, http::request::Request};
 use fm_directory::{auth, env::Env};
 use fm_domain::map::is_name;
-use fm_maps::{name_of, FORMAT};
+use fm_maps::{looks_like_piece, name_of};
 use fm_rights::Role;
 use worker::{kv::KvStore, Response, Result};
 
@@ -21,11 +21,6 @@ pub fn name_in(path: &str) -> Option<&str> {
 
 fn kv_failed(e: worker::kv::KvError) -> worker::Error {
     worker::Error::RustError(format!("kv: {e:?}"))
-}
-
-/// Do the bytes begin as a piece of this format does (`{"v":1,`)? The fields are written in a fixed order.
-pub fn looks_like_piece(bytes: &[u8]) -> bool {
-    bytes.starts_with(format!("{{\"v\":{FORMAT},").as_bytes())
 }
 
 pub async fn get(store: &KvStore, name: &str) -> Result<Response> {

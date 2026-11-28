@@ -2,7 +2,7 @@
 name = "fm-edge"
 version.workspace = true
 edition.workspace = true
-description = "Flyer Map 7 on Cloudflare: the Durable Object of an Aktion (fm-aktion over its SQLite, sockets that sleep, the beat as an alarm), pieces of map in R2, and the directory in front. A host: no decisions."
+description = "Flyer Map 7 on Cloudflare: the Durable Object of an Aktion (fm-aktion over its SQLite, sockets that sleep, the beat as an alarm), pieces of map in Workers KV, and the directory in front. A host: no decisions."
 publish.workspace = true
 
 [lib]

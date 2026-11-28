@@ -8,6 +8,16 @@ use sha2::{Digest, Sha256};
 /// The version of the bytes; a piece of another version is not read.
 pub const FORMAT: u8 = 1;
 
+/// How the bytes of every piece of this format begin: `v` is the first field and serde writes the fields in their order. The edge of the
+/// server checks only this much of what it is given (reading a dense piece whole costs more than the 10 ms of a free request); every device
+/// reads a piece whole when it loads it.
+pub const HEAD: &[u8] = b"{\"v\":1,";
+
+/// Do the bytes begin as a piece of this format does?
+pub fn looks_like_piece(bytes: &[u8]) -> bool {
+    bytes.starts_with(HEAD)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PieceStreet {
     pub key: Key,

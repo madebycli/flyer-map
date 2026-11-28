@@ -164,14 +164,18 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     });
 
     // the houses and streets of the Gebiet being worked in
-    // which ground is there: it changes when the pieces of the Gebiet have arrived (from R2 they come later), not with every mark
+    // which ground is there: it changes when the pieces of the Gebiet have arrived (from KV they come later), not with every mark
+    // counts the times the houses were put on the map anew (which wipes their colours and marks): what paints on them follows it
+    let drawn = RwSignal::new(0u32);
     let made = Memo::new(move |_| {
         core.rev.track();
         ui.working.get().and_then(|g| core.ground(&g).map(|gr| (g, std::rc::Rc::as_ptr(&gr) as usize)))
     });
     Effect::new(move |_| {
         epoch.track();
-        made.track();
+        // read, not only tracked: a memo that is only tracked is never worked out and so never follows `rev`. Houses that arrived after
+        // "Hier verteilen" (the background thread a moment slower than the finger) were then never drawn.
+        let _ = made.get();
         let ground = ui.working.get().and_then(|g| core.ground(&g));
         let empty = fm_field::Field::default();
         let field = ground.as_ref().map(|g| &g.field).unwrap_or(&empty);
@@ -186,11 +190,13 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             h.sel.forget();
             h.hint.forget();
         });
+        drawn.update(|d| *d += 1);
     });
 
-    // the colours: every change the device knows of
+    // the colours: every change the device knows of, and again whenever the houses were put on anew (in whichever order the two run)
     Effect::new(move |_| {
         epoch.track();
+        drawn.track();
         let Some(g) = ui.working.get() else { return };
         let Some(ground) = core.ground(&g) else { return };
         let keys = ground.field.houses.iter().map(|h| h.key.clone()).chain(ground.field.streets.iter().map(|s| s.key.clone()));
@@ -198,9 +204,10 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
         with(|h| h.painted.paint(&h.map, wanted.into_iter()));
     });
 
-    // the house of the open sheet, and the start of a walk
+    // the house of the open sheet, and the start of a walk (again after the houses were put on anew)
     Effect::new(move |_| {
         epoch.track();
+        drawn.track();
         let (sel, hint) = (ui.selected.get(), ui.walk_from.get());
         with(|h| {
             h.sel.set(&h.map, "sel", sel);

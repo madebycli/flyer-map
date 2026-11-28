@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds Flyer Map 7 on Cloudflare (fm/crates/fm-edge) and runs it in workerd (wrangler dev: local D1 with the directory schema, a Durable
-# Object with SQLite per Aktion, local R2), then the flow over real HTTP and WebSockets. Nothing leaves this machine.
+# Object with SQLite per Aktion, local KV), then the flow over real HTTP and WebSockets. Nothing leaves this machine.
 #   scripts/fm-edge-local.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

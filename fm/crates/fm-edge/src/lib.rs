@@ -1,5 +1,5 @@
 //! Flyer Map 7 on Cloudflare (Plan 062 §3). The edge Worker carries the directory (`fm_directory`: who someone is, what they hold); behind
-//! its `Akteure` sits one Durable Object per Aktion that runs `fm_aktion` over its own SQLite. Pieces of map lie in R2 under their names.
+//! its `Akteure` sits one Durable Object per Aktion that runs `fm_aktion` over its own SQLite. Pieces of map lie in Workers KV under their names.
 //!
 //! [`serve`] is what the object answers over HTTP, worked out natively and tested; the rest is the platform (wasm only) and decides nothing.
 pub mod serve;

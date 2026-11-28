@@ -6,7 +6,7 @@ use fm_domain::{
     Art, Body, Caller, Frame, Limits, Verdict, World,
 };
 use fm_maps::made_up;
-use fm_maps::{assemble, derive, name_of, pins, MapError, Piece};
+use fm_maps::{assemble, derive, looks_like_piece, name_of, pins, MapError, Piece, FORMAT, HEAD};
 use std::collections::BTreeMap;
 
 /// A box across the edge between two cells: lat 51.205 to 51.209, lng 13.046 to 13.054 (the edge is at 13.05).
@@ -133,5 +133,20 @@ fn the_made_up_source_names_a_place_the_same_from_every_box() {
     for h in &seen_from_east.houses {
         let same = own.houses.iter().find(|o| o.key == h.key).unwrap_or_else(|| panic!("{} only in one answer", h.key));
         assert_eq!((same.at, &same.number, &same.addr), (h.at, &h.number, &h.addr));
+    }
+}
+
+/// The edge takes a piece by its head alone (`{"v":1,`): every piece the engine makes must begin so, and what does not is not taken.
+#[test]
+fn every_piece_begins_with_its_head() {
+    assert_eq!(HEAD, format!("{{\"v\":{FORMAT},").as_bytes(), "the head says the format");
+    let south = CellId { x: 433, y: 2560 };
+    for piece in [derive(&answer(), WEST).unwrap(), derive(&answer(), EAST).unwrap(), derive(&made_up::for_cell(south), south).unwrap()] {
+        assert!(looks_like_piece(&piece.bytes()));
+    }
+    let empty = Piece { v: FORMAT, cell: WEST, engine: "e2e".into(), streets: Vec::new(), houses: Vec::new() };
+    assert!(looks_like_piece(&empty.bytes()));
+    for not in [&b""[..], b"{", b"{\"v\":2,", b"{\"v\":10,", b"{\"cell\":{},\"v\":1}", b" {\"v\":1,", b"[{\"v\":1,"] {
+        assert!(!looks_like_piece(not), "{}", String::from_utf8_lossy(not));
     }
 }
