@@ -11,16 +11,16 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 fm-aktion = { path = "../fm-aktion" }
 fm-domain = { path = "../fm-domain" }
-fm-maps = { path = "../fm-maps" }
 fm-protocol = { path = "../fm-protocol" }
 fm-rights = { path = "../fm-rights" }
-# the directory (sign-in, passkeys, invitations, sessions, grants, audit)
-fm-directory = { path = "../fm-directory" }
 fm-host = { path = "../fm-host" }
 serde.workspace = true
 serde_json.workspace = true
 
+# what only the Worker itself uses: the directory (sign-in, passkeys, invitations, sessions, grants, audit) and the format of the pieces
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+fm-directory = { path = "../fm-directory" }
+fm-maps = { path = "../fm-maps" }
 worker = { version = "0.8", features = ["d1"] }
 js-sys = "0.3"
 wasm-bindgen = "0.2"

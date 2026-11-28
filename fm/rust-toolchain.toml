@@ -1,0 +1,7 @@
+# The Rust of Flyer Map 7, fixed: every check here and on GitHub Actions runs with the same compiler and the same Clippy (a newer Clippy
+# brings new lints, which -D warnings turns into errors). Raise it on purpose, with a run of scripts/rs-check.sh.
+[toolchain]
+channel = "1.97.0"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"
