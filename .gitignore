@@ -17,3 +17,4 @@ dist-rs/
 dist-fm/
 fm/crates/fm-edge/build/
 fm/target/
+fm/crates/fm-edge/wrangler.deploy.toml

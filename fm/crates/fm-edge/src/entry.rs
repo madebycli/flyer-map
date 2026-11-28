@@ -29,10 +29,10 @@ async fn fetch(mut req: worker::Request, cf: CfEnv, _ctx: Context) -> Result<Res
     );
     let app = App::new(D1Db(cf.d1("DB")?), env).with_akteure(Aktionen { namespace: cf.durable_object("AKTION")? });
     if let Some(name) = pieces::name_in(request.path()) {
-        let bucket = cf.bucket("PIECES")?;
+        let store = cf.kv("PIECES")?;
         return match req.method() {
-            Method::Get | Method::Head => pieces::get(&bucket, name).await,
-            Method::Put => pieces::put(&bucket, &app.db, &app.env, &request, name).await,
+            Method::Get | Method::Head => pieces::get(&store, name).await,
+            Method::Put => pieces::put(&store, &app.db, &app.env, &request, name).await,
             _ => Response::error("method not allowed", 405),
         };
     }

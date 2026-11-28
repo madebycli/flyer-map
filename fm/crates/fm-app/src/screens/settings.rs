@@ -4,8 +4,10 @@ use leptos::prelude::*;
 
 #[component]
 pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
-    let vibrate = RwSignal::new(true);
-    Effect::new(move |_| crate::platform::set_vibrate(vibrate.get()));
+    // what this device keeps, not a fresh default each time the page opens
+    let vibrate = RwSignal::new(crate::platform::vibrate_on());
+    let sound = RwSignal::new(crate::platform::sound_on());
+    let vibrates = crate::platform::vibrates();
     let who =
         Memo::new(move |_| core.read(|i| (i.device.me().principal.clone(), i.device.me().access.grants.iter().map(|g| g.role).min())).unwrap_or_default());
     let live = Memo::new(move |_| core.read(|i| (i.device.is_live(), i.device.waiting())).unwrap_or((false, 0)));
@@ -61,7 +63,29 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                         crate::platform::keep("fm-hand", if v { "left" } else { "right" });
                     }
                 />
-                <Switch label="Vibration" support="Ein kurzes Zeichen bei jedem gesetzten Haus" on=vibrate on_change=move |v| vibrate.set(v) />
+                {vibrates
+                    .then(|| {
+                        view! {
+                            <Switch
+                                label="Vibration"
+                                support="Ein kurzes Zeichen bei jedem gesetzten Haus"
+                                on=vibrate
+                                on_change=move |v: bool| {
+                                    vibrate.set(v);
+                                    crate::platform::set_vibrate(v);
+                                }
+                            />
+                        }
+                    })}
+                <Switch
+                    label="Ton"
+                    support=if vibrates { "Ein leiser Ton bei jedem gesetzten Haus" } else { "Ein leiser Ton bei jedem gesetzten Haus (dieses Gerät kann nicht vibrieren)" }
+                    on=sound
+                    on_change=move |v: bool| {
+                        sound.set(v);
+                        crate::platform::set_sound(v);
+                    }
+                />
             </ul>
             <Button label="Hilfe" tone=Tone::Text icon=IconName::Help on_click=move |()| ui.show(crate::app::state::Place::Help) />
             <p class="body-s muted">{format!("Flyer Map 7 · Protokoll {}", fm_protocol::VERSION)}</p>

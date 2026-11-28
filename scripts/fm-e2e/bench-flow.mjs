@@ -305,6 +305,41 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await c2.close();
 }
 
+// 7. what a mark is felt and heard as: the choices stay on the device, and with the tone on a mark is heard
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied');
+  const settings = async () => { await page.getByRole('button', { name: 'Konto und Einstellungen' }).click(); await page.getByRole('switch', { name: /^Ton/ }).waitFor(); };
+  await settings();
+  ok(await page.getByRole('switch', { name: /^Ton/ }).getAttribute('aria-checked') === 'false', 'feel: no tone unless asked for');
+  await page.getByRole('switch', { name: /^Ton/ }).click();
+  const vib = page.getByRole('switch', { name: /^Vibration/ });
+  const vibrates = await vib.count() === 1;
+  if (vibrates) await vib.click();
+  await page.reload();
+  await page.waitForSelector('#splash', { state: 'detached' });
+  await page.getByText('Mitglied', { exact: true }).first().click();
+  await page.waitForFunction(() => window.__fmMap && document.querySelector('.map canvas'));
+  await settings();
+  ok(await page.getByRole('switch', { name: /^Ton/ }).getAttribute('aria-checked') === 'true', 'feel: the tone stays on after a reload');
+  ok(!vibrates || await vib.getAttribute('aria-checked') === 'false', 'feel: vibration stays off after a reload');
+  await page.keyboard.press('Escape');
+  await work(page);
+  const house = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    for (const f of m.querySourceFeatures('fm-houses')) {
+      if (m.getFeatureState({ source: 'fm-houses', id: f.properties.key }).s) continue;
+      const r = f.geometry.coordinates[0]; const p = m.project([(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]);
+      if (p.x > 40 && p.x < c.width - 40 && p.y > 140 && p.y < c.height - 160) return { key: f.properties.key, x: c.x + p.x, y: c.y + p.y };
+    }
+    return null;
+  });
+  await page.mouse.click(house.x, house.y);
+  await page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s, house.key);
+  ok(await page.evaluate(() => window.__fmSounds) === 1, 'feel: a mark is heard once');
+  ok(errors.length === 0, `feel: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
 // 6. a fault: the app cannot go on, the person is told and offered a reload, and the reload works
 {
   const { context, page } = await open(390, 844, 'Leitung der Aktion');

@@ -4,15 +4,55 @@ use leptos::prelude::*;
 use std::cell::Cell;
 
 thread_local! {
-    static VIBRATE: Cell<bool> = const { Cell::new(true) };
+    static VIBRATE: Cell<bool> = Cell::new(kept(VIBRATE_KEY).as_deref() != Some("off"));
+    static SOUND: Cell<bool> = Cell::new(kept(SOUND_KEY).as_deref() == Some("on"));
 }
 
+const VIBRATE_KEY: &str = "fm-vibrate";
+const SOUND_KEY: &str = "fm-sound";
+
+#[wasm_bindgen::prelude::wasm_bindgen(module = "/js/sound.js")]
+extern "C" {
+    fn play(kind: &str);
+    #[wasm_bindgen(js_name = canVibrate)]
+    fn can_vibrate() -> bool;
+}
+
+/// Does this device vibrate at all? (Safari on iPhones does not.)
+pub fn vibrates() -> bool {
+    can_vibrate()
+}
+
+pub fn vibrate_on() -> bool {
+    VIBRATE.with(Cell::get)
+}
+
+/// Vibration on or off, kept on this device.
 pub fn set_vibrate(on: bool) {
     VIBRATE.with(|v| v.set(on));
+    keep(VIBRATE_KEY, if on { "on" } else { "off" });
 }
 
-/// A short buzz that says what was set: one for done, two for later, a long one for not deliverable.
+pub fn sound_on() -> bool {
+    SOUND.with(Cell::get)
+}
+
+/// The tone on or off (off unless asked for: the street is no place for surprises), kept on this device.
+pub fn set_sound(on: bool) {
+    SOUND.with(|v| v.set(on));
+    keep(SOUND_KEY, if on { "on" } else { "off" });
+}
+
+/// What was set, felt and (if wanted) heard: one buzz for done, two for later, a long one for not deliverable; tones the same way.
 pub fn feedback(status: Status) {
+    if SOUND.with(Cell::get) {
+        play(match status {
+            Status::Completed => "done",
+            Status::Later => "later",
+            Status::NotDeliverable => "nope",
+            Status::Open => "open",
+        });
+    }
     if !VIBRATE.with(Cell::get) {
         return;
     }

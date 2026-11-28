@@ -25,8 +25,9 @@ new_sqlite_classes = ["AktionObject"]
 binding = "DB"
 database_name = "flyer-map-7-local"
 database_id = "00000000-0000-0000-0000-000000000007"
-migrations_dir = "../../../flyermap-rs/crates/flyermap-server/migrations"
+migrations_dir = "../fm-directory/migrations"
 
-[[r2_buckets]]
+# pieces of map: Workers KV (R2 needs a payment method on the account)
+[[kv_namespaces]]
 binding = "PIECES"
-bucket_name = "flyer-map-7-pieces-local"
+id = "00000000000000000000000000000007"
