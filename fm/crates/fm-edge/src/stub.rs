@@ -2,7 +2,7 @@
 //! directory (who may enter, which grants travel) stays as it is.
 use crate::convert;
 use flyermap_host::http::{request::Request, response::Response};
-use flyermap_server::akteur::{
+use fm_directory::akteur::{
     link::{Link, HEADER},
     Akteure, Kick,
 };

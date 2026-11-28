@@ -14,7 +14,7 @@ rm -rf "$WORK" && mkdir -p "$WORK"
 # a piece of the made-up place, for the app flow
 PIECE="$(cd "$ROOT/fm" && CARGO_TARGET_DIR="${FM_NATIVE_TARGET_DIR:-$ROOT/fm/target/native}" cargo run -q -p fm-maps --example piece -- 13.0 51.2005 "$WORK/piece.bin")"
 cd "$CRATE"
-for m in "$ROOT"/flyermap-rs/crates/flyermap-server/migrations/*.sql; do
+for m in "$ROOT"/fm/crates/fm-directory/migrations/*.sql; do
   "$W" d1 execute DB -c wrangler.toml --local --persist-to "$WORK/state" --file "$m" > "$WORK/seed.log" 2>&1 || { cat "$WORK/seed.log"; exit 1; }
 done
 SEAL_KEY="$(node -e "console.log(Buffer.alloc(32, 7).toString('base64url'))")"

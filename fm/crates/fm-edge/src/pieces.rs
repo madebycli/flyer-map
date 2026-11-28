@@ -2,7 +2,7 @@
 //! for good), `PUT` for a signed-in person who may draw somewhere. The edge checks only right, size and name: the piece must be what its name
 //! says and readable as a piece. It never derives anything (its 10 ms would not do).
 use flyermap_host::{db::Db, http::request::Request};
-use flyermap_server::{auth, env::Env};
+use fm_directory::{auth, env::Env};
 use fm_domain::map::is_name;
 use fm_maps::{name_of, Piece};
 use fm_rights::Role;

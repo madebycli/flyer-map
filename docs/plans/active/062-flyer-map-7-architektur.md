@@ -378,8 +378,7 @@ geprüft werden kann, bevor sich das Netz dazwischenschiebt.
 Abläufe (`rs-web-*`, `rs-e2e/app-local.sh` mit `local-*.mjs`); der Server-Ablauf aus 6 nimmt die erfundene Quelle aus `fm-maps`. Bewusst
 **nicht** entfernt: `flyermap-worker` mit `flyermap-wire` und `flyermap-rights`, weil der Release-Workflow für Unstable ihn (hinter der
 Variablen `RUST_API_ON_UNSTABLE`) noch baut und ausliefern kann; das entscheidet der Eigentümer. Noch im alten Bereich und per Pfad
-eingebunden: Engine, Pack, Gebietsgeometrie und das Verzeichnis aus 6 (`flyermap-server` mit `host`, `identity`, `aktion`, `protocol`,
-`core`, `diag`). Sie ziehen mit dem Umzug des Verzeichnisses nach `fm-directory` um; danach ist `flyermap-rs/` leer.
+eingebunden: Engine, Pack, Gebietsgeometrie, `host` und `identity`. Das Verzeichnis ist umgezogen (siehe unten).
 
 **Arbeitsmodus: die Bank (aus dem Zweig einer anderen KI übernommen und geprüft).** Die kleine Pille mit Fortschritt, Status, Werkzeug,
 Zurück und Fertig, die sich an Ort und Stelle aufklappt (auch mit einer Geste: drücken, schieben, loslassen), ersetzt die große Markierleiste.
@@ -426,6 +425,16 @@ verloren ginge. Geprüft im App-Flow (Abbrechen lässt alles, Abmelden räumt lo
 war, also bis 4 s nach jeder Änderung; in einer belebten Aktion fast immer. Jetzt speichert der Durable Object den offenen Takt bei einer
 Leseanfrage sofort (ein früher Takt, die Sockets hören ihn wie jeden) und antwortet; gelesen wird weiter nur Gespeichertes. Test in
 `fm-edge/tests/serve.rs` mit Gegenprobe.
+
+**Das Verzeichnis in `fm/` (Schritt 6, erledigt).** `fm-directory` (Ring 1) trägt Personen, Anmeldung (Passwort, Passkeys, zweiter
+Faktor, Wiederherstellung), Sitzungen, Einladungen, Grants und Audit; Speicher, Zeit, Zufall und Schlüsselableitung kommen über `Env` und
+`flyermap_host::db`, die WebCrypto-Ableitung liegt im Rand (`fm-edge`). Entfernt: der Aktion-Teil und das Protokoll von 6
+(`flyermap-aktion`, `flyermap-protocol`, die DO-Hülle, der Live-Kanal von 6) und die Karten von 6 in D1 (`/v6/maps/…`,
+`/v6/aktionen/:id/gebiete/:id/map` waren im Rand von 7 noch erreichbar und rechneten auf dem Server; jetzt 404). Die Sicherheitstests des
+Verzeichnisses vor den Aktionen (Fremde wecken nichts, ein gefälschter Link-Header zählt nicht, das Ende eines Grants wirkt sofort, Kicks
+treffen genau die richtigen Verbindungen, fremde Seiten bekommen keinen Socket) sind mitgezogen, gegen eine Attrappe der Aktionen.
+Dabei gefunden und behoben: der Durable Object prüfte Kicks mit „oder“ statt „und“; das Abmelden eines Geräts trennte alle Geräte der
+Person. Jetzt gilt eine Regel (`Kick::hits_one`) in Verzeichnis und Durable Object; der Rand-Flow prüft es auf workerd.
 
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), ein Neuladen der
 Seite selbst ohne Netz (der Service Worker hält alles dafür; Playwright stellt es nicht verlässlich nach), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und

@@ -134,5 +134,23 @@ ok(of(mio.inbox, 'error').length > 0, 'and told why');
 ok(kim.ws.readyState === WebSocket.OPEN, 'the owner stays');
 is((await call('GET', `/v6/aktionen/${aktion}/snapshot`, { cookie: member })).status, 404, 'and the way in is gone');
 
+// signing one device out ends that device's connection and no other (the directory's kick rule, in the Durable Object)
+const again = await call('POST', '/v6/session/password', { body: { handle: 'kim', password: PASSWORD, label: 'Tablet' } });
+is(again.status, 200, 'the owner signs in on a second device');
+const tablet = socket(aktion, again.cookie);
+await tablet.opened;
+is((await call('POST', '/v6/session/logout', { body: {}, cookie: again.cookie })).status, 200, 'and signs that device out');
+// ended by the server: its close frame arrived (CLOSING or CLOSED; the local proxy may hold the TCP end back), after the reason
+await until('the server closes the tablet', () => tablet.ws.readyState >= WebSocket.CLOSING, 5000);
+ok(of(tablet.inbox, 'error').length > 0, 'its connection ends, told why');
+await sleep(500);
+ok(kim.ws.readyState === WebSocket.OPEN, 'the first device stays connected');
+
+// the map routes of 6 are gone from the edge: maps are pieces in R2 (/v7/pieces)
+for (const path of [`/v6/aktionen/${aktion}/gebiete/g1/map`, `/v6/maps/${'a'.repeat(32)}`]) {
+  is((await call('GET', path, { cookie: owner })).status, 404, `${path} is gone`);
+  is((await call('POST', path, { body: {}, cookie: owner })).status, 404, `POST ${path} is gone`);
+}
+
 kim.ws.close();
 console.log(`edge flow: ${checks} checks passed`);

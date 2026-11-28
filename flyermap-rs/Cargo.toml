@@ -1,8 +1,9 @@
-# flyermap-rs: everything of our own, in Rust. Crates are small and layered; a crate only depends on the ones above it in this list.
+# flyermap-rs: what is left of Flyer Map 5/6 in Rust. Flyer Map 7 (../fm) takes host, identity, area, engine and pack from here by path;
+# the directory of 6 moved to ../fm/crates/fm-directory, its Aktion and protocol are gone. The v5 Worker (worker, wire, rights, core,
+# diag) stays until the owner decides about the Unstable opt-in that builds it. Crates are layered; one depends only on those above it.
 #
 #   flyermap-host     platform seams: database, HTTP values, secrets, time, outgoing requests, variables                  (no product logic)
 #   flyermap-identity how people sign in: invitations, tokens, TOTP, passkeys; the rights are fm-rights of ../fm (Plan 062)          (pure)
-#   flyermap-server   the /v6 API: directory (people, sessions, grants, invitations, audit), sign-in flows                  (host, identity)
 #   flyermap-core     pure domain: clock, status, keys, operations, overlay (last writer wins), outbox, conflicts, progress   (no I/O)
 #   flyermap-rights   who may read and write where: roles, areas, operation rules                                           (depends on core)
 #   flyermap-wire     the HTTP contract of /api/v5 as typed requests and responses                                        (depends on core)

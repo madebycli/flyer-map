@@ -1,6 +1,6 @@
 //! What the Durable Object of an Aktion answers over HTTP: the snapshot, the sheet of a Gebiet, what happened since a position, and commands
 //! pushed by a device that has no socket (their answers come back in the same request, once they are stored). The paths are those the edge
-//! of 6 forwards to (`flyermap_server::api::route::Part`).
+//! of 6 forwards to (`fm_directory::api::route::Part`).
 use fm_aktion::{Aktion, Channel, Journal, Out};
 use fm_domain::{Caller, Command, GebietId, Reason};
 use fm_protocol::{MAX_COMMANDS, MAX_PAGE_ENTRIES};

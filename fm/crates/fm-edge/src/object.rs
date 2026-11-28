@@ -4,11 +4,11 @@
 //! Sockets use the runtime's hibernation: the object may sleep with devices connected and wakes for a frame. What it must know of a
 //! connection then travels with the socket as its attachment; nothing is written for a connection.
 use crate::{journal::DoJournal, serve, PACE_MS};
-use flyermap_server::akteur::{
+use fm_aktion::{Aktion, Channel, Config, ConnState, Out};
+use fm_directory::akteur::{
     link::{Link, HEADER},
     Kick,
 };
-use fm_aktion::{Aktion, Channel, Config, ConnState, Out};
 use fm_domain::{AktionId, Caller, Frame, Limits, OrgId};
 use fm_protocol::{ClientFrame, ServerFrame};
 use serde::{Deserialize, Serialize};
@@ -133,11 +133,8 @@ impl AktionObject {
             .get_websockets()
             .iter()
             .filter_map(attached)
-            .filter(|a| {
-                let person = kick.principal.as_deref().is_some_and(|p| p == a.state.principal);
-                let session = kick.session.as_deref().is_some_and(|s| s == a.session);
-                (person || session) && kick.except_session.as_deref() != Some(a.session.as_str())
-            })
+            // the directory's one rule: everything the kick names must match (signing out one device keeps the others)
+            .filter(|a| kick.hits_one(&a.state.principal, &a.session))
             .map(|a| a.id)
             .collect();
         if let Some(outs) = self.with_host(None, |h| h.channel.close(ids))? {
