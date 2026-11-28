@@ -60,7 +60,21 @@ pub fn Start(core: Core) -> impl IntoView {
                 Found::Looking => view! { <div class="start-card row"><Loading size=LoadingSize::Small /><span class="body muted">"Einen Moment …"</span></div> }.into_any(),
                 Found::SignedIn(me, list) => view! { <Aktionen core=core me=me list=list found=found /> }.into_any(),
                 Found::SignedOut => view! { <SignIn found=found /> <Join found=found /> }.into_any(),
-                Found::Alone => view! { <p class="banner quiet">"Diese Ausgabe ist mit keinem Server verbunden. Du kannst die App hier ausprobieren."</p> }.into_any(),
+                Found::Alone => match directory::last() {
+                    // no answer, but this device was in an Aktion: go on there; the edits wait on the device
+                    Some((aktion, me)) => {
+                        let name = aktion.name.clone();
+                        view! {
+                            <section class="start-card">
+                                <h2 class="title-l">"Ohne Netz"</h2>
+                                <p class="body muted">"Der Server ist gerade nicht erreichbar. Du kannst weiterarbeiten; deine Änderungen warten auf dem Gerät und gehen raus, sobald es wieder Netz gibt."</p>
+                                <Button label=format!("Weiter in {name}") tone=Tone::Filled icon=IconName::CloudOff on_click=move |()| core.join(aktion.clone(), me.clone()) />
+                            </section>
+                        }
+                        .into_any()
+                    }
+                    None => view! { <p class="banner quiet">"Diese Ausgabe ist mit keinem Server verbunden. Du kannst die App hier ausprobieren."</p> }.into_any(),
+                },
             }}
             <Try core=core />
         </main>
@@ -100,6 +114,7 @@ fn Aktionen(core: Core, me: Me, list: Vec<AktionRow>, found: RwSignal<Found>) ->
                 icon=IconName::Exit
                 on_click=move |()| {
                     spawn_local(async move {
+                        directory::forget();
                         directory::sign_out().await;
                         look(found);
                     })

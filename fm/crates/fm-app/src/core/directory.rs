@@ -7,14 +7,14 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 /// The person signed in on this device.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
 pub struct Me {
     pub id: String,
     pub name: String,
     pub access: AccessSet,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
 pub struct AktionRow {
     pub id: String,
     pub org_id: String,
@@ -169,4 +169,25 @@ pub fn ask(core: Core, ask: PeopleAsk) {
         let _ = aktion;
         refresh(core);
     });
+}
+
+const LAST: &str = "fm7/last";
+
+/// Remember the Aktion opened last on this device, and as whom: without network the app goes on there.
+pub fn remember(aktion: &AktionRow, me: &Me) {
+    if let Some(store) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = store.set_item(LAST, &json!({ "aktion": aktion, "me": me }).to_string());
+    }
+}
+
+pub fn last() -> Option<(AktionRow, Me)> {
+    let text = web_sys::window()?.local_storage().ok().flatten()?.get_item(LAST).ok().flatten()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    Some((serde_json::from_value(v["aktion"].clone()).ok()?, serde_json::from_value(v["me"].clone()).ok()?))
+}
+
+pub fn forget() {
+    if let Some(store) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = store.remove_item(LAST);
+    }
 }

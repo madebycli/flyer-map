@@ -32,5 +32,7 @@
         if (text) text.textContent = 'Die App konnte nicht starten. Bitte lade die Seite neu.';
       });
     </script>
+    <!-- Offline: after the first load the app comes from the device (sw.js); a browser without service workers simply loads it as always. -->
+    <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });</script>
   </body>
 </html>

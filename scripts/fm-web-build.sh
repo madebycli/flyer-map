@@ -35,5 +35,8 @@ MAPLIBRE="$ROOT/node_modules/maplibre-gl/dist"
 for f in maplibre-gl.mjs maplibre-gl-shared.mjs maplibre-gl-worker.mjs; do cp "$MAPLIBRE/$f" "$OUT/vendor/$f"; done
 cat "$MAPLIBRE/maplibre-gl.css" >> "$OUT/app.css"
 
+# the service worker last: it lists every file of the build
+node "$ROOT/scripts/fm-web-sw.mjs" "$OUT" "$CRATE/web-sw/sw.js"
+
 WASM="$OUT/fm_app_bg.wasm"
 echo "dist-fm ($PROFILE): wasm $(wc -c < "$WASM") B raw, $(gzip -9 -c "$WASM" | wc -c) B gzip; js $(wc -c < "$OUT/fm_app.js") B; css $(wc -c < "$OUT/app.css") B"

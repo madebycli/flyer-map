@@ -8,6 +8,7 @@ impl Core {
     /// Open an Aktion of the real server as `me`, with what this device kept of it.
     pub fn join(self, aktion: directory::AktionRow, me: directory::Me) {
         let at = now();
+        directory::remember(&aktion, &me);
         let remote = remote::Remote::new(aktion.id.clone(), aktion.org_id.clone(), aktion.name, me.id.clone());
         let (base, out) = remote.stored();
         let frame =
