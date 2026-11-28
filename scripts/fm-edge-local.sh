@@ -20,7 +20,7 @@ done
 SEAL_KEY="$(node -e "console.log(Buffer.alloc(32, 7).toString('base64url'))")"
 SETUP_SHA="$(printf '%s' "$SETUP_KEY" | sha256sum | cut -d' ' -f1)"
 setsid "$W" dev -c wrangler.toml --local --persist-to "$WORK/state" --port "$PORT" --ip 127.0.0.1 \
-  --var RP_ID:127.0.0.1 --var "ORIGINS:http://127.0.0.1:$PORT" --var "SETUP_KEY_SHA256:$SETUP_SHA" --var "SEAL_KEY:$SEAL_KEY" > "$WORK/dev.log" 2>&1 &
+  --var RP_ID:localhost --var "ORIGINS:http://127.0.0.1:$PORT,http://localhost:$PORT" --var "SETUP_KEY_SHA256:$SETUP_SHA" --var "SEAL_KEY:$SEAL_KEY" > "$WORK/dev.log" 2>&1 &
 DEV=$!
 trap 'kill -- -$DEV 2>/dev/null || kill $DEV 2>/dev/null || true' EXIT
 for _ in $(seq 1 200); do grep -q "Ready on" "$WORK/dev.log" && break; sleep 2; done

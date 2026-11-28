@@ -90,6 +90,10 @@ impl Remote {
 
     pub fn close(&mut self) {
         if let Some(ws) = self.ws.take() {
+            // unhook first: the close event comes later, after the handlers below are gone
+            ws.set_onopen(None);
+            ws.set_onmessage(None);
+            ws.set_onclose(None);
             let _ = ws.close();
         }
         HANDLERS.with(|h| h.borrow_mut().clear());

@@ -143,6 +143,21 @@ fn SignIn(found: RwSignal<Found>) -> impl IntoView {
             <TextField label="Name" value=handle on_input=move |v| handle.set(v) icon=IconName::Users autofocus=true />
             <TextField label="Passwort" value=password on_input=move |v| password.set(v) kind="password" on_enter=move |()| go() bad=Signal::derive(move || error.with(Option::is_some)) help=Signal::derive(move || error.get().unwrap_or_default()) />
             <Button label="Anmelden" tone=Tone::Filled busy=busy disabled=Signal::derive(move || handle.with(String::is_empty) || password.with(String::is_empty)) on_click=move |()| go() />
+            {crate::core::passkey::available().then(|| view! {
+                <Button
+                    label="Mit Passkey anmelden"
+                    tone=Tone::Tonal
+                    icon=IconName::Lock
+                    on_click=move |()| {
+                        spawn_local(async move {
+                            match crate::core::passkey::sign_in().await {
+                                Ok(()) => look(found),
+                                Err(e) => error.set(Some(e)),
+                            }
+                        })
+                    }
+                />
+            })}
         </section>
     }
 }

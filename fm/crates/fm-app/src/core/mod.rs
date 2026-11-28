@@ -5,6 +5,7 @@ pub mod directory;
 mod heard;
 mod hosting;
 mod net;
+pub mod passkey;
 pub mod remote;
 mod run;
 

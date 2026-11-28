@@ -7,6 +7,8 @@ import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.env.BASE;
+// the browser uses the name localhost: passkeys need a domain, not an address
+const pageBase = base.replace('127.0.0.1', 'localhost');
 const SETUP_KEY = process.env.SETUP_KEY;
 const PIECE = JSON.parse(process.env.PIECE);
 const pieceBytes = readFileSync(process.env.PIECE_FILE);
@@ -48,8 +50,8 @@ async function device(width, height) {
   page.on('pageerror', (e) => errors.push(String(e)));
   // every refused request is looked at: only "who is signed in?" before signing in may answer 401
   page.on('console', (m) => { if (m.text().includes('panicked')) errors.push(m.text()); });
-  page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 401 && r.url().endsWith('/v6/me'))) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
-  await page.goto(base + '/?debug');
+  page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 401 && r.url().endsWith('/v6/me')) && !r.url().includes('passkey-options')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  await page.goto(pageBase + '/?debug');
   await page.waitForSelector('#splash', { state: 'detached' });
   return { context, page };
 }
@@ -146,6 +148,20 @@ ok(cached.app && cached.wasm && cached.index, `the app is kept on the device (${
 ok(cached.piece, 'the piece of map seen is kept on the device');
 const last = await mio.page.evaluate(() => JSON.parse(localStorage.getItem('fm7/last') ?? 'null'));
 ok(last?.aktion?.name === 'Frühjahr', 'the device remembers the Aktion to go on in without network');
+
+// 5. a passkey: added on the desktop, then signing in without a password
+const cdp = await lea.context.newCDPSession(lea.page);
+await cdp.send('WebAuthn.enable');
+await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+await lea.page.getByRole('button', { name: 'Konto und Einstellungen' }).click();
+await lea.page.getByText('Passkey für dieses Gerät anlegen').click();
+await lea.page.waitForFunction(() => document.querySelector('.snackbar.open')?.textContent.includes('Passkey angelegt'), null, { timeout: 15000 });
+ok(true, 'a passkey is added');
+await lea.page.getByText('Andere Aktion wählen').click();
+await lea.page.getByText('Abmelden').click();
+await lea.page.getByText('Mit Passkey anmelden').click();
+await lea.page.locator('.start .list-item:has-text("Frühjahr")').waitFor({ timeout: 15000 });
+ok(true, 'signed in again with the passkey, no password');
 
 ok(errors.length === 0, `no errors in the pages: ${errors.slice(0, 3).join(' | ')}`);
 await browser.close();

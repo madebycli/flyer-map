@@ -34,6 +34,21 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                     on_click=move |()| crate::screens::topbar::run_cmd(core, ui, crate::model::search::Cmd::Leave)
                 />
             </div>
+            <Show when=move || core.is_remote() && crate::core::passkey::available()>
+                <Button
+                    label="Passkey für dieses Gerät anlegen"
+                    tone=Tone::Tonal
+                    icon=IconName::Lock
+                    on_click=move |()| {
+                        leptos::task::spawn_local(async move {
+                            match crate::core::passkey::add().await {
+                                Ok(()) => ui.say("Passkey angelegt. Ab jetzt geht die Anmeldung ohne Passwort."),
+                                Err(e) => ui.say(e),
+                            }
+                        })
+                    }
+                />
+            </Show>
             <h3 class="title-s">"Design"</h3>
             <Choice label="Design" tonal=true options=vec![(Theme::System, "Wie Gerät", None), (Theme::Light, "Hell", Some(IconName::Sun)), (Theme::Dark, "Dunkel", Some(IconName::Moon))] value=ui.theme on_change=move |t| ui.theme.set(t) />
             <ul class="list">
