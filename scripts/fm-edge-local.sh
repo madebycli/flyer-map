@@ -26,4 +26,4 @@ trap 'kill -- -$DEV 2>/dev/null || kill $DEV 2>/dev/null || true' EXIT
 for _ in $(seq 1 200); do grep -q "Ready on" "$WORK/dev.log" && break; sleep 2; done
 grep -q "Ready on" "$WORK/dev.log" || { echo "the server did not start:"; tail -30 "$WORK/dev.log"; exit 1; }
 BASE="http://127.0.0.1:$PORT" SETUP_KEY="$SETUP_KEY" node "$ROOT/scripts/fm-e2e/edge-flow.mjs" || { echo "--- server log"; tail -40 "$WORK/dev.log"; exit 1; }
-BASE="http://127.0.0.1:$PORT" SETUP_KEY="$SETUP_KEY" PIECE="$PIECE" PIECE_FILE="$WORK/piece.bin" NODE_PATH="$(npm root -g)" node "$ROOT/scripts/fm-e2e/app-flow.mjs" || { echo "--- server log"; tail -40 "$WORK/dev.log"; exit 1; }
+SERVER_PGID="$DEV" BASE="http://127.0.0.1:$PORT" SETUP_KEY="$SETUP_KEY" PIECE="$PIECE" PIECE_FILE="$WORK/piece.bin" NODE_PATH="$(npm root -g)" node "$ROOT/scripts/fm-e2e/app-flow.mjs" || { echo "--- server log"; tail -40 "$WORK/dev.log"; exit 1; }

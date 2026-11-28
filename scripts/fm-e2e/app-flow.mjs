@@ -15,6 +15,13 @@ const pieceBytes = readFileSync(process.env.PIECE_FILE);
 let checks = 0;
 const ok = (c, what) => { checks++; assert.ok(c, what); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(what, test, ms = 15000) {
+  const end = Date.now() + ms;
+  while (!(await test())) {
+    if (Date.now() > end) assert.fail(`timed out waiting for ${what}`);
+    await sleep(100);
+  }
+}
 
 async function call(method, path, { body, raw, cookie } = {}) {
   const headers = { origin: base };
@@ -196,5 +203,35 @@ await lea.page.locator('.start .list-item:has-text("Frühjahr")').waitFor({ time
 ok(true, 'signed in again with the passkey, no password');
 
 ok(errors.length === 0, `no errors in the pages: ${errors.slice(0, 3).join(' | ')}`);
+
+// 6. a real start without network: the server is gone (not an emulation), the phone reloads, the service worker brings the app, the
+// device goes on in its Aktion from its copy, shows what it saw and keeps a new edit
+process.kill(-Number(process.env.SERVER_PGID), 'SIGTERM');
+await until('the server is gone', async () => { try { await fetch(base + '/'); return false; } catch { return true; } });
+const before = errors.length;
+await mio.page.reload();
+await mio.page.waitForSelector('#splash', { state: 'detached', timeout: 20000 });
+await mio.page.getByRole('button', { name: /Weiter in Frühjahr/ }).click({ timeout: 20000 });
+ok(true, 'without a server the app starts from the device and offers to go on in the last Aktion');
+await mio.page.locator('.bar-nav .nav-item:has-text("Gebiete")').click();
+await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
+await mio.page.getByText('Hier verteilen').click();
+await mio.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 20000 });
+await mio.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, second, { timeout: 15000 });
+ok(true, 'the houses come from the device, with the status it saw');
+const third = await mio.page.evaluate(([a, b]) => {
+  const m = window.__fmMap;
+  const f = m.querySourceFeatures('fm-houses').find((x) => ![a, b].includes(x.properties.key) && !(m.getFeatureState({ source: 'fm-houses', id: x.properties.key }).s));
+  const r = f.geometry.coordinates[0];
+  m.jumpTo({ center: [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2], zoom: 17.5 });
+  return f.properties.key;
+}, [target.key, second]);
+await sleep(600);
+const vp2 = mio.page.viewportSize();
+await mio.page.mouse.click(vp2.width / 2, vp2.height / 2);
+await mio.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, third);
+const waiting = await mio.page.evaluate((k) => Object.keys(localStorage).filter((x) => x.startsWith('fm7/out/')).some((x) => localStorage.getItem(x).includes(k)), third);
+ok(waiting, 'a mark made without a server is shown and kept in the outbox');
+ok(errors.slice(before).filter((e) => !/^\d{3} /.test(e)).length === 0, `no faults without a server: ${errors.slice(before).join(' | ')}`);
 await browser.close();
 console.log(`app flow: ${checks} checks passed`);

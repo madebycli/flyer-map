@@ -7,8 +7,19 @@ const CACHE = `fm-app-${BUILD}`;
 const PIECES = 'fm-pieces';
 const FILES = __FILES__;
 
+// A host may answer a file with a redirect (Cloudflare's assets send /index.html on to /). A browser refuses to use a redirected response
+// for a navigation, so what is kept is a plain copy of the final answer, under the name the app asks for.
+async function keep(cache, file) {
+  const request = new Request(file, { cache: 'reload' });
+  const response = await fetch(request);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const plain = response.redirected ? new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers: response.headers }) : response;
+  await cache.put(request, plain);
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // all or nothing: one file missing fails the install, and the old build stays
+  event.waitUntil(caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => keep(c, f)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
