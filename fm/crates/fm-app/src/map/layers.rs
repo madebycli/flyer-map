@@ -1,0 +1,226 @@
+//! What the map draws, as MapLibre JSON: the style, our sources and layers, and the data of each source. Pure, tested without a browser.
+//!
+//! Status colours are feature-state (`s`: 0 open … 3 not deliverable), set by key, so a mark repaints one house and not the source.
+use fm_domain::{Art, GebietId, Status, World};
+use fm_field::Field;
+use serde_json::{json, Value};
+
+pub const AREAS: &str = "fm-areas";
+pub const BASE: &str = "fm-base";
+pub const STREETS: &str = "fm-streets";
+pub const HOUSES: &str = "fm-houses";
+pub const DOTS: &str = "fm-dots";
+pub const INK: &str = "fm-ink";
+/// Sources painted by status.
+pub const PAINTED: [&str; 3] = [STREETS, HOUSES, DOTS];
+
+/// The colours of the map in one scheme. Status colours are those of the interface (style/00-tokens.css).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Colors {
+    pub ground: &'static str,
+    pub block: &'static str,
+    pub street: &'static str,
+    pub casing: &'static str,
+    pub open: &'static str,
+    pub done: &'static str,
+    pub later: &'static str,
+    pub nope: &'static str,
+    pub ink: &'static str,
+    pub halo: &'static str,
+}
+
+pub const LIGHT: Colors = Colors {
+    ground: "#e9efec",
+    block: "#dde5e1",
+    street: "#ffffff",
+    casing: "#c9d2ce",
+    open: "#8a9590",
+    done: "#2a7d3b",
+    later: "#c58a00",
+    nope: "#c4352c",
+    ink: "#006b56",
+    halo: "#ffffff",
+};
+
+pub const DARK: Colors = Colors {
+    ground: "#101614",
+    block: "#18201d",
+    street: "#2c3532",
+    casing: "#0a0f0d",
+    open: "#6f7b76",
+    done: "#6fcf7e",
+    later: "#f1c04c",
+    nope: "#ff8a80",
+    ink: "#84d6bd",
+    halo: "#0f1513",
+};
+
+/// The colours of the Gruppen: twelve hues that stay apart in light and dark, cycled for higher numbers.
+pub const GRUPPE_COLORS: [&str; 12] =
+    ["#4f7cff", "#e8590c", "#12a37f", "#c2255c", "#7048e8", "#d9a400", "#1098ad", "#a35d2b", "#5c940d", "#e64980", "#3b5bdb", "#868e96"];
+
+pub fn gruppe_color(index: u8) -> &'static str {
+    GRUPPE_COLORS[usize::from(index) % GRUPPE_COLORS.len()]
+}
+
+pub fn status_code(status: Status) -> u8 {
+    status.index() as u8
+}
+
+fn by_status(c: &Colors) -> Value {
+    json!(["match", ["coalesce", ["feature-state", "s"], 0], 1, c.done, 2, c.later, 3, c.nope, c.open])
+}
+
+fn flag(name: &str) -> Value {
+    json!(["boolean", ["feature-state", name], false])
+}
+
+fn empty() -> Value {
+    json!({"type": "geojson", "data": {"type": "FeatureCollection", "features": []}, "promoteId": "key"})
+}
+
+/// A style with nothing but the ground: our layers are added on `style.load`.
+pub fn style(c: &Colors) -> String {
+    json!({"version": 8, "sources": {}, "layers": [{"id": "ground", "type": "background", "paint": {"background-color": c.ground}}]}).to_string()
+}
+
+pub fn sources() -> Vec<(&'static str, Value)> {
+    vec![(BASE, empty()), (AREAS, empty()), (STREETS, empty()), (HOUSES, empty()), (DOTS, empty()), (INK, empty())]
+}
+
+pub fn layers(c: &Colors) -> Vec<Value> {
+    let width = |a: f64, b: f64| json!(["interpolate", ["exponential", 1.6], ["zoom"], 13, a, 19, b]);
+    vec![
+        json!({"id": "base-casing", "type": "line", "source": BASE, "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": c.casing, "line-width": width(2.5, 26.0)}}),
+        json!({"id": "base-line", "type": "line", "source": BASE, "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": c.street, "line-width": width(1.5, 22.0)}}),
+        json!({"id": "areas-fill", "type": "fill", "source": AREAS,
+            "paint": {"fill-color": ["get", "color"], "fill-opacity": ["case", ["==", ["get", "on"], 1], 0.06, 0.14]}}),
+        json!({"id": "areas-line", "type": "line", "source": AREAS, "layout": {"line-join": "round"},
+            "paint": {"line-color": ["get", "color"], "line-width": ["case", ["==", ["get", "on"], 1], 3.5, 2],
+                "line-dasharray": ["case", ["==", ["get", "art"], "abholen"], ["literal", [2, 1.5]], ["literal", [1, 0]]]}}),
+        json!({"id": "streets-line", "type": "line", "source": STREETS, "minzoom": 14, "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": by_status(c), "line-opacity": ["case", ["==", ["coalesce", ["feature-state", "s"], 0], 0], 0.35, 0.8],
+                "line-width": width(1.0, 8.0)}}),
+        json!({"id": "dots", "type": "circle", "source": DOTS, "maxzoom": 16.2,
+            "paint": {"circle-color": by_status(c), "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 16.2, 5],
+                "circle-stroke-width": ["case", flag("sel"), 2.5, 0], "circle-stroke-color": c.ink}}),
+        json!({"id": "houses-fill", "type": "fill", "source": HOUSES, "minzoom": 16,
+            "paint": {"fill-color": by_status(c), "fill-opacity": ["case", ["==", ["coalesce", ["feature-state", "s"], 0], 0], 0.45, 0.92]}}),
+        json!({"id": "houses-line", "type": "line", "source": HOUSES, "minzoom": 16,
+            "paint": {"line-color": ["case", ["any", flag("sel"), flag("hint")], c.ink, c.halo], "line-width": ["case", flag("sel"), 3.5, ["case", flag("hint"), 2.5, 1]]}}),
+        json!({"id": "ink-fill", "type": "fill", "source": INK, "filter": ["==", ["geometry-type"], "Polygon"],
+            "paint": {"fill-color": c.ink, "fill-opacity": 0.12}}),
+        json!({"id": "ink-line", "type": "line", "source": INK, "filter": ["!=", ["geometry-type"], "Point"], "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": c.ink, "line-width": 4, "line-opacity": 0.85}}),
+        json!({"id": "ink-points", "type": "circle", "source": INK, "filter": ["==", ["geometry-type"], "Point"],
+            "paint": {"circle-color": c.halo, "circle-radius": ["case", ["==", ["get", "first"], 1], 9, 6], "circle-stroke-color": c.ink, "circle-stroke-width": 3}}),
+    ]
+}
+
+fn collection(features: Vec<Value>) -> String {
+    json!({"type": "FeatureCollection", "features": features}).to_string()
+}
+
+/// The Gebiete the person may know of. `on`: the one being worked in.
+pub fn areas(world: &World, on: Option<&GebietId>) -> String {
+    let features = world
+        .gebiete
+        .values()
+        .filter(|h| !h.deleted)
+        .map(|h| {
+            let g = &h.value;
+            let color = g.gruppe.as_ref().and_then(|id| world.gruppe(id)).map(|gr| gruppe_color(gr.color)).unwrap_or("#868e96");
+            let art = if g.art == Art::Abholen { "abholen" } else { "austeilen" };
+            json!({"type": "Feature", "properties": {"key": g.id.as_str(), "color": color, "art": art, "on": u8::from(on == Some(&g.id))},
+                "geometry": {"type": "Polygon", "coordinates": [g.ring]}})
+        })
+        .collect();
+    collection(features)
+}
+
+/// The streets of the field (for the base: every street in view; for the opened Gebiet: its pieces, by key).
+pub fn streets(field: &Field) -> String {
+    collection(
+        field
+            .streets
+            .iter()
+            .map(|s| json!({"type": "Feature", "properties": {"key": s.key.as_str()}, "geometry": {"type": "LineString", "coordinates": s.line}}))
+            .collect(),
+    )
+}
+
+pub fn houses(field: &Field) -> String {
+    collection(
+        field
+            .houses
+            .iter()
+            .map(|h| json!({"type": "Feature", "properties": {"key": h.key.as_str()}, "geometry": {"type": "Polygon", "coordinates": [h.ring]}}))
+            .collect(),
+    )
+}
+
+pub fn dots(field: &Field) -> String {
+    collection(
+        field
+            .houses
+            .iter()
+            .map(|h| json!({"type": "Feature", "properties": {"key": h.key.as_str()}, "geometry": {"type": "Point", "coordinates": h.at}}))
+            .collect(),
+    )
+}
+
+/// A stroke or a drawing in progress: the line (closed into a shape when `closed`), and the points when `points`.
+pub fn ink(line: &[[f64; 2]], closed: bool, points: bool) -> String {
+    let mut features = Vec::new();
+    if line.len() >= 3 && closed {
+        let mut ring = line.to_vec();
+        ring.push(line[0]);
+        features.push(json!({"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [ring]}}));
+    } else if line.len() >= 2 {
+        features.push(json!({"type": "Feature", "properties": {}, "geometry": {"type": "LineString", "coordinates": line}}));
+    }
+    if points {
+        for (i, p) in line.iter().enumerate() {
+            features.push(json!({"type": "Feature", "properties": {"first": u8::from(i == 0)}, "geometry": {"type": "Point", "coordinates": p}}));
+        }
+    }
+    collection(features)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_layer_draws_from_a_source_that_exists() {
+        let ids: Vec<&str> = sources().iter().map(|(id, _)| *id).collect();
+        for layer in layers(&LIGHT) {
+            assert!(ids.contains(&layer["source"].as_str().unwrap()), "{}", layer["id"]);
+        }
+        let text = serde_json::to_string(&layers(&DARK)).unwrap();
+        for c in [DARK.done, DARK.later, DARK.nope, DARK.open] {
+            assert!(text.contains(c));
+        }
+    }
+
+    #[test]
+    fn the_status_codes_are_the_order_of_the_statuses() {
+        assert_eq!(Status::ALL.map(status_code), [0, 1, 2, 3]);
+        assert_eq!(gruppe_color(12), gruppe_color(0));
+    }
+
+    #[test]
+    fn ink_closes_a_loop_only_when_asked_and_only_with_three_points() {
+        let pts = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let closed: Value = serde_json::from_str(&ink(&pts, true, false)).unwrap();
+        assert_eq!(closed["features"][0]["geometry"]["type"], "Polygon");
+        assert_eq!(closed["features"][0]["geometry"]["coordinates"][0].as_array().unwrap().len(), 4);
+        let two: Value = serde_json::from_str(&ink(&pts[..2], true, true)).unwrap();
+        assert_eq!(two["features"][0]["geometry"]["type"], "LineString");
+        assert_eq!(two["features"].as_array().unwrap().len(), 3);
+        let none: Value = serde_json::from_str(&ink(&[], false, true)).unwrap();
+        assert!(none["features"].as_array().unwrap().is_empty());
+    }
+}

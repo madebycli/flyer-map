@@ -1,0 +1,4 @@
+//! What the screens show, worked out from the state: pure functions, tested without a browser.
+pub mod overview;
+pub mod search;
+pub mod words;

@@ -3,9 +3,11 @@
 //!
 //! Every frame says which version it speaks. New fields are added with a default, so a device and a server one step apart still understand
 //! each other; a change that cannot be made that way raises [`VERSION`].
+mod directory;
 mod frame;
 mod view;
 
+pub use directory::{Invite, People, PeopleAsk, Person};
 pub use frame::{ClientFrame, ClientMsg, Online, ProtocolError, ServerFrame, ServerMsg, You};
 pub use view::{Catchup, SheetPage, Snapshot};
 

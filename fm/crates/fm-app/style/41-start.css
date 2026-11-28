@@ -1,0 +1,11 @@
+/* The first screen (src/screens/start.rs). */
+.start { min-height: 100dvh; max-width: 34rem; margin: 0 auto; padding: calc(2.5rem + var(--safe-top)) 1rem calc(2rem + var(--safe-bottom)); display: flex; flex-direction: column; gap: 1.5rem; }
+.start-hero { display: flex; flex-direction: column; gap: 0.75rem; padding-inline: 0.5rem; }
+.start-mark {
+  display: grid; place-items: center; width: 4.5rem; height: 4.5rem; margin-bottom: 0.5rem; background: var(--primary); color: var(--on-primary);
+  border-radius: 30% 70% 62% 38% / 45% 40% 60% 55%; animation: blob 9s ease-in-out infinite alternate;
+}
+.start-mark .icon { width: 2.25rem; height: 2.25rem; }
+@keyframes blob { 50% { border-radius: 62% 38% 35% 65% / 55% 62% 38% 45%; } to { border-radius: 45% 55% 70% 30% / 40% 50% 50% 60%; } }
+@media (prefers-reduced-motion: reduce) { .start-mark { animation: none; } }
+.start-card { display: flex; flex-direction: column; gap: 0.75rem; padding: 1.25rem; border-radius: var(--shape-xl); background: var(--surface-low); }

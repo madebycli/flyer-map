@@ -345,9 +345,18 @@ dependencies = [
 name = "fm-app"
 version = "0.1.0"
 dependencies = [
+ "fm-client",
+ "fm-domain",
+ "fm-field",
+ "fm-local",
+ "fm-protocol",
+ "fm-rights",
  "js-sys",
  "leptos",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 
@@ -373,6 +382,26 @@ dependencies = [
  "fm-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "fm-field"
+version = "0.1.0"
+dependencies = [
+ "fm-domain",
+ "serde",
+]
+
+[[package]]
+name = "fm-local"
+version = "0.1.0"
+dependencies = [
+ "fm-aktion",
+ "fm-client",
+ "fm-domain",
+ "fm-field",
+ "fm-protocol",
+ "fm-rights",
 ]
 
 [[package]]

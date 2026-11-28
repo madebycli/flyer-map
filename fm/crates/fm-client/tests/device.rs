@@ -204,3 +204,15 @@ fn a_server_of_another_version_means_update_and_the_edits_are_kept() {
         "nothing is sent into a server it does not understand; the edit waits for the new app"
     );
 }
+
+#[test]
+fn a_command_is_judged_on_the_device_before_it_is_sent() {
+    let rig = Rig::live(anna());
+    let taken = Body::Gruppe { gruppe: GruppeIn { id: fm_domain::GruppeId::new("x"), name: "X".into(), color: 1, base_rev: 0 } };
+    assert!(matches!(rig.device.check(&taken, rig.now), Err(Reason::Forbidden { .. })), "a Member makes no Gruppe");
+    let admin = Rig::live(admin());
+    assert_eq!(admin.device.check(&taken, admin.now), Ok(()));
+    let over = area("neu", Art::Austeilen, Some("nord"), None, square(0, 0), 0);
+    assert!(matches!(admin.device.check(&over, admin.now), Err(Reason::Overlaps { .. })), "lies over a1");
+    assert_eq!(admin.device.waiting(), 0, "checking sends nothing");
+}

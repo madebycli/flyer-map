@@ -227,6 +227,20 @@ impl Device {
         (cid, vec![Do::SaveOutbox])
     }
 
+    /// Would the rules take this command now, as far as this device knows? For telling the person at once (a Gebiet that overlaps another, a
+    /// name that is taken); the server decides. A command about a sheet this device does not hold is not judged here.
+    pub fn check(&self, body: &Body, now: u64) -> Result<(), Reason> {
+        let mut world = self.seen.clone();
+        let mut clock = ClockState { wall: 0, counter: 0, node: SERVER.into() };
+        match handle(&mut world, &mut Looking(&self.base.sheets), &self.frame, &self.me, &mut clock, self.server_time(now), body) {
+            Ok(handled) => match handled.verdict {
+                fm_domain::Verdict::Rejected { reason } => Err(reason),
+                fm_domain::Verdict::Accepted { .. } => Ok(()),
+            },
+            Err(_) => Ok(()),
+        }
+    }
+
     /// Start to hold the marks and notes of a Gebiet (the person opened it).
     pub fn open(&mut self, gebiet: &GebietId, now: u64) -> Vec<Do> {
         if self.base.sheets.contains_key(gebiet) || self.opening.contains_key(gebiet) || validate::id(gebiet.as_str()).is_err() {

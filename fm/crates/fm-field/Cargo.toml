@@ -1,0 +1,13 @@
+[package]
+name = "fm-field"
+version.workspace = true
+edition.workspace = true
+description = "What stands in a Gebiet: houses and street pieces, and the questions a finger asks of them (what is here, what lies along this stroke, what is inside this loop). Pure."
+publish.workspace = true
+
+[dependencies]
+fm-domain = { path = "../fm-domain" }
+serde.workspace = true
+
+[lints]
+workspace = true

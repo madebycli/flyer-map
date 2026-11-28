@@ -3,7 +3,9 @@ fm-rights 0
 fm-domain 0
 fm-protocol 0
 fm-testkit 0
+fm-field 0
 fm-aktion 1
 fm-client 1
 fm-sim 1
+fm-local 1
 fm-app 2

@@ -1,0 +1,19 @@
+[package]
+name = "fm-local"
+version.workspace = true
+edition.workspace = true
+description = "An Aktion that runs on the device itself: the real server (fm-aktion) with made-up people and a made-up town, for trying the app out without an account and for tests of the interface."
+publish.workspace = true
+
+[dependencies]
+fm-aktion = { path = "../fm-aktion" }
+fm-domain = { path = "../fm-domain" }
+fm-field = { path = "../fm-field" }
+fm-protocol = { path = "../fm-protocol" }
+fm-rights = { path = "../fm-rights" }
+
+[dev-dependencies]
+fm-client = { path = "../fm-client" }
+
+[lints]
+workspace = true

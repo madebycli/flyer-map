@@ -29,7 +29,7 @@ button.list-item:active, .list-item[aria-selected="true"], .list-item[aria-curre
 .list-lead.tertiary { background: var(--tertiary-container); color: var(--on-tertiary-container); }
 .list-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .list-headline { font: var(--type-body-l); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.list-support { font: var(--type-body); color: var(--on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-support { font: var(--type-body); color: var(--on-surface-variant); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .list-item[aria-selected="true"] .list-support, .list-item[aria-current="true"] .list-support { color: inherit; opacity: 0.8; }
 .list-trail { flex: none; display: flex; align-items: center; gap: 0.5rem; color: var(--on-surface-variant); font: var(--type-label-l); }
 .list-heading { font: var(--type-label-l); color: var(--on-surface-variant); padding: 1rem 1rem 0.5rem; }

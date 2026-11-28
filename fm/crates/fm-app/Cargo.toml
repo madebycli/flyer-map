@@ -9,11 +9,20 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+fm-client = { path = "../fm-client" }
+fm-domain = { path = "../fm-domain" }
+fm-field = { path = "../fm-field" }
+fm-local = { path = "../fm-local" }
+fm-protocol = { path = "../fm-protocol" }
+fm-rights = { path = "../fm-rights" }
+serde.workspace = true
+serde_json.workspace = true
 leptos = { version = "0.8", features = ["csr"] }
 wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = [
-  "console", "Window", "Document", "Element", "HtmlElement", "Node", "Storage", "Location", "UrlSearchParams", "MediaQueryList",
+  "console", "Window", "Document", "Element", "HtmlElement", "Node", "Storage", "Location", "UrlSearchParams", "MediaQueryList", "Navigator", "HtmlDivElement",
   "Event", "EventTarget", "PointerEvent", "KeyboardEvent", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "DomTokenList", "CssStyleDeclaration",
 ] }
 

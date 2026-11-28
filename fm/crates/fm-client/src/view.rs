@@ -12,6 +12,14 @@ impl Device {
     pub fn world(&self) -> &World {
         &self.seen
     }
+    /// Who the device works for, with the rights the server last told it.
+    pub fn me(&self) -> &fm_domain::Caller {
+        &self.me
+    }
+    /// The Aktion.
+    pub fn aktion(&self) -> &fm_domain::Frame {
+        &self.frame
+    }
     /// The position of the log the confirmed copy has reached.
     pub fn cursor(&self) -> u64 {
         self.base.cursor

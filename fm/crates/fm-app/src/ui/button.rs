@@ -173,9 +173,9 @@ pub fn ButtonGroup(#[prop(optional)] hug: bool, #[prop(optional, into)] label: O
 
 /// One of a few: a connected group. The chosen part rounds all of its corners.
 #[component]
-pub fn Choice<T>(
+pub fn Choice<T, L>(
     /// What can be chosen: value, words, and maybe an icon.
-    options: Vec<(T, &'static str, Option<IconName>)>,
+    options: Vec<(T, L, Option<IconName>)>,
     #[prop(into)] value: Signal<T>,
     #[prop(into)] on_change: Callback<T>,
     #[prop(into)] label: &'static str,
@@ -186,6 +186,7 @@ pub fn Choice<T>(
 ) -> impl IntoView
 where
     T: Clone + PartialEq + Send + Sync + 'static,
+    L: Into<String>,
 {
     let class = format!("btn state{}", size.class());
     view! {
@@ -204,7 +205,7 @@ where
                             on:click=move |_| on_change.run(option.clone())
                         >
                             {icon.map(|name| view! { <Icon name=name /> })}
-                            <span>{words}</span>
+                            <span>{Into::<String>::into(words)}</span>
                         </button>
                     }
                 })

@@ -46,7 +46,7 @@
 .toolbar.upright { flex-direction: column; }
 .toolbar.vibrant { background: var(--primary-container); color: var(--on-primary-container); }
 .toolbar.vibrant .btn.icon-only:not(.filled) { --ink: var(--on-primary-container); }
-.toolbar.vibrant .btn[aria-pressed="true"] { --bg: var(--surface-lowest); --ink: var(--on-surface); }
+.toolbar.vibrant .btn:not(.done):not(.later):not(.nope)[aria-pressed="true"] { --bg: var(--surface-lowest); --ink: var(--on-surface); }
 .toolbar.docked { display: flex; border-radius: 0; box-shadow: none; padding: 0.5rem 1rem calc(0.5rem + var(--safe-bottom)); justify-content: space-between; }
 .toolbar .btn { --h: 3rem; }
 .toolbar-sep { width: 1px; height: 1.5rem; background: var(--outline-variant); margin: 0 0.25rem; }
