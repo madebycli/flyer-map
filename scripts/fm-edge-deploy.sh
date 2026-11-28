@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Deploys Flyer Map 7 as its own Worker on Cloudflare: `flyer-map-7` with its own D1 (`flyer-map-7-db`), its own R2 bucket
-# (`flyer-map-7-pieces`) and one Durable Object per Aktion. It never touches the Worker `flyer-map` or the D1 `flyer-map-db` (production)
+# Deploys Flyer Map 7 as its own Worker on Cloudflare: `flyer-map-7` with its own D1 (`flyer-map-7-db`), its own KV namespace for the
+# pieces of map (`flyer-map-7-pieces`; R2 would need a payment method on the account) and one Durable Object per Aktion. It never touches the Worker `flyer-map` or the D1 `flyer-map-db` (production)
 # or any other existing Worker: every name here is new, and the script stops if a name it would create belongs to something else.
 #   scripts/fm-edge-deploy.sh
-# Needs a Cloudflare API token for wrangler (Workers Scripts, D1, R2 edit). The two secrets of the directory (SEAL_KEY, SETUP_KEY_SHA256)
+# Needs a Cloudflare API token for wrangler (Workers Scripts, D1, Workers KV edit). The two secrets of the directory (SEAL_KEY, SETUP_KEY_SHA256)
 # are made once and stay on Cloudflare; the setup key itself (to create the first Organisation) is written to $SETUP_KEY_FILE only,
 # never printed and never into the repository.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CRATE="$ROOT/fm/crates/fm-edge"
 W="$ROOT/node_modules/.bin/wrangler"
-NAME=flyer-map-7 DB=flyer-map-7-db BUCKET=flyer-map-7-pieces
+NAME=flyer-map-7 DB=flyer-map-7-db PIECES=flyer-map-7-pieces
 SETUP_KEY_FILE="${SETUP_KEY_FILE:?where the setup key goes (outside the repository)}"
-case "$NAME$DB$BUCKET" in *flyer-map-db*) echo "refusing: production names"; exit 1;; esac
+case "$NAME$DB$PIECES" in *flyer-map-db*) echo "refusing: production names"; exit 1;; esac
 export CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-proxy-injected}"
 
 "$ROOT/scripts/fm-web-build.sh" --release > /dev/null
@@ -30,7 +30,11 @@ if [ -z "$DB_ID" ]; then
   DB_ID="$("$W" d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).find(x=>x.name==='$DB').uuid))")"
   FRESH_DB=1
 fi
-"$W" r2 bucket list 2>/dev/null | grep -q "name:\s*$BUCKET$" || "$W" r2 bucket create "$BUCKET" > /dev/null
+# KV: made once, then reused (only ever this title)
+kv_id() { "$W" kv namespace list 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const n=JSON.parse(s).find(x=>x.title==='$PIECES');console.log(n?n.id:'')})"; }
+KV_ID="$(kv_id)"
+[ -n "$KV_ID" ] || { "$W" kv namespace create "$PIECES" > /dev/null; KV_ID="$(kv_id)"; }
+[ -n "$KV_ID" ] || { echo "no KV namespace $PIECES"; exit 1; }
 
 CONF="$CRATE/wrangler.deploy.toml"
 cat > "$CONF" <<TOML
@@ -65,9 +69,9 @@ binding = "DB"
 database_name = "$DB"
 database_id = "$DB_ID"
 
-[[r2_buckets]]
+[[kv_namespaces]]
 binding = "PIECES"
-bucket_name = "$BUCKET"
+id = "$KV_ID"
 TOML
 
 cd "$CRATE"

@@ -107,6 +107,9 @@ is((await call('PUT', `/v7/pieces/${name}`, { raw: piece })).status, 401, 'nor d
 is((await call('PUT', `/v7/pieces/${'0'.repeat(64)}`, { raw: piece, cookie: owner })).status, 422, 'bytes that are not their name');
 const headless = Buffer.from(JSON.stringify({ cell: { x: 433, y: 2560 }, v: 1, engine: 'e2e', streets: [], houses: [] }));
 is((await call('PUT', `/v7/pieces/${createHash('sha256').update(headless).digest('hex')}`, { raw: headless, cookie: owner })).status, 422, 'bytes of their name without the head of a piece');
+const notPiece = Buffer.from('{"x":1}');
+const notPieceName = (await import('node:crypto')).createHash('sha256').update(notPiece).digest('hex');
+is((await call('PUT', `/v7/pieces/${notPieceName}`, { raw: notPiece, cookie: owner })).status, 422, 'bytes of the right name that are no piece');
 is((await call('PUT', `/v7/pieces/${name}`, { raw: piece, cookie: owner })).status, 201, 'uploaded');
 is((await call('PUT', `/v7/pieces/${name}`, { raw: piece, cookie: owner })).status, 200, 'the same again writes nothing');
 const got = await call('GET', `/v7/pieces/${name}`);

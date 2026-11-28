@@ -181,7 +181,10 @@ ok(true, 'a passkey is added');
 await lea.page.getByText('Andere Aktion wählen').click();
 // signing out on a shared device: an edit that is not at the server yet is asked about, then everything of hers leaves the device
 const leaId = await lea.page.evaluate(() => Object.keys(localStorage).find((k) => k.startsWith('fm7/out/')).split('/')[2]);
-const unsent = kept.find((o) => Object.values(o.marks ?? {}).some((m) => Object.keys(m).length > 0));
+// gathered or already sent and not answered: both count as unsent (fm-app core/store.rs `unsent`); which one it was depends on whether a
+// beat passed before the outbox was read, so take either
+const unsent = kept.find((o) => Object.values(o.marks ?? {}).some((m) => Object.keys(m).length > 0) || (o.inflight ?? []).length > 0);
+ok(unsent, 'an outbox with an unsent edit to sign out with');
 await lea.page.evaluate(([id, out]) => localStorage.setItem(`fm7/out/${id}/a_other`, JSON.stringify(out)), [leaId, unsent]);
 await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).click();
 await lea.page.locator('.dialog.open').getByText('Noch nicht gesendet').waitFor();

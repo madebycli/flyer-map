@@ -481,5 +481,9 @@ erscheinen, und in ihren Farben); Gegenproben: nur `track()` → „drawn when t
 **Overpass:** die Umgebung erlaubt den Host jetzt, aber `overpass-api.de` setzt die Verbindung von hier aus zurück (20 Versuche über
 10 Minuten). Der Weg bleibt bis zu einem Versuch auf einem echten Gerät ungeprüft.
 
+**Deploy:** `scripts/fm-edge-deploy.sh` legt eine eigene Instanz an (`flyer-map-7`, D1 `flyer-map-7-db`, KV `flyer-map-7-pieces`) und
+fasst nichts Bestehendes an. Noch nicht gelaufen: der in der Umgebung gespeicherte Cloudflare-Token hat ein Format, das Cloudflare
+ablehnt; der Eigentümer trägt einen API-Token neu ein.
+
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (siehe oben), die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.
