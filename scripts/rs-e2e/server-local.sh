@@ -15,8 +15,8 @@ for m in migrations/*.sql; do
   "$W" d1 execute DB -c wrangler.toml --local --persist-to "$WORK/d1" --file "$m" > "$WORK/seed.log" 2>&1 || { cat "$WORK/seed.log"; exit 1; }
 done
 # the map data source: a made-up neighbourhood for every box (no network)
-(cd "$ROOT/flyermap-rs" && cargo build -q -p flyermap-web --example synth_overpass)
-SYNTH_OVERPASS="${CARGO_TARGET_DIR:-$ROOT/flyermap-rs/target}/debug/examples/synth_overpass" node "$ROOT/scripts/rs-e2e/overpass-stub.mjs" 8799 > "$WORK/overpass.log" 2>&1 &
+(cd "$ROOT/fm" && CARGO_TARGET_DIR="${FM_NATIVE_TARGET_DIR:-$ROOT/fm/target/native}" cargo build -q -p fm-maps --example overpass)
+SYNTH_OVERPASS="${FM_NATIVE_TARGET_DIR:-$ROOT/fm/target/native}/debug/examples/overpass" node "$ROOT/scripts/rs-e2e/overpass-stub.mjs" 8799 > "$WORK/overpass.log" 2>&1 &
 STUB=$!
 SEAL_KEY="$(node -e "console.log(Buffer.alloc(32, 7).toString('base64url'))")"
 SETUP_SHA="$(printf '%s' "$SETUP_KEY" | sha256sum | cut -d' ' -f1)"

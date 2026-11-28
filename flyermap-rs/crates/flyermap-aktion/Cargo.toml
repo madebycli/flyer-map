@@ -27,7 +27,6 @@ rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 [dev-dependencies]
 # the crate itself, with the native SQLite host, for the tests and the measurement
 flyermap-aktion = { path = ".", features = ["sqlite"] }
-flyermap-sync = { path = "../flyermap-sync" }
 flyermap-wire = { path = "../flyermap-wire" }
 
 [lints]

@@ -6,13 +6,10 @@
 #   flyermap-core     pure domain: clock, status, keys, operations, overlay (last writer wins), outbox, conflicts, progress   (no I/O)
 #   flyermap-rights   who may read and write where: roles, areas, operation rules                                           (depends on core)
 #   flyermap-wire     the HTTP contract of /api/v5 as typed requests and responses                                        (depends on core)
-#   flyermap-sync     the push/pull loop as a state machine behind traits (transport, storage, timer)                      (core, wire)
 #   flyermap-area     drawing Gebiete: snap, connected drawing, extend, split, checks                                       (own, pure geometry)
 #   flyermap-pack     map data of a Gebiet: parts, Overpass query, cleaned answer, gzip pack                               (own, no I/O)
 #   flyermap-engine   streets and houses: derive, classify, tiles, route, lasso, search                                    (own, WebAssembly)
-#   flyermap-search   search and command bar (Plan 061 §6): one in-memory index over everything, German-aware, typo tolerant  (own, pure, no dependency on the others)
 #   flyermap-worker   the Cloudflare Worker: router, handlers, repositories                                                (core, rights, wire, pack)
-#   flyermap-web      the app: design system, screens, map bridge                                                          (core, wire, sync, engine)
 [workspace]
 resolver = "2"
 members = ["crates/*"]
@@ -41,9 +38,3 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
-
-# The web app (scripts/rs-web-build.sh --release): the release profile tuned for size. The UI glue does no heavy work (the engine is its own
-# module with the release profile), and "z" halves the WebAssembly: 991 kB -> 499 kB raw, 204 kB -> 153 kB brotli (measured 2026-10-21).
-[profile.web]
-inherits = "release"
-opt-level = "z"

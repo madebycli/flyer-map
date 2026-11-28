@@ -352,6 +352,13 @@ geprüft werden kann, bevor sich das Netz dazwischenschiebt.
   griff und die Seite abbrechen ließ (der Grund, warum das mal ging und mal nicht); ein Mitglied fragte die Personenliste ab, die es nicht
   sehen darf.
 
+**Schritt 6, Aufräumen: begonnen.** Entfernt: die App aus 6 (`flyermap-web`), `flyermap-sync`, `flyermap-search` und ihre Skripte und
+Abläufe (`rs-web-*`, `rs-e2e/app-local.sh` mit `local-*.mjs`); der Server-Ablauf aus 6 nimmt die erfundene Quelle aus `fm-maps`. Bewusst
+**nicht** entfernt: `flyermap-worker` mit `flyermap-wire` und `flyermap-rights`, weil der Release-Workflow für Unstable ihn (hinter der
+Variablen `RUST_API_ON_UNSTABLE`) noch baut und ausliefern kann; das entscheidet der Eigentümer. Noch im alten Bereich und per Pfad
+eingebunden: Engine, Pack, Gebietsgeometrie und das Verzeichnis aus 6 (`flyermap-server` mit `host`, `identity`, `aktion`, `protocol`,
+`core`, `diag`). Sie ziehen mit dem Umzug des Verzeichnisses nach `fm-directory` um; danach ist `flyermap-rs/` leer.
+
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), das Ableiten
 in einem Worker statt auf dem Hauptthread, Passkey-Anmeldung in der Oberfläche (der Server kann es, die App bietet nur das Passwort), ein
 Service Worker für den Start ohne Netz, der Ausgang in IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist

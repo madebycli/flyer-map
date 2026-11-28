@@ -1,11 +1,11 @@
 // A stand-in for the map data source (Overpass) of the local test stack: answers every request of the Worker with a made-up neighbourhood for the box
-// the query asks for (the generator is the mock backend's, `flyermap-web/examples/synth_overpass.rs`). No network, nothing real.
+// the query asks for (the made-up place of Flyer Map 7, `fm/crates/fm-maps/examples/overpass.rs`). No network, nothing real.
 //   node scripts/rs-e2e/overpass-stub.mjs [port]      (default 8799; the Worker is started with OSM_OVERPASS_URL=http://127.0.0.1:8799/api/interpreter)
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
-const BINARY = process.env.SYNTH_OVERPASS ?? fileURLToPath(new URL('../../flyermap-rs/target/debug/examples/synth_overpass', import.meta.url));
+const BINARY = process.env.SYNTH_OVERPASS ?? fileURLToPath(new URL('../../fm/target/native/debug/examples/overpass', import.meta.url));
 
 export function startStub(port = 8799) {
   const server = createServer((req, res) => {
@@ -17,7 +17,7 @@ export function startStub(port = 8799) {
       const box = /\((-?\d+\.\d+),(-?\d+\.\d+),(-?\d+\.\d+),(-?\d+\.\d+)\)/u.exec(query);
       if (!box) { res.statusCode = 400; return res.end('no box'); }
       try {
-        const out = execFileSync(BINARY, [...box.slice(1, 5), box[0]], { maxBuffer: 64 * 1024 * 1024 });
+        const out = execFileSync(BINARY, box.slice(1, 5), { maxBuffer: 64 * 1024 * 1024 });
         res.setHeader('content-type', 'application/json');
         res.end(out);
       } catch (e) { res.statusCode = 500; res.end(String(e.message)); }
