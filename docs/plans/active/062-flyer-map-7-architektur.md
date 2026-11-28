@@ -418,6 +418,15 @@ Status benutzt, und die Karte folgt; ein Finger, der die Karte zieht, lässt sie
 blendet aus. Ohne Freigabe sagt die App, wo man sie erteilt. Die Position verlässt das Gerät nicht. Der Bench-Flow prüft das mit einer
 gesetzten Position in Chromium, auch das Weiterwandern und den abgelehnten Fall.
 
+**Abmelden auf geteilten Geräten.** Abmelden löscht alles, was die Person auf dem Gerät hält (Ausgang, Kopie, Marke, zuletzt geöffnete
+Aktion); nur die Kartenstücke bleiben, sie gehören niemandem. Liegt noch Ungesendetes im Ausgang, fragt die App vorher und sagt, wie viel
+verloren ginge. Geprüft im App-Flow (Abbrechen lässt alles, Abmelden räumt localStorage und IndexedDB).
+
+**Lesen wartet nicht auf den Takt (gefunden im App-Flow).** Blatt, Snapshot und Nachholen wurden mit 503 abgewiesen, solange ein Takt offen
+war, also bis 4 s nach jeder Änderung; in einer belebten Aktion fast immer. Jetzt speichert der Durable Object den offenen Takt bei einer
+Leseanfrage sofort (ein früher Takt, die Sockets hören ihn wie jeden) und antwortet; gelesen wird weiter nur Gespeichertes. Test in
+`fm-edge/tests/serve.rs` mit Gegenprobe.
+
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), ein Neuladen der
 Seite selbst ohne Netz (der Service Worker hält alles dafür; Playwright stellt es nicht verlässlich nach), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.

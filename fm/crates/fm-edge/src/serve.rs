@@ -62,6 +62,19 @@ struct Push {
 }
 
 pub fn serve<J: Journal>(aktion: &mut Aktion<J>, channel: &mut Channel, caller: &Caller, part: Part, body: &[u8], now: u64) -> Served {
+    // A read sees only what is stored. While a beat is open (up to a beat after any edit, so nearly always in a busy Aktion) it is stored
+    // now, early, instead of turning the reader away: the sockets hear it as with any beat, and the next beat simply has less to do.
+    let early = if part != Part::Push && aktion.has_open() { channel.commit(aktion, now) } else { Vec::new() };
+    let mut served = answer(aktion, channel, caller, part, body, now);
+    if !early.is_empty() {
+        let mut outs = early;
+        outs.append(&mut served.outs);
+        served.outs = outs;
+    }
+    served
+}
+
+fn answer<J: Journal>(aktion: &mut Aktion<J>, channel: &mut Channel, caller: &Caller, part: Part, body: &[u8], now: u64) -> Served {
     match part {
         Part::Snapshot => match aktion.snapshot(caller, now) {
             Ok(s) => json_of(200, serde_json::to_value(s).unwrap_or_default()),

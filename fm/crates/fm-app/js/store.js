@@ -46,3 +46,8 @@ export function get(key) {
 export function remove(key) {
   return ask('readwrite', (s) => s.delete(key));
 }
+
+// Every key that starts with `prefix` (what one person kept on this device).
+export function removePrefix(prefix) {
+  return ask('readwrite', (s) => s.delete(IDBKeyRange.bound(prefix, prefix + '￿')));
+}

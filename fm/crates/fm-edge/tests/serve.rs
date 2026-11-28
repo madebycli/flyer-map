@@ -16,6 +16,10 @@ fn body(commands: Vec<fm_domain::Body>) -> Vec<u8> {
     json!({ "commands": commands }).to_string().into_bytes()
 }
 
+fn mark_in(n: usize, status: fm_domain::Status, t: u64) -> fm_domain::MarkIn {
+    fm_domain::MarkIn { key: house(n), status, op: stamp(NOW + t, "anna") }
+}
+
 fn parse(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()
 }
@@ -68,4 +72,44 @@ fn what_is_refused_says_why_and_changes_nothing() {
     // a refused command inside an accepted push is answered as refused
     let answer = parse(&serve(&mut a, &mut ch, &anna(), Part::Push, &body(vec![new_gruppe("x")]), NOW).body);
     assert_eq!(answer["answers"][0]["verdict"]["t"], "rejected");
+}
+
+#[test]
+fn a_read_while_a_beat_is_open_stores_the_beat_first_instead_of_turning_the_reader_away() {
+    let (mut a, mut ch) = open();
+    assert_eq!(serve(&mut a, &mut ch, &admin(), Part::Push, &body(furniture()), NOW).status, 200);
+    // Anna marks over her socket; the beat stays open until the alarm
+    let _ = ch.connect(&a, 1, anna(), NOW);
+    let head = a.head();
+    let _ = ch.frame(&mut a, 1, ClientFrame::new(ClientMsg::Subscribe { since: Some(head) }), NOW);
+    let mark = command("m1", fm_domain::Body::Marks { gebiet: gebiet("a1"), marks: vec![mark_in(1, fm_domain::Status::Completed, 1)] });
+    let _ = ch.frame(&mut a, 1, ClientFrame::new(ClientMsg::Commands { commands: vec![mark] }), NOW);
+    assert!(a.has_open(), "the mark waits for the beat");
+    // Lea opens the Gebiet meanwhile
+    let served = serve(&mut a, &mut ch, &lead(), Part::Sheet(gebiet("a1")), b"", NOW + 10);
+    assert_eq!(served.status, 200, "read at once, not 503");
+    assert!(!a.has_open(), "the beat was stored for it");
+    assert!(String::from_utf8_lossy(&served.body).contains(house(1).as_str()), "and the sheet holds Anna's mark");
+    assert!(served.outs.iter().any(|o| matches!(o, Out::Send(1, ServerMsg::Answers { .. }))), "Anna hears her answer with that beat");
+    // the same for the snapshot and for what happened since
+    let _ = ch.frame(
+        &mut a,
+        1,
+        ClientFrame::new(ClientMsg::Commands {
+            commands: vec![command("m2", fm_domain::Body::Marks { gebiet: gebiet("a1"), marks: vec![mark_in(2, fm_domain::Status::Later, 2)] })],
+        }),
+        NOW + 20,
+    );
+    assert!(a.has_open());
+    assert_eq!(serve(&mut a, &mut ch, &lead(), Part::Snapshot, b"", NOW + 30).status, 200);
+    let _ = ch.frame(
+        &mut a,
+        1,
+        ClientFrame::new(ClientMsg::Commands {
+            commands: vec![command("m3", fm_domain::Body::Marks { gebiet: gebiet("a1"), marks: vec![mark_in(3, fm_domain::Status::Later, 3)] })],
+        }),
+        NOW + 40,
+    );
+    assert_eq!(serve(&mut a, &mut ch, &lead(), Part::Catchup(0), b"", NOW + 50).status, 200);
+    assert!(!a.has_open());
 }

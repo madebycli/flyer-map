@@ -85,6 +85,17 @@ pub fn Start(core: Core) -> impl IntoView {
 fn Aktionen(core: Core, me: Me, list: Vec<AktionRow>, found: RwSignal<Found>) -> impl IntoView {
     let empty = list.is_empty();
     let name = me.name.clone();
+    // signing out takes what this person kept off the device (it may be shared)
+    let person = StoredValue::new(me.id.clone());
+    let waiting = RwSignal::new(0usize);
+    let leave = move || {
+        spawn_local(async move {
+            directory::forget();
+            crate::core::store::forget(&person.get_value()).await;
+            directory::sign_out().await;
+            look(found);
+        })
+    };
     view! {
         <section class="start-card">
             <div class="row">
@@ -113,13 +124,28 @@ fn Aktionen(core: Core, me: Me, list: Vec<AktionRow>, found: RwSignal<Found>) ->
                 tone=Tone::Text
                 icon=IconName::Exit
                 on_click=move |()| {
-                    spawn_local(async move {
-                        directory::forget();
-                        directory::sign_out().await;
-                        look(found);
-                    })
+                    // edits that are not at the server yet would go with what is taken off the device: ask first
+                    let n = crate::core::store::unsent(&person.get_value());
+                    if n > 0 {
+                        waiting.set(n);
+                    } else {
+                        leave()
+                    }
                 }
             />
+            <Dialog
+                open=Signal::derive(move || waiting.get() > 0)
+                title="Noch nicht gesendet"
+                text=Signal::derive(move || {
+                    let n = waiting.get();
+                    let what = if n == 1 { "Eine Änderung ist".to_string() } else { format!("{n} Änderungen sind") };
+                    format!("{what} noch nicht beim Server. Beim Abmelden wird alles von diesem Gerät gelöscht, auch sie. Öffne die Aktion mit Netz, dann gehen sie raus.")
+                })
+                on_close=move |()| waiting.set(0)
+            >
+                <Button label="Abbrechen" tone=Tone::Text on_click=move |()| waiting.set(0) />
+                <Button label="Trotzdem abmelden" tone=Tone::Text on_click=move |()| { waiting.set(0); leave() } />
+            </Dialog>
         </section>
     }
 }

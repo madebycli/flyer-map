@@ -172,7 +172,25 @@ await lea.page.getByText('Passkey für dieses Gerät anlegen').click();
 await lea.page.waitForFunction(() => document.querySelector('.snackbar.open')?.textContent.includes('Passkey angelegt'), null, { timeout: 15000 });
 ok(true, 'a passkey is added');
 await lea.page.getByText('Andere Aktion wählen').click();
-await lea.page.getByText('Abmelden').click();
+// signing out on a shared device: an edit that is not at the server yet is asked about, then everything of hers leaves the device
+const leaId = await lea.page.evaluate(() => Object.keys(localStorage).find((k) => k.startsWith('fm7/out/')).split('/')[2]);
+const unsent = kept.find((o) => Object.values(o.marks ?? {}).some((m) => Object.keys(m).length > 0));
+await lea.page.evaluate(([id, out]) => localStorage.setItem(`fm7/out/${id}/a_other`, JSON.stringify(out)), [leaId, unsent]);
+await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).click();
+await lea.page.locator('.dialog.open').getByText('Noch nicht gesendet').waitFor();
+ok(/Eine Änderung ist noch nicht beim Server/.test(await lea.page.locator('.dialog.open').textContent()), 'signing out with an unsent edit asks first');
+await lea.page.locator('.dialog.open').getByRole('button', { name: 'Abbrechen' }).click();
+ok(await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).isVisible() && await lea.page.evaluate((id) => !!localStorage.getItem(`fm7/out/${id}/a_other`), leaId), 'cancelled: still signed in, nothing deleted');
+await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).click();
+await lea.page.locator('.dialog.open').getByRole('button', { name: 'Trotzdem abmelden' }).click();
+await lea.page.getByText('Mit Passkey anmelden').waitFor();
+const left = await lea.page.evaluate(async (id) => {
+  const db = await new Promise((res) => { const r = indexedDB.open('fm7'); r.onsuccess = () => res(r.result); });
+  const keys = await new Promise((res) => { const r = db.transaction('kept').objectStore('kept').getAllKeys(); r.onsuccess = () => res(r.result); });
+  db.close();
+  return { local: Object.keys(localStorage).filter((k) => k.includes(`/${id}/`)), idb: keys.filter((k) => k.includes(`/${id}/`)), last: localStorage.getItem('fm7/last') };
+}, leaId);
+ok(left.local.length === 0 && left.idb.length === 0 && left.last === null, `signed out: nothing of hers is left on the device (${JSON.stringify(left)})`);
 await lea.page.getByText('Mit Passkey anmelden').click();
 await lea.page.locator('.start .list-item:has-text("Frühjahr")').waitFor({ timeout: 15000 });
 ok(true, 'signed in again with the passkey, no password');

@@ -9,7 +9,7 @@ mod net;
 pub mod passkey;
 pub mod remote;
 mod run;
-mod store;
+pub(crate) mod store;
 
 use fm_client::{Device, Do};
 use fm_domain::{Body, CommandId, GebietId, Key, NoteId, Reason, Status};

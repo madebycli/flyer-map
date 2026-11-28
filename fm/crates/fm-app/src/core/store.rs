@@ -17,6 +17,8 @@ extern "C" {
     async fn put(key: &str, text: &str) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch)]
     async fn get(key: &str) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(catch, js_name = removePrefix)]
+    async fn remove_prefix(prefix: &str) -> Result<JsValue, JsValue>;
 }
 
 /// How long writes of the copy are gathered.
@@ -135,4 +137,35 @@ pub async fn base(key: &str, stale_key: &str) -> Option<StoredBase> {
         base.stale = true;
     }
     Some(base)
+}
+
+/// The keys of what `person` kept in `localStorage`.
+fn keys_of(store: &web_sys::Storage, person: &str) -> Vec<String> {
+    let n = store.length().unwrap_or(0);
+    let mine = |k: &String| ["out", "base", "stale"].iter().any(|what| k.starts_with(&format!("fm7/{what}/{person}/")));
+    (0..n).filter_map(|i| store.key(i).ok().flatten()).filter(mine).collect()
+}
+
+/// How many edits of `person` on this device the server has not confirmed yet (in any Aktion).
+pub fn unsent(person: &str) -> usize {
+    let Some(store) = local() else { return 0 };
+    keys_of(&store, person)
+        .iter()
+        .filter(|k| k.starts_with("fm7/out/"))
+        .filter_map(|k| store.get_item(k).ok().flatten())
+        .filter_map(|t| serde_json::from_str::<fm_client::StoredOutbox>(&t).ok())
+        .map(|o| o.marks.values().map(|m| m.len()).sum::<usize>() + o.notes.len() + o.queue.len() + o.inflight.len())
+        .sum()
+}
+
+/// Take everything `person` kept on this device off it (signing out on a shared device). The pieces of map stay: they are no one's.
+pub async fn forget(person: &str) {
+    if let Some(store) = local() {
+        for k in keys_of(&store, person) {
+            let _ = store.remove_item(&k);
+        }
+    }
+    if supported() {
+        let _ = remove_prefix(&format!("fm7/base/{person}/")).await;
+    }
 }
