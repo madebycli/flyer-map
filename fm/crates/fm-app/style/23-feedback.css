@@ -43,3 +43,10 @@
 .banner.quiet { background: var(--surface-high); color: var(--on-surface-variant); }
 .empty { display: grid; justify-items: center; gap: 0.75rem; padding: 2rem 1rem; text-align: center; color: var(--on-surface-variant); }
 .empty .shape { width: 5rem; height: 5rem; display: grid; place-items: center; border-radius: 30% 70% 62% 38% / 45% 40% 60% 55%; background: var(--secondary-container); color: var(--on-secondary-container); }
+
+/* After a fault: made without the app (the WebAssembly has stopped), over everything, one way on. */
+#crash{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:24px;background:var(--scrim)}
+#crash .crash-card{max-width:400px;display:grid;gap:16px;padding:24px;border-radius:var(--shape-xl);background:var(--surface-high);color:var(--on-surface);box-shadow:var(--elev-3)}
+#crash h2{margin:0;font:var(--type-headline)}
+#crash p{margin:0;font:var(--type-body-l);color:var(--on-surface-variant)}
+#crash .btn{justify-self:end;text-decoration:none}

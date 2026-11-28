@@ -41,10 +41,45 @@ fn App() -> impl IntoView {
     }
 }
 
+/// After a fault the app cannot go on (the WebAssembly is stopped): a plain page element, made without the app, says so and offers a reload.
+/// In a real Aktion every edit the person saw take effect is in the outbox already, so a reload loses none.
+fn crashed() {
+    let Some(doc) = web_sys::window().and_then(|w| w.document()) else { return };
+    if doc.get_element_by_id("crash").is_some() {
+        return;
+    }
+    let Ok(el) = doc.create_element("div") else { return };
+    el.set_id("crash");
+    let _ = el.set_attribute("role", "alertdialog");
+    let _ = el.set_attribute("aria-modal", "true");
+    let _ = el.set_attribute("aria-labelledby", "crash-title");
+    // only a real Aktion keeps edits on the device; the try-out starts over
+    let said = match core::kept_on_device() {
+        Some(true) => "Die App muss neu laden. Deine Markierungen sind auf dem Gerät gesichert und gehen danach raus.",
+        Some(false) => "Die App muss neu laden. Die Probe-Aktion beginnt danach von vorn.",
+        None => "Die App muss neu laden.",
+    };
+    el.set_inner_html(&format!(
+        "<div class=\"crash-card\"><h2 id=\"crash-title\">Etwas ist schiefgelaufen</h2><p>{said}</p><a class=\"btn filled\" href=\"\">Neu laden</a></div>"
+    ));
+    if let Some(body) = doc.body() {
+        let _ = body.append_child(&el);
+    }
+}
+
 #[wasm_bindgen(start)]
 pub fn start() {
-    // a fault names itself in the console instead of a bare "unreachable"
-    std::panic::set_hook(Box::new(|info| web_sys::console::error_1(&format!("Flyer Map: {info}").into())));
+    // a fault names itself in the console instead of a bare "unreachable", and the person is told instead of left with a frozen screen
+    std::panic::set_hook(Box::new(|info| {
+        web_sys::console::error_1(&format!("Flyer Map: {info}").into());
+        crashed();
+    }));
+    if window().location().search().is_ok_and(|s| s.contains("debug")) {
+        // the browser checks can see what a fault looks like
+        let fault = Closure::<dyn Fn()>::new(|| panic!("asked to fail"));
+        let _ = js_sys::Reflect::set(&window(), &"__fmFail".into(), fault.as_ref());
+        fault.forget();
+    }
     let gallery = window().location().search().is_ok_and(|s| s.contains("baukasten"));
     ui::theme::apply(ui::theme::stored());
     if gallery {

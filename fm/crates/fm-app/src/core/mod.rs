@@ -19,6 +19,12 @@ pub use heard::{snack_of, Heard};
 use leptos::prelude::*;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
+/// Does the running Aktion keep its edits on this device (a real one), or not (the try-out)? `None` when nothing runs or it cannot be told
+/// now (asked from inside a fault).
+pub fn kept_on_device() -> Option<bool> {
+    INNER.with(|i| i.try_borrow().ok()?.as_ref().map(|inner| matches!(inner.server, Server::Remote(_))))
+}
+
 /// A Gebiet's houses and streets, with the index the tools ask.
 pub struct Ground {
     pub field: Field,

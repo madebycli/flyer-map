@@ -305,6 +305,20 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await c2.close();
 }
 
+// 6. a fault: the app cannot go on, the person is told and offered a reload, and the reload works
+{
+  const { context, page } = await open(390, 844, 'Leitung der Aktion');
+  await page.evaluate(() => { try { window.__fmFail(); } catch { /* the fault itself */ } });
+  await page.locator('#crash').waitFor();
+  ok(await page.getByRole('alertdialog', { name: 'Etwas ist schiefgelaufen' }).isVisible(), 'fault: the person is told');
+  ok(/Probe-Aktion beginnt danach von vorn/.test(await page.locator('#crash').textContent()), 'fault: in the try-out it promises nothing it does not keep');
+  await shot(page, 'crash');
+  await page.getByRole('link', { name: 'Neu laden' }).click();
+  await page.waitForSelector('#splash', { state: 'detached' });
+  ok(await page.locator('#crash').count() === 0 && await page.getByText('Leitung der Aktion', { exact: true }).first().isVisible(), 'fault: the reload starts the app again');
+  await context.close();
+}
+
 await browser.close();
 server.close();
 console.log(`bench flow: ${checks} checks passed`);
