@@ -405,6 +405,14 @@ Speichern schon zu war; im echten Server-Pfad (schon immer asynchron) wäre das 
 zu Ende und prüft Häuser und Worker; sein Check „ein Tippen markiert nichts“ las nur gerade Gezeichnetes und wackelte, er liest jetzt den
 Zustand der Karte.
 
-**Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), der Ausgang in
-IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
+**Gerätespeicher: getrennt nach Wichtigkeit, gebaut und geprüft.** Der Ausgang (unbestätigte Änderungen) bleibt in `localStorage`: klein und
+sofort geschrieben; schlägt das Schreiben fehl, macht die App Platz (alte Kopien) und sagt es sonst einmal, statt es zu verschlucken. Die Kopie
+der Aktion (kann viele MB groß sein) liegt in IndexedDB, gesammelt geschrieben (höchstens einmal je Sekunde, sofort beim Verlassen der Seite);
+dass sie veraltet ist, steht sofort als kleine Marke daneben. Weil die beiden jetzt zu verschiedenen Zeiten geschrieben werden, gilt eine Regel
+aus `fm-client` (`StoredOutbox::keeping`): der gespeicherte Ausgang gibt keine quittierte Änderung her, bevor die gespeicherte Kopie sie hält.
+Gefunden hat das der neue Browser-Check, bewiesen ist es im Test-Rig mit einem App-Kill genau zwischen beiden Schreibvorgängen (Gegenprobe
+fällt). Der App-Flow lädt das Telefon neu, nimmt ihm das Netz und öffnet die Aktion aus der Kopie, mit dem offline gesetzten Status.
+
+**Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), ein Neuladen der
+Seite selbst ohne Netz (der Service Worker hält alles dafür; Playwright stellt es nicht verlässlich nach), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.

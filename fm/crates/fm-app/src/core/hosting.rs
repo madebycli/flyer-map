@@ -1,25 +1,46 @@
 //! Opening an Aktion of the real server, and the ways the network host reaches the device and what it keeps.
-use super::{directory, now, remote, Core, Heard, Inner, Server, INNER};
+use super::{directory, now, remote, store, Core, Heard, Inner, Server, INNER};
 use fm_client::{Device, Do};
 use leptos::prelude::*;
-use std::collections::HashMap;
+use std::{cell::Cell, collections::HashMap};
+
+thread_local! {
+    /// Counts the times an Aktion was opened: an opening that finishes after a newer one gives way.
+    static JOINS: Cell<u64> = const { Cell::new(0) };
+}
 
 impl Core {
-    /// Open an Aktion of the real server as `me`, with what this device kept of it.
+    /// Open an Aktion of the real server as `me`, with what this device kept of it (the copy is read from IndexedDB, so this finishes a
+    /// moment later; a second `join` meanwhile wins).
     pub fn join(self, aktion: directory::AktionRow, me: directory::Me) {
-        let at = now();
         directory::remember(&aktion, &me);
-        let remote = remote::Remote::new(aktion.id.clone(), aktion.org_id.clone(), aktion.name, me.id.clone());
-        let (base, out) = remote.stored();
-        let frame =
-            fm_domain::Frame { org: fm_domain::OrgId::new(aktion.org_id), aktion: fm_domain::AktionId::new(aktion.id), limits: fm_domain::Limits::default() };
-        let node = format!("w{}", at % 1_000_000_000);
-        let device = Device::new(frame, fm_domain::Caller::new(&me.id, me.access), &node, fm_client::Config::default(), base, out, at);
-        INNER.with(|i| *i.borrow_mut() = Some(Inner { server: Server::Remote(Box::new(remote)), device, grounds: HashMap::new(), next_beat: at }));
-        self.persona.set(None);
-        self.running.set(true);
-        self.pulse();
-        directory::refresh(self);
+        let ticket = JOINS.with(|j| {
+            j.set(j.get() + 1);
+            j.get()
+        });
+        wasm_bindgen_futures::spawn_local(async move {
+            let mut remote = remote::Remote::new(aktion.id.clone(), aktion.org_id.clone(), aktion.name, me.id.clone());
+            let base = store::base(&remote.key("base"), &remote.key("stale")).await;
+            if JOINS.with(|j| j.get()) != ticket {
+                return;
+            }
+            let out = remote.stored_outbox();
+            remote.stored_cursor = base.as_ref().map_or(0, |b| b.cursor);
+            remote.stored_settling = out.as_ref().map(|o| o.settling.clone()).unwrap_or_default();
+            let at = now();
+            let frame = fm_domain::Frame {
+                org: fm_domain::OrgId::new(aktion.org_id),
+                aktion: fm_domain::AktionId::new(aktion.id),
+                limits: fm_domain::Limits::default(),
+            };
+            let node = format!("w{}", at % 1_000_000_000);
+            let device = Device::new(frame, fm_domain::Caller::new(&me.id, me.access), &node, fm_client::Config::default(), base, out, at);
+            INNER.with(|i| *i.borrow_mut() = Some(Inner { server: Server::Remote(Box::new(remote)), device, grounds: HashMap::new(), next_beat: at }));
+            self.persona.set(None);
+            self.running.set(true);
+            self.pulse();
+            directory::refresh(self);
+        });
     }
 
     /// Is the Aktion the real one (else the try-out)?

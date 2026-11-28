@@ -36,3 +36,24 @@ pub struct StoredBase {
     pub sheets: BTreeMap<GebietId, Sheet>,
     pub tallies: BTreeMap<GebietId, Tally>,
 }
+
+/// At most this many answered edits are held back for a stored copy that does not catch up (a device that cannot write its copy at all).
+pub const HOLD_MAX: usize = 1000;
+
+impl StoredOutbox {
+    /// What to store of the outbox while the stored copy reaches only `stored_cursor`. The device drops an edit answered with yes once its
+    /// copy in memory holds it; the host may write the copy later than the outbox (a large copy is gathered, a small outbox is written at
+    /// once). An edit that `stored_before` (the outbox as last stored) still held stays in it until the stored copy has reached it, so that
+    /// an app killed between the two writes shows it all the same. The held ones come first: they are older than anything still settling.
+    pub fn keeping(&self, stored_before: &[(u64, Command)], stored_cursor: u64) -> StoredOutbox {
+        let mut held: Vec<(u64, Command)> =
+            stored_before.iter().filter(|(at, c)| *at > stored_cursor && !self.settling.iter().any(|(_, k)| k.cid == c.cid)).cloned().collect();
+        if held.len() > HOLD_MAX {
+            held.drain(..held.len() - HOLD_MAX);
+        }
+        let mut out = self.clone();
+        held.append(&mut out.settling);
+        out.settling = held;
+        out
+    }
+}

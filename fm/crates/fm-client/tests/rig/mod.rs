@@ -31,6 +31,8 @@ pub struct Rig {
     pub sent: Vec<ClientMsg>,
     pub told: Vec<Notice>,
     pub disk: (StoredOutbox, Option<StoredBase>),
+    /// The host writes the copy later than the outbox (as the browser does): `SaveBase` is not done until [`Rig::write_base`].
+    pub base_later: bool,
     pub cid: u64,
 }
 
@@ -59,6 +61,7 @@ impl Rig {
             sent: vec![],
             told: vec![],
             disk: (StoredOutbox::default(), None),
+            base_later: false,
             cid: 0,
         }
     }
@@ -94,7 +97,11 @@ impl Rig {
                 }
                 Do::FetchSnapshot => self.wants_snapshot = true,
                 Do::FetchSheet(g) => self.wants_sheets.push(g),
-                Do::SaveOutbox => self.disk.0 = self.device.outbox().clone(),
+                Do::SaveOutbox => {
+                    let stored_cursor = self.disk.1.as_ref().map_or(0, |b| b.cursor);
+                    self.disk.0 = self.device.outbox().keeping(&self.disk.0.settling, stored_cursor);
+                }
+                Do::SaveBase if self.base_later => {}
                 Do::SaveBase => self.disk.1 = Some(self.device.base().clone()),
                 Do::Tell(notice) => self.told.push(notice),
             }

@@ -31,7 +31,7 @@ pub fn run(inner: &mut Inner, dos: Vec<Do>, at: u64, core: Core) -> Vec<Heard> {
                 continue;
             }
             match &mut inner.server {
-                Server::Remote(r) => remote::carry_out(r, core, what, &inner.device),
+                Server::Remote(r) => told.extend(remote::carry_out(r, core, what, &inner.device)),
                 Server::Local(local) => match what {
                     Do::Connect => {
                         next.extend(inner.device.connected());

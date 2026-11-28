@@ -12,7 +12,7 @@ mod sync;
 mod view;
 
 pub use device::{Device, Do, Notice};
-pub use stored::{StoredBase, StoredOutbox};
+pub use stored::{StoredBase, StoredOutbox, HOLD_MAX};
 
 /// What the host sets.
 #[derive(Clone, Debug)]

@@ -216,3 +216,30 @@ fn a_command_is_judged_on_the_device_before_it_is_sent() {
     assert!(matches!(admin.device.check(&over, admin.now), Err(Reason::Overlaps { .. })), "lies over a1");
     assert_eq!(admin.device.waiting(), 0, "checking sends nothing");
 }
+
+#[test]
+fn an_edit_answered_while_the_copy_is_not_yet_written_survives_a_kill_between_the_two_writes() {
+    let mut rig = Rig::live(anna());
+    rig.open("a1");
+    // the browser gathers writes of the large copy; the small outbox is written at once
+    rig.base_later = true;
+    rig.mark("a1", 1, Status::Completed);
+    rig.tick(PACE);
+    rig.beat();
+    rig.tick(PACE);
+    assert!(rig.device.outbox().settling.is_empty(), "in memory the copy holds the edit, so the outbox let it go");
+    assert_eq!(rig.disk.0.settling.len(), 1, "on the disk it is held, because the copy there does not hold it yet");
+    // killed before the copy is written
+    rig.restart();
+    assert_eq!(rig.status("a1", 1), Status::Completed, "back from the disk, the edit is shown");
+    // the copy catches up: once it is written, the next write of the outbox lets the edit go
+    rig.base_later = false;
+    rig.tick(0);
+    rig.bring();
+    rig.tick(PACE);
+    rig.beat();
+    assert_eq!(rig.status("a1", 1), Status::Completed);
+    assert!(rig.disk.1.as_ref().is_some_and(|b| b.cursor >= rig.server.head()), "the copy is written");
+    rig.mark("a1", 2, Status::Later);
+    assert!(rig.disk.0.settling.is_empty(), "and the outbox no longer holds what the copy has");
+}

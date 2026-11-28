@@ -1,7 +1,8 @@
 //! The real server: the live channel on a WebSocket, the snapshot, sheets and pieces of map over HTTP, and what must survive the app on the
 //! device itself. This is a host of `fm_client::Device`: it does what the device says and tells it what came back. Nothing here decides.
 use super::{net, Core};
-use fm_client::{Do, StoredBase, StoredOutbox};
+use super::{store, Heard};
+use fm_client::{Do, StoredOutbox};
 use fm_domain::{GebietId, Reason};
 use fm_protocol::{ClientFrame, ClientMsg, ServerFrame, SheetPage, Snapshot};
 use std::{
@@ -28,6 +29,10 @@ pub struct Remote {
     /// Who holds which grant, and the directory's id of it (to end it).
     pub grant_ids: Vec<(String, fm_rights::Grant, String)>,
     pub codes: HashMap<String, String>,
+    /// How far the copy stored on this device reaches, and the answered edits the stored outbox holds for it
+    /// ([`StoredOutbox::keeping`]).
+    pub stored_cursor: u64,
+    pub stored_settling: Vec<(u64, fm_domain::Command)>,
 }
 
 type Handler = Closure<dyn FnMut(web_sys::Event)>;
@@ -54,26 +59,18 @@ impl Remote {
             people: None,
             grant_ids: Vec::new(),
             codes: HashMap::new(),
+            stored_cursor: 0,
+            stored_settling: Vec::new(),
         }
     }
 
-    fn key(&self, what: &str) -> String {
+    pub(crate) fn key(&self, what: &str) -> String {
         format!("fm7/{what}/{}/{}", self.person, self.aktion)
     }
 
-    /// What was kept on this device when the app last ran here.
-    pub fn stored(&self) -> (Option<StoredBase>, Option<StoredOutbox>) {
-        let read = |k: String| storage().and_then(|s| s.get_item(&k).ok().flatten());
-        let base = read(self.key("base")).and_then(|t| serde_json::from_str(&t).ok());
-        let out = read(self.key("out")).and_then(|t| serde_json::from_str(&t).ok());
-        (base, out)
-    }
-
-    /// Keep it now. The outbox must be written before anything else happens: an edit the person saw take effect survives the app.
-    pub fn keep(&self, what: &str, json: String) {
-        if let Some(s) = storage() {
-            let _ = s.set_item(&self.key(what), &json);
-        }
+    /// The outbox kept on this device when the app last ran here.
+    pub fn stored_outbox(&self) -> Option<StoredOutbox> {
+        storage()?.get_item(&self.key("out")).ok().flatten().and_then(|t| serde_json::from_str(&t).ok())
     }
 
     fn path(&self, part: &str) -> String {
@@ -176,15 +173,30 @@ impl Remote {
     }
 }
 
-/// Do one thing the device said, on the network.
-pub fn carry_out(remote: &mut Remote, core: Core, what: Do, device: &fm_client::Device) {
+thread_local! {
+    /// The person was told that the device has no room for the outbox (once a run of the app is enough).
+    static TOLD_FULL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Do one thing the device said, on the network. Answers what the person must hear about it.
+pub fn carry_out(remote: &mut Remote, core: Core, what: Do, device: &fm_client::Device) -> Option<Heard> {
     match what {
         Do::Connect => remote.connect(core),
         Do::Send(msg) => remote.send(msg),
         Do::FetchSnapshot => remote.fetch_snapshot(core),
         Do::FetchSheet(g) => remote.fetch_sheet(core, g),
-        Do::SaveOutbox => remote.keep("out", serde_json::to_string(device.outbox()).unwrap_or_default()),
-        Do::SaveBase => remote.keep("base", serde_json::to_string(device.base()).unwrap_or_default()),
+        Do::SaveOutbox => {
+            // nothing leaves the stored outbox before the stored copy holds it
+            let out = device.outbox().keeping(&remote.stored_settling, remote.stored_cursor);
+            let json = serde_json::to_string(&out).unwrap_or_default();
+            if store::keep_outbox(&remote.key("out"), &json).is_ok() {
+                remote.stored_settling = out.settling;
+            } else if !TOLD_FULL.replace(true) {
+                return Some(Heard::Said("Auf dem Gerät ist kein Platz mehr: neue Änderungen sind erst sicher, wenn sie beim Server sind.".into()));
+            }
+        }
+        Do::SaveBase => store::keep_base_soon(&remote.key("stale"), device.base().stale),
         Do::Tell(_) => {}
     }
+    None
 }

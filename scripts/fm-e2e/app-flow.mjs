@@ -132,11 +132,25 @@ ok(true, 'back online, the edit arrives');
 await mio.page.reload();
 await mio.page.waitForSelector('#splash', { state: 'detached' });
 await mio.page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+// the copy of the Aktion lives in IndexedDB, the outbox beside it in localStorage has the room to itself
+const where2 = await mio.page.evaluate(async () => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('fm7'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const keys = await new Promise((res) => { const r = db.transaction('kept').objectStore('kept').getAllKeys(); r.onsuccess = () => res(r.result); });
+  db.close();
+  return { idb: keys.filter((k) => k.startsWith('fm7/base/')).length, local: Object.keys(localStorage).filter((k) => k.startsWith('fm7/base/')).length };
+});
+ok(where2.idb === 1 && where2.local === 0, `the copy of the Aktion is kept in IndexedDB, not beside the outbox (${JSON.stringify(where2)})`);
+// opened without network: the device starts from its copy and shows what it saw
+await mio.page.locator('.start .list-item:has-text("Frühjahr")').waitFor();
+await mio.context.setOffline(true);
 await mio.page.locator('.start .list-item:has-text("Frühjahr")').click();
 await mio.page.locator('.bar-nav .nav-item:has-text("Gebiete")').click();
 await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
 await mio.page.getByText('Hier verteilen').click();
 await mio.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 15000 });
+await mio.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, second, { timeout: 15000 });
+ok(true, 'without network the phone opens the Aktion from its copy, with the status it saw');
+await mio.context.setOffline(false);
 const cached = await mio.page.evaluate(async (name) => {
   const keys = await caches.keys();
   const app = keys.find((k) => k.startsWith('fm-app-'));
