@@ -1,7 +1,8 @@
 /* The app once it runs (src/screens/shell.rs), in three layouts of its own:
-   phone   (< 600 px): map, search on top, navigation bar at the bottom, lists as pages, a docked marking bar;
+   phone   (< 600 px): map, search on top, navigation bar at the bottom, lists as pages;
    tablet  (600–1199): navigation rail at the start, a list panel that opens beside the map, sheets at the end;
-   desktop (≥ 1200): rail, a list panel that stays, the map, sheets at the end, a floating marking bar with keys. */
+   desktop (≥ 1200): rail, a list panel that stays, the map, sheets at the end.
+   Working on the map is the same everywhere: the bench, a small pill at the bottom (42-bench.css). */
 .shell { position: fixed; inset: 0; overflow: hidden; --edge: 0.75rem; --rail: 5.5rem; --panel: 23.5rem; --sheet: 25rem; --start: var(--edge); --end: var(--edge); }
 .shell.tablet, .shell.desktop { --start: calc(var(--rail) + var(--edge)); }
 .shell.with-list { --start: calc(var(--rail) + var(--panel) + var(--edge)); }
@@ -74,60 +75,19 @@
 /* ---- map controls at the end ---- */
 .rail { position: absolute; z-index: 15; inset-inline-end: calc(var(--end) + var(--safe-right)); top: calc(var(--safe-top) + 5.25rem); transition: inset-inline-end var(--move); }
 .phone .rail { top: calc(var(--safe-top) + 7.5rem); }
+/* working on a phone the live strip is gone: the rail moves up under the search */
+.phone.working .rail { top: calc(var(--safe-top) + 5.25rem); }
 .rail .toolbar { padding: 0.25rem; gap: 0; }
 .rail .btn { --h: 2.75rem; }
 
-/* ---- the bottom: marking, drawing, or the way to draw ---- */
-.workbar, .drawbar {
+/* ---- the bottom while nothing is worked on: the way to draw (working and drawing have the bench, 42-bench.css) ---- */
+.workbar {
   position: absolute; box-sizing: border-box; z-index: 20; bottom: calc(var(--safe-bottom) + var(--edge)); inset-inline: calc(var(--start) + var(--safe-left)) calc(var(--end) + var(--safe-right));
   display: flex; align-items: flex-end; gap: 0.5rem; pointer-events: none; transition: inset-inline var(--move);
 }
 .phone .workbar.idle { bottom: calc(5.75rem + var(--safe-bottom)); }
-.workbar > *, .drawbar > * { pointer-events: auto; }
+.workbar > * { pointer-events: auto; }
 .workbar > .grow { pointer-events: none; }
-/* the marking bar sits in a dock as wide as the room between the bars; it floats in the middle of it and stacks when the room is narrow */
-.workdock {
-  position: absolute; z-index: 20; bottom: calc(var(--safe-bottom) + var(--edge)); inset-inline: calc(var(--start) + var(--safe-left)) calc(var(--end) + var(--safe-right));
-  display: flex; justify-content: center; container-type: inline-size; pointer-events: none; transition: inset-inline var(--move);
-}
-.workbar[role="region"] {
-  position: static; flex-direction: column; align-items: stretch; gap: 0.5rem; width: fit-content; max-width: 100%; min-width: 0; padding: 0.5rem 0.75rem 0.75rem;
-  border-radius: var(--shape-xl); background: var(--surface-container); box-shadow: var(--elev-3); pointer-events: auto;
-}
-.work-head { display: flex; align-items: center; gap: 0.5rem; }
-.work-gebiet { display: inline-flex; align-items: center; gap: 0.625rem; padding: 0.25rem 0.75rem 0.25rem 0.25rem; border-radius: var(--shape-full); --ink: var(--on-surface); min-width: 0; }
-.work-gebiet > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.work-gebiet .ring { --size: 2.25rem; --stroke: 0.25rem; --ring-hole: var(--surface-container); font: var(--type-label-s); }
-.work-note { padding: 0 0.5rem 0.25rem; }
-.work-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.work-sep { width: 1px; align-self: stretch; margin: 0.25rem 0.25rem; background: var(--outline-variant); }
-.paint { display: flex; gap: 0.25rem; }
-.paint-btn { --h: 3rem; --pad-x: 1rem; }
-.tools { display: flex; gap: 0.125rem; padding: 0.25rem; border-radius: var(--shape-full); background: var(--surface-high); }
-.tool-btn {
-  display: inline-flex; align-items: center; gap: 0.375rem; height: 2.5rem; padding: 0 0.875rem; border-radius: var(--shape-full); flex: none;
-  color: var(--on-surface-variant); --ink: var(--on-surface-variant); font: var(--type-label-l); transition: background-color var(--fade), border-radius var(--move-fast);
-}
-.tool-btn .icon { width: 1.25rem; height: 1.25rem; }
-.tool-btn[aria-checked="true"] { background: var(--primary); color: var(--on-primary); --ink: var(--on-primary); }
-.tool-btn:active { border-radius: var(--shape-md); }
-.drawbar { flex-direction: column; align-items: center; }
-.draw-hint { box-shadow: var(--elev-2); max-width: 30rem; pointer-events: none !important; }
-
-/* little room (a phone, a tablet with a sheet open): the status in big words over the tools as equal columns */
-@container (max-width: 46rem) {
-  .workbar[role="region"] { width: 100%; }
-  .paint { flex: 1 1 100%; }
-  .paint-btn { flex: 1 1 0; min-width: 0; --h: 3.25rem; --pad-x: 0.5rem; }
-  .work-sep { display: none; }
-  .tools { flex: 1 1 100%; border-radius: var(--shape-lg); }
-  .tool-btn { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.125rem; height: 3.5rem; padding: 0; border-radius: var(--shape-md); font: var(--type-label-s); }
-  .tool-btn[aria-checked="true"] { border-radius: var(--shape-lg); }
-  .work-head .btn { --h: 2.5rem; }
-}
-/* a phone: docked to the bottom edge */
-.phone .workdock { inset-inline: 0; bottom: 0; }
-.phone .workbar[role="region"] { border-radius: var(--shape-xl) var(--shape-xl) 0 0; padding-bottom: calc(0.75rem + var(--safe-bottom)); }
 
 /* ---- lists ---- */
 .studio-actions { flex-wrap: wrap; }
@@ -154,7 +114,4 @@
 
 /* the snackbar stands above whatever is at the bottom */
 body:has(.shell.phone .bar-nav) .snackbar { --snack-lift: 5.25rem; }
-body:has(.shell .workbar[role="region"]) .snackbar { --snack-lift: 9rem; }
-body:has(.shell.tablet .workbar[role="region"]) .snackbar { --snack-lift: 12.75rem; }
-body:has(.shell.phone .workbar[role="region"]) .snackbar { --snack-lift: 12rem; }
-body:has(.shell .drawbar) .snackbar { --snack-lift: 8.25rem; }
+body:has(.shell .bench) .snackbar { --snack-lift: 4.25rem; }

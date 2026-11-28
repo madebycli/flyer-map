@@ -90,6 +90,22 @@ pub enum Camera {
     North,
 }
 
+/// What the marking bar has unfolded into (it is one row either way).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Picker {
+    Status,
+    Tool,
+}
+
+/// A short word over the marking bar about what just happened (how many houses, taken back). It rises and fades by itself; `seq` starts it
+/// again when the same thing happens twice.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flash {
+    pub seq: u32,
+    pub text: String,
+    pub status: Option<Status>,
+}
+
 /// One step that can be taken back: the statuses the keys had before.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Undo {
@@ -123,7 +139,11 @@ pub struct Ui {
     pub search: RwSignal<String>,
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
-    pub mode_menu: RwSignal<bool>,
+    /// The marking bar is unfolded into the statuses or the tools.
+    pub picker: RwSignal<Option<Picker>>,
+    /// A finger works on the map (a stroke, a drag): the bars step back.
+    pub gesture: RwSignal<bool>,
+    pub flash: RwSignal<Option<Flash>>,
     /// A list is shown: on a phone as a page over the map, on a tablet or desktop as a panel beside it.
     pub studio: RwSignal<bool>,
 }
@@ -148,13 +168,21 @@ impl Ui {
             search: RwSignal::new(String::new()),
             searching: RwSignal::new(false),
             camera: RwSignal::new(None),
-            mode_menu: RwSignal::new(false),
+            picker: RwSignal::new(None),
+            gesture: RwSignal::new(false),
+            flash: RwSignal::new(None),
             studio: RwSignal::new(false),
         }
     }
 
     pub fn say(self, text: impl Into<String>) {
         self.snack.set(Some(Snack::say(text)));
+    }
+
+    /// Say over the marking bar what just happened, briefly.
+    pub fn flash(self, text: impl Into<String>, status: Option<Status>) {
+        let seq = self.flash.with_untracked(|f| f.as_ref().map_or(0, |f| f.seq.wrapping_add(1)));
+        self.flash.set(Some(Flash { seq, text: text.into(), status }));
     }
 
     pub fn show(self, place: Place) {

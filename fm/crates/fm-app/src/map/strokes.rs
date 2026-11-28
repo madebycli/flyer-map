@@ -45,11 +45,18 @@ pub fn wire(map: &MlMap, ui: Ui, stroke: RwSignal<Vec<LngLat>>, on_stroke: Callb
         if let Some(p) = at(&e) {
             stroke.update(|s| s.push(p));
         }
+        // a few points in, it is a stroke and not a tap: the bars step back
+        if !ui.gesture.get_untracked() && stroke.with_untracked(Vec::len) >= 3 {
+            ui.gesture.set(true);
+        }
     });
     let up = {
         let fingers = fingers.clone();
         Closure::<dyn FnMut(web_sys::PointerEvent)>::new(move |_e: web_sys::PointerEvent| {
             fingers.set((fingers.get() - 1).max(0));
+            if ui.gesture.get_untracked() {
+                ui.gesture.set(false);
+            }
             let line = stroke.get_untracked();
             if line.is_empty() {
                 return;

@@ -239,7 +239,9 @@ fn LiveStrip(core: Core, ui: Ui) -> impl IntoView {
         })
         .unwrap_or_default()
     });
-    let may_see = move || !runs.with(Vec::is_empty) && !ui.searching.get();
+    // working or drawing on a phone the map has the room: who else is out is in the Gebiet's sheet
+    let working_phone = move || (ui.working.with(Option::is_some) || ui.drawing.with(Option::is_some)) && ui.form.get() == crate::app::state::Form::Phone;
+    let may_see = move || !runs.with(Vec::is_empty) && !ui.searching.get() && !working_phone();
     view! {
         <Show when=may_see>
             <div class="live" role="list" aria-label="Läufe gerade">

@@ -29,6 +29,13 @@ pub fn feedback(status: Status) {
     let _ = window().navigator().vibrate_with_pattern(&array);
 }
 
+/// The faintest buzz: a finger slid onto another choice (a detent, felt rather than heard).
+pub fn tick() {
+    if VIBRATE.with(Cell::get) {
+        let _ = window().navigator().vibrate_with_duration(4);
+    }
+}
+
 /// Does the device ask for a dark scheme? Follows the device as it changes.
 pub fn dark_signal() -> Signal<bool> {
     let list = window().match_media("(prefers-color-scheme: dark)").ok().flatten();

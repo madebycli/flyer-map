@@ -47,7 +47,7 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
 
 #[component]
 pub fn Help() -> impl IntoView {
-    let topics: [(IconName, &str, &str); 6] = [
+    let topics: [(IconName, &str, &str); 7] = [
         (IconName::MapPin, "Gebiet wählen", "Tippe auf ein Gebiet und dann auf „Hier verteilen“. Seine Häuser erscheinen auf der Karte."),
         (
             IconName::Tap,
@@ -57,6 +57,11 @@ pub fn Help() -> impl IntoView {
         (IconName::Brush, "Wischen", "Mit einem Finger über eine Häuserreihe wischen. Mit zwei Fingern bewegst du die Karte."),
         (IconName::Route, "Strecke", "Erstes und letztes Haus einer Straße antippen: alles dazwischen wird gesetzt."),
         (IconName::Lasso, "Lasso", "Eine Schlinge um Häuser ziehen: alles darin wird gesetzt."),
+        (
+            IconName::Check,
+            "Status und Werkzeug",
+            "Unten antippen klappt die Auswahl auf. Schneller: draufdrücken, auf die Wahl ziehen, loslassen. Tasten: 1 2 3 und T W S L A.",
+        ),
         (IconName::CloudOff, "Ohne Netz", "Alles geht auch ohne Verbindung. Änderungen warten auf dem Gerät und gehen raus, sobald es wieder Netz gibt."),
     ];
     view! {

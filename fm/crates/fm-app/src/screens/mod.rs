@@ -1,4 +1,5 @@
 //! The places of the app.
+pub mod bench;
 pub mod controls;
 pub mod forms;
 pub mod gallery;

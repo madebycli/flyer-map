@@ -2,7 +2,8 @@
 //! a tablet a navigation rail and lists that open beside the map; a desktop the rail, a list panel that stays, the map, and details in a
 //! column at the end. One sheet at a time, at the object it is about.
 use super::{
-    controls::{DrawBar, IdleBar, Rail, WorkBar},
+    bench::{Bench, DrawBench},
+    controls::{IdleBar, Rail},
     forms::{SaveDrawing, StartLauf},
     gebiet::GebietSheet,
     house::HouseSheet,
@@ -78,7 +79,9 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             .is_some_and(|el| matches!(el.tag_name().as_str(), "INPUT" | "TEXTAREA"));
         let key = e.key();
         if key == "Escape" {
-            if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
+            if ui.picker.with_untracked(Option::is_some) {
+                ui.picker.set(None);
+            } else if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
                 ui.drawing.set(None);
             } else {
                 ui.close();
@@ -104,6 +107,10 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
         };
         if let Some(s) = status {
             ui.paint.set(s);
+            if ui.tool.get_untracked() == Tool::Look {
+                ui.tool.set(Tool::Tap);
+            }
+            ui.picker.set(None);
             return;
         }
         let tool = match key.to_ascii_lowercase().as_str() {
@@ -117,6 +124,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
         if let Some(t) = tool {
             ui.tool.set(t);
             ui.walk_from.set(None);
+            ui.picker.set(None);
         }
     });
     on_cleanup(move || keys.remove());
@@ -150,9 +158,9 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             <Rail core=core ui=ui />
             {move || {
                 if ui.drawing.with(Option::is_some) {
-                    view! { <DrawBar ui=ui /> }.into_any()
+                    view! { <DrawBench ui=ui /> }.into_any()
                 } else if ui.working.with(Option::is_some) {
-                    view! { <WorkBar core=core ui=ui /> }.into_any()
+                    view! { <Bench core=core ui=ui /> }.into_any()
                 } else {
                     view! { <IdleBar core=core ui=ui /> }.into_any()
                 }
