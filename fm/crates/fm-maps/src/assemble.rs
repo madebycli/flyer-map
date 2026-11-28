@@ -31,6 +31,14 @@ pub fn assemble(pieces: &[Piece], ring: &[[f64; 2]]) -> Field {
     field.within(ring)
 }
 
+/// The houses and streets of a Gebiet from the bytes of its pieces as they were loaded by name: each must be what its name says. With the
+/// derivation that made them (for the pins). The heavy part of opening a Gebiet, done once on the background thread.
+pub fn ground(named: &[(&str, &[u8])], ring: &[[f64; 2]]) -> Result<(Field, String), crate::MapError> {
+    let pieces = named.iter().map(|(name, bytes)| Piece::read(bytes, name)).collect::<Result<Vec<_>, _>>()?;
+    let engine = pieces.first().map(|p| p.engine.clone()).unwrap_or_else(|| crate::ENGINE.into());
+    Ok((assemble(&pieces, ring), engine))
+}
+
 /// The pins of a Gebiet: its pieces in the order of its cells, and how many houses lie inside it. `None` when a piece is missing.
 pub fn pins(ring: &[[f64; 2]], named: &[(String, Piece)]) -> Option<MapPins> {
     let cells = cells_of(ring)?;

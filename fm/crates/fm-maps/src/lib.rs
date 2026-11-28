@@ -9,6 +9,6 @@ mod derive;
 pub mod made_up;
 mod piece;
 
-pub use assemble::{assemble, pins};
+pub use assemble::{assemble, ground, pins};
 pub use derive::{derive, fetch_box, overpass_query, MapError, ENGINE};
 pub use piece::{name_of, Piece, PieceHouse, PieceStreet, FORMAT};

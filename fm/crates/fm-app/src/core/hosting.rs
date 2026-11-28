@@ -35,7 +35,16 @@ impl Core {
             };
             let node = format!("w{}", at % 1_000_000_000);
             let device = Device::new(frame, fm_domain::Caller::new(&me.id, me.access), &node, fm_client::Config::default(), base, out, at);
-            INNER.with(|i| *i.borrow_mut() = Some(Inner { server: Server::Remote(Box::new(remote)), device, grounds: HashMap::new(), next_beat: at }));
+            INNER.with(|i| {
+                *i.borrow_mut() = Some(Inner {
+                    server: Server::Remote(Box::new(remote)),
+                    device,
+                    grounds: HashMap::new(),
+                    grounding: Default::default(),
+                    unusable: HashMap::new(),
+                    next_beat: at,
+                })
+            });
             self.persona.set(None);
             self.running.set(true);
             self.pulse();

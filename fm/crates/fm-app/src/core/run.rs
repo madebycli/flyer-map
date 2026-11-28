@@ -74,18 +74,19 @@ pub async fn prepare_remote(core: Core, gebiet: GebietId, ring: Vec<[f64; 2]>, r
         }
         // parsing, the street engine and the hash run on the background thread
         let (bytes, name) = super::derive::sealed(Some(&bytes), cell).await.map_err(|_| Reason::BadValue)?;
-        let piece = fm_maps::Piece::read(&bytes, &name).map_err(|_| Reason::BadValue)?;
-        match net::call("PUT", &format!("/v7/pieces/{name}"), Some(bytes.clone()), false).await {
+        let bytes = std::rc::Rc::new(bytes);
+        match net::call("PUT", &format!("/v7/pieces/{name}"), Some(bytes.to_vec()), false).await {
             Ok((200 | 201, _)) => {
                 // kept as loaded: opening the Gebiet next need not fetch it again
+                let kept = bytes.clone();
                 core.with_remote(|r| {
-                    r.pieces.insert(name.clone(), std::rc::Rc::new(bytes));
+                    r.pieces.insert(name.clone(), kept);
                 });
-                named.push((name, piece));
+                named.push((name, bytes));
             }
             Ok((403, _)) => return Err(Reason::Forbidden { why: fm_domain::Why::MissingCapability }),
             _ => return Err(Reason::Storage),
         }
     }
-    core.pin(&gebiet, &ring, rev, &named)
+    core.pin(&gebiet, &ring, rev, &named).await
 }

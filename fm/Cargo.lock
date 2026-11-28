@@ -690,6 +690,7 @@ name = "fm-derive"
 version = "0.1.0"
 dependencies = [
  "fm-domain",
+ "fm-field",
  "fm-maps",
  "serde_json",
  "wasm-bindgen",

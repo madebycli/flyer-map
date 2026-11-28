@@ -14,5 +14,8 @@ fm-maps = { path = "../fm-maps" }
 serde_json.workspace = true
 wasm-bindgen = "0.2"
 
+[dev-dependencies]
+fm-field = { path = "../fm-field" }
+
 [lints]
 workspace = true

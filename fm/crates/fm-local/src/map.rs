@@ -19,6 +19,12 @@ impl Local {
         Ok(name)
     }
 
+    /// Keep a piece the background thread of this device made and named: the try-out server lives on the device, and the check of
+    /// [`Local::upload`] (that the bytes are a piece and what the name says) is done there, off the thread the map runs on.
+    pub fn keep_made_here(&mut self, name: String, bytes: Vec<u8>) {
+        self.pieces.insert(name, bytes);
+    }
+
     /// A piece by its name.
     pub fn piece(&self, name: &str) -> Option<&[u8]> {
         self.pieces.get(name).map(Vec::as_slice)

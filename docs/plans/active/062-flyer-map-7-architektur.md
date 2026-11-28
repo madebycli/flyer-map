@@ -436,6 +436,20 @@ treffen genau die richtigen Verbindungen, fremde Seiten bekommen keinen Socket) 
 Dabei gefunden und behoben: der Durable Object prüfte Kicks mit „oder“ statt „und“; das Abmelden eines Geräts trennte alle Geräte der
 Person. Jetzt gilt eine Regel (`Kick::hits_one`) in Verzeichnis und Durable Object; der Rand-Flow prüft es auf workerd.
 
-**Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), ein Neuladen der
-Seite selbst ohne Netz (der Service Worker hält alles dafür; Playwright stellt es nicht verlässlich nach), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
+**Gemessen wie auf einem Mittelklasse-Telefon** (`node scripts/fm-e2e/measure.mjs`: Chromium, CPU vierfach gedrosselt wie Lighthouses
+„mid-tier mobile“; kein echtes Telefon). Antippen bis Farbe: Median 42–45 ms, schlechtester 51–65 ms. Ein neues Gebiet anlegen:
+rund 1 s bis „… Häuser“, der Hauptthread am Stück höchstens 60–106 ms blockiert. Vorher waren es 439 ms, weil das 2-MB-Stück einer Zelle
+auf dem Hauptthread mehrfach gehasht und gelesen wurde; jetzt prüft, liest und schneidet der Hintergrund-Thread die Stücke eines Gebiets
+(`fm_maps::ground`, `fm-derive`) und schickt nur die Häuser im Umriss zurück. Das gilt auch für jedes Öffnen eines Gebiets.
+
+**Echter Neustart ohne Server: bewiesen.** Der App-Flow beendet den Server (keine Emulation), lädt das Telefon neu und arbeitet weiter
+(Start aus dem Service Worker, Weiter in der Aktion, Häuser und Status aus dem Gerät, neue Markierung im Ausgang). Gefunden und behoben:
+Cloudflares Assets leiten `/index.html` auf `/` um; der Service Worker hielt die umgeleitete Antwort, die Chrome für eine Navigation nicht
+nimmt; ohne Netz wäre die App auf echten Geräten nicht gestartet. Ebenfalls gefunden: die Snackbar und der Startbildschirm schrieben nach
+einem Timer oder einer Netzanfrage in Werte einer schon verlassenen Ansicht (Panik, wenn man innerhalb von 4 s die Ansicht wechselt).
+
+**Overpass:** die Umgebung erlaubt den Host jetzt, aber `overpass-api.de` setzt die Verbindung von hier aus zurück (20 Versuche über
+10 Minuten). Der Weg bleibt bis zu einem Versuch auf einem echten Gerät ungeprüft.
+
+**Noch nicht da (ehrlich):** Overpass vom Gerät aus (siehe oben), Ton, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und
 ist nach Neuladen frisch.

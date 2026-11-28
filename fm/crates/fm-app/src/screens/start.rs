@@ -32,9 +32,11 @@ enum Found {
     SignedIn(Me, Vec<AktionRow>),
 }
 
+/// Ask the directory who this is and what they may enter. The answer comes after a while; the start screen may be gone by then (the
+/// person went into the try-out), so nothing here may count on it: every write after an `await` is a `try_`.
 fn look(found: RwSignal<Found>) {
     spawn_local(async move {
-        found.set(match directory::me().await {
+        found.try_set(match directory::me().await {
             Err(()) => Found::Alone,
             Ok(None) => Found::SignedOut,
             Ok(Some(me)) => {
@@ -158,9 +160,11 @@ fn SignIn(found: RwSignal<Found>) -> impl IntoView {
         spawn_local(async move {
             match directory::sign_in(&handle.get_untracked(), &password.get_untracked()).await {
                 Ok(()) => look(found),
-                Err(e) => error.set(Some(e)),
+                Err(e) => {
+                    error.try_set(Some(e));
+                }
             }
-            busy.set(false);
+            busy.try_set(false);
         });
     };
     view! {
@@ -178,7 +182,9 @@ fn SignIn(found: RwSignal<Found>) -> impl IntoView {
                         spawn_local(async move {
                             match crate::core::passkey::sign_in().await {
                                 Ok(()) => look(found),
-                                Err(e) => error.set(Some(e)),
+                                Err(e) => {
+                                    error.try_set(Some(e));
+                                }
                             }
                         })
                     }
@@ -200,9 +206,11 @@ fn Join(found: RwSignal<Found>) -> impl IntoView {
         spawn_local(async move {
             match directory::redeem(&code.get_untracked(), name.get_untracked().trim()).await {
                 Ok(()) => look(found),
-                Err(e) => error.set(Some(e)),
+                Err(e) => {
+                    error.try_set(Some(e));
+                }
             }
-            busy.set(false);
+            busy.try_set(false);
         });
     };
     view! {

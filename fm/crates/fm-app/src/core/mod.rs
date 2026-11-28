@@ -42,6 +42,9 @@ pub struct Inner {
     pub device: Device,
     /// Put together from the pinned pieces, per Gebiet and the pins they were made from.
     grounds: HashMap<GebietId, (Vec<String>, Rc<Ground>)>,
+    /// Being put together on the background thread, and the pins that could not be (their pieces are not what their names say).
+    grounding: std::collections::HashSet<GebietId>,
+    unusable: HashMap<GebietId, Vec<String>>,
     next_beat: u64,
 }
 
@@ -77,7 +80,16 @@ impl Core {
         let local = Local::new(persona, at);
         let node = format!("w{}", at % 1_000_000);
         let device = Device::new(fm_local::frame(), local.me().clone(), &node, fm_client::Config::default(), None, None, at);
-        INNER.with(|i| *i.borrow_mut() = Some(Inner { server: Server::Local(Box::new(local)), device, grounds: HashMap::new(), next_beat: at }));
+        INNER.with(|i| {
+            *i.borrow_mut() = Some(Inner {
+                server: Server::Local(Box::new(local)),
+                device,
+                grounds: HashMap::new(),
+                grounding: Default::default(),
+                unusable: HashMap::new(),
+                next_beat: at,
+            })
+        });
         self.persona.set(Some(persona));
         self.running.set(true);
         self.pulse();
@@ -193,23 +205,26 @@ impl Core {
         let _ = self.change(|inner, _| ((), inner.device.close(gebiet)));
     }
 
-    /// The houses and streets of a Gebiet (derived once, then kept).
+    /// The houses and streets of a Gebiet: put together once from its pinned pieces on the background thread, then kept. `None` until
+    /// they are there; the screens look again when `rev` moves.
     pub fn ground(self, gebiet: &GebietId) -> Option<Rc<Ground>> {
-        INNER.with(|i| {
+        let job = INNER.with(|i| {
             let mut guard = i.borrow_mut();
             let inner = guard.as_mut()?;
             let g = inner.device.world().gebiet(gebiet)?.clone();
             let names: Vec<String> = g.map.as_ref()?.pins.iter().map(|p| p.name.clone()).collect();
             if let Some((made_of, ground)) = inner.grounds.get(gebiet) {
                 if *made_of == names {
-                    return Some(ground.clone());
+                    return Some(Err(ground.clone()));
                 }
             }
-            // the pieces as the store holds them (the try-out server, or R2 through the network), checked against their names
-            let field = match &mut inner.server {
-                Server::Local(local) => local.pinned_field(&g)?,
+            if inner.grounding.contains(gebiet) || inner.unusable.get(gebiet) == Some(&names) {
+                return None;
+            }
+            // the pieces as the store holds them (the try-out server, or R2 through the network)
+            let named: Vec<(String, Rc<Vec<u8>>)> = match &mut inner.server {
+                Server::Local(local) => names.iter().map(|n| Some((n.clone(), Rc::new(local.piece(n)?.to_vec())))).collect::<Option<_>>()?,
                 Server::Remote(remote) => {
-                    let names: Vec<String> = g.map.as_ref()?.pins.iter().map(|p| p.name.clone()).collect();
                     let missing: Vec<String> = names.iter().filter(|n| !remote.pieces.contains_key(*n)).cloned().collect();
                     if !missing.is_empty() {
                         for n in missing {
@@ -217,14 +232,45 @@ impl Core {
                         }
                         return None;
                     }
-                    let pieces: Option<Vec<fm_maps::Piece>> = names.iter().map(|n| fm_maps::Piece::read(&remote.pieces[n], n).ok()).collect();
-                    fm_maps::assemble(&pieces?, &g.ring)
+                    names.iter().map(|n| (n.clone(), remote.pieces[n].clone())).collect()
                 }
             };
-            let ground = Rc::new(Ground { index: Index::new(&field), field });
-            inner.grounds.insert(gebiet.clone(), (names, ground.clone()));
-            Some(ground)
-        })
+            inner.grounding.insert(gebiet.clone());
+            Some(Ok((named, g.ring.clone(), names)))
+        })?;
+        let (named, ring, names) = match job {
+            Err(ground) => return Some(ground),
+            Ok(job) => job,
+        };
+        let gebiet = gebiet.clone();
+        wasm_bindgen_futures::spawn_local(async move {
+            let made = derive::ground(&named, &ring).await;
+            INNER.with(|i| {
+                let mut guard = i.borrow_mut();
+                let Some(inner) = guard.as_mut() else { return };
+                inner.grounding.remove(&gebiet);
+                match made {
+                    Ok((field, _)) => {
+                        inner.grounds.insert(gebiet, (names, Rc::new(Ground { index: Index::new(&field), field })));
+                    }
+                    // not asked again for the same pins: a new pin or a reload tries again
+                    Err(()) => {
+                        inner.unusable.insert(gebiet, names);
+                    }
+                }
+            });
+            self.rev.update(|r| *r += 1);
+        });
+        None
+    }
+
+    /// The map was made on this device: keep what it holds, so that opening it puts nothing together again.
+    pub(crate) fn keep_ground(self, gebiet: &GebietId, names: Vec<String>, field: fm_field::Field) {
+        INNER.with(|i| {
+            if let Some(inner) = i.borrow_mut().as_mut() {
+                inner.grounds.insert(gebiet.clone(), (names, Rc::new(Ground { index: Index::new(&field), field })));
+            }
+        });
     }
 
     /// Make the map of a Gebiet that has none (it was just drawn): derive the pieces of its cells from the source, upload them, pin them.
@@ -245,28 +291,38 @@ impl Core {
             let mut named = Vec::new();
             for cell in cells {
                 let Ok((bytes, name)) = derive::sealed(None, cell).await else { return done(Err(Reason::BadValue)) };
-                let Ok(piece) = fm_maps::Piece::read(&bytes, &name) else { return done(Err(Reason::BadValue)) };
+                let bytes = Rc::new(bytes);
                 let kept = INNER.with(|i| match i.borrow_mut().as_mut() {
-                    Some(Inner { server: Server::Local(local), .. }) => local.upload(bytes),
+                    Some(Inner { server: Server::Local(local), .. }) => {
+                        local.keep_made_here(name.clone(), bytes.to_vec());
+                        true
+                    }
                     // the Aktion was left meanwhile
-                    _ => Err(Reason::NotFound),
+                    _ => false,
                 });
-                match kept {
-                    Ok(_) => named.push((name, piece)),
-                    Err(r) => return done(Err(r)),
+                if !kept {
+                    return done(Err(Reason::NotFound));
                 }
+                named.push((name, bytes));
             }
-            done(self.pin(&gebiet, &ring, rev, &named));
+            done(self.pin(&gebiet, &ring, rev, &named).await);
         });
     }
 
-    /// Pin pieces that are uploaded; answers how many houses the Gebiet holds.
-    pub(crate) fn pin(self, gebiet: &GebietId, ring: &[[f64; 2]], rev: u64, named: &[(String, fm_maps::Piece)]) -> Result<u32, Reason> {
-        let map = fm_maps::pins(ring, named).ok_or(Reason::BadValue)?;
-        let houses = map.houses;
-        let body = Body::MapPin { gebiet: gebiet.clone(), base_rev: rev, map };
+    /// Pin pieces that are uploaded (in the order of the Gebiet's cells); answers how many houses the Gebiet holds. What the pieces hold
+    /// inside the outline is worked out on the background thread and kept for the map.
+    pub(crate) async fn pin(self, gebiet: &GebietId, ring: &[[f64; 2]], rev: u64, named: &[(String, Rc<Vec<u8>>)]) -> Result<u32, Reason> {
+        let cells = fm_domain::map::cells_of(ring).ok_or(Reason::BadValue)?;
+        if cells.len() != named.len() {
+            return Err(Reason::BadValue);
+        }
+        let (field, engine) = derive::ground(named, ring).await.map_err(|()| Reason::BadValue)?;
+        let houses = field.houses.len() as u32;
+        let pins = cells.into_iter().zip(named).map(|(cell, (name, _))| fm_domain::map::Pin { cell, name: name.clone() }).collect();
+        let body = Body::MapPin { gebiet: gebiet.clone(), base_rev: rev, map: fm_domain::map::MapPins { pins, engine, houses } };
         self.check(&body)?;
         self.act(body);
+        self.keep_ground(gebiet, named.iter().map(|(n, _)| n.clone()).collect(), field);
         Ok(houses)
     }
 

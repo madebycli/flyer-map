@@ -11,6 +11,7 @@ function start() {
     if (!job) return;
     waiting.delete(e.data.id);
     if (e.data.error) job.reject(new Error(e.data.error));
+    else if (e.data.ground !== undefined) job.resolve(e.data.ground);
     else job.resolve({ bytes: new Uint8Array(e.data.bytes), name: e.data.name });
   };
   // a worker that cannot start or dies fails every job it holds; the next job starts a new one
@@ -39,5 +40,16 @@ export function derive(answer, x, y) {
     } else {
       start().postMessage({ id, x, y });
     }
+  });
+}
+
+// The pieces of a Gebiet (Uint8Arrays, a view into the app's memory: copied here), their names and the outline (JSON). Resolves to the
+// Gebiet as JSON text: its houses and streets, and the derivation that made them.
+export function ground(names, ring, pieces) {
+  return new Promise((resolve, reject) => {
+    const id = next++;
+    waiting.set(id, { resolve, reject });
+    const copies = pieces.map((p) => p.slice());
+    start().postMessage({ id, kind: 'ground', names, ring, pieces: copies.map((c) => c.buffer) }, copies.map((c) => c.buffer));
   });
 }

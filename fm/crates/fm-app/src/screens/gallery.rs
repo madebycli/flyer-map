@@ -98,7 +98,7 @@ pub fn Gallery() -> impl IntoView {
                         busy=busy
                         on_click=move |()| {
                             busy.set(true);
-                            set_timeout(move || busy.set(false), std::time::Duration::from_millis(2600));
+                            set_timeout(move || { busy.try_set(false); }, std::time::Duration::from_millis(2600));
                         }
                     />
                 </div>

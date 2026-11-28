@@ -200,8 +200,9 @@ pub fn Snackbar(snack: RwSignal<Option<Snack>>) -> impl IntoView {
             let mine = turn.get_value();
             set_timeout(
                 move || {
-                    if turn.get_value() == mine {
-                        snack.set(None)
+                    // the screen may have moved on meanwhile (and taken this bar with it): then there is nothing to close
+                    if turn.try_get_value() == Some(mine) {
+                        snack.try_set(None);
                     }
                 },
                 std::time::Duration::from_millis(if long { 7000 } else { 4000 }),
