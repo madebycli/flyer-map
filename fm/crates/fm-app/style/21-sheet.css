@@ -18,19 +18,6 @@
 .sheet-foot { flex: none; display: flex; gap: 0.5rem; padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom)); background: var(--surface-low); }
 .sheet-foot > .btn { flex: 1 1 0; }
 
-/* From 900 px a sheet stands at the side and the content stays visible next to it. */
-@media (min-width: 56.25rem) {
-  .sheet.side {
-    inset: 0.75rem auto 0.75rem 0.75rem; width: 25rem; max-width: none; max-height: none; margin: 0; border-radius: var(--shape-xl);
-    transform: translateX(-110%);
-  }
-  .sheet.side.open { transform: none; }
-  .sheet.side .sheet-handle { display: none; }
-  .sheet.side .sheet-head { padding-top: 1rem; }
-  .sheet.side.end { inset-inline: auto 0.75rem; transform: translateX(110%); }
-  .sheet.side.end.open { transform: none; }
-}
-
 .dialog {
   position: fixed; z-index: 60; inset: 0; margin: auto; width: min(calc(100vw - 3rem), 28rem); height: fit-content; max-height: calc(100dvh - 4rem);
   display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem; border-radius: var(--shape-xl);

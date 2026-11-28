@@ -3,7 +3,7 @@
 use crate::{
     app::{
         actions,
-        state::{Place, StudioTab, Ui},
+        state::{Form, Place, StudioTab, Ui},
     },
     core::Core,
     map::layers::{gruppe_color, GRUPPE_COLORS},
@@ -11,26 +11,39 @@ use crate::{
         overview::{self, Progress},
         words,
     },
-    screens::people::{Access, People},
+    screens::{
+        nav::tab_name,
+        people::{Access, People},
+    },
     ui::*,
 };
 use fm_domain::{Body, GebietId, GruppeId, GruppeIn, LaufStatus};
 use leptos::prelude::*;
 
+/// The list of the chosen section under its title: beside the map on a tablet or desktop, a page of its own on a phone (where the team page
+/// holds people and access, with a choice between the two).
 #[component]
-pub fn Studio(core: Core, ui: Ui) -> impl IntoView {
+pub fn Section(core: Core, ui: Ui) -> impl IntoView {
+    let phone = Signal::derive(move || ui.form.get() == Form::Phone);
+    let team = Signal::derive(move || matches!(ui.studio_tab.get(), StudioTab::Personen | StudioTab::Zugaenge));
     view! {
-        <Tabs
-            label="Studio"
-            options=vec![
-                (StudioTab::Gebiete, "Gebiete", Some(IconName::MapPin)),
-                (StudioTab::Laeufe, "Läufe", Some(IconName::Flag)),
-                (StudioTab::Personen, "Personen", Some(IconName::Users)),
-                (StudioTab::Zugaenge, "Zugänge", Some(IconName::Shield)),
-            ]
-            value=ui.studio_tab
-            on_change=move |t| ui.studio_tab.set(t)
-        />
+        <header class="section-head">
+            <h2 class="headline grow">{move || if phone.get() && team.get() { "Team" } else { tab_name(ui.studio_tab.get()) }}</h2>
+            <Show when=move || !phone.get()>
+                <IconButton icon=IconName::Close label="Liste schließen" on_click=move |()| ui.studio.set(false) />
+            </Show>
+        </header>
+        <Show when=move || phone.get() && team.get()>
+            <div class="section-choice">
+                <Choice
+                    label="Team"
+                    tonal=true
+                    options=vec![(StudioTab::Personen, "Personen", Some(IconName::Users)), (StudioTab::Zugaenge, "Einladen", Some(IconName::Link))]
+                    value=ui.studio_tab
+                    on_change=move |t| ui.studio_tab.set(t)
+                />
+            </div>
+        </Show>
         <div class="studio-body">
             {move || match ui.studio_tab.get() {
                 StudioTab::Gebiete => view! { <Gebiete core=core ui=ui /> }.into_any(),
@@ -43,6 +56,10 @@ pub fn Studio(core: Core, ui: Ui) -> impl IntoView {
 }
 
 fn pick_gebiet(core: Core, ui: Ui, g: &GebietId) {
+    // on a phone the list was a page: back to the map, where the sheet opens
+    if ui.form.get_untracked() == Form::Phone {
+        ui.studio.set(false);
+    }
     actions::show_gebiet(core, ui, g);
     ui.show(Place::Gebiet(g.clone()));
 }

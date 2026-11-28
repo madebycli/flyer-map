@@ -28,7 +28,7 @@ fn entries(core: Core) -> Vec<Entry> {
     if draw {
         out.push(cmd("Neues Gebiet zeichnen", "anlegen erstellen umriss", Cmd::NewGebiet));
     }
-    out.push(cmd("Studio öffnen", "übersicht gebiete läufe verwalten", Cmd::Studio));
+    out.push(cmd("Liste der Gebiete", "übersicht gebiete studio verwalten", Cmd::Studio));
     if manage {
         out.push(cmd("Leute einladen", "einladung code zugang personen", Cmd::People));
     }
@@ -107,11 +107,7 @@ pub fn run_cmd(core: Core, ui: Ui, cmd: Cmd) {
 
 pub fn open_studio(ui: Ui, tab: StudioTab) {
     ui.studio_tab.set(tab);
-    if ui.wide.get_untracked() {
-        ui.studio.set(true);
-    } else {
-        ui.show(Place::Studio);
-    }
+    ui.studio.set(true);
 }
 
 fn pick(core: Core, ui: Ui, target: Target) {
@@ -151,17 +147,15 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
             }
         })
     });
-    let menu = move |()| {
-        if ui.wide.get_untracked() {
-            ui.studio.update(|s| *s = !*s);
-        } else {
-            open_studio(ui, ui.studio_tab.get_untracked());
-        }
-    };
+    let me = Memo::new(move |_| core.read(|i| i.device.me().principal.clone()).unwrap_or_default());
+    let my_name = Memo::new(move |_| {
+        let me = me.get();
+        core.people(PeopleAsk::List).ok().and_then(|p| p.people.into_iter().find(|x| x.principal == me).map(|x| x.name)).unwrap_or_default()
+    });
     view! {
         <div class="top">
             <div class="searchbar" class:open=move || ui.searching.get()>
-                <IconButton icon=IconName::Menu label="Studio" on_click=menu />
+                <Icon name=IconName::Search />
                 <input
                     type="search"
                     placeholder="Suchen oder Befehl"
@@ -186,7 +180,16 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
                         _ => {}
                     }
                 />
-                <Show when=move || ui.searching.get() fallback=move || view! { <IconButton icon=IconName::Settings label="Einstellungen" on_click=move |()| ui.show(Place::Settings) /> }>
+                <Show
+                    when=move || ui.searching.get()
+                    fallback=move || {
+                        view! {
+                            <button type="button" class="avatar-btn state" aria-label="Konto und Einstellungen" title="Konto und Einstellungen" on:click=move |_| ui.show(Place::Settings)>
+                                <Avatar name=my_name />
+                            </button>
+                        }
+                    }
+                >
                     <IconButton
                         icon=IconName::Close
                         label="Suche schließen"

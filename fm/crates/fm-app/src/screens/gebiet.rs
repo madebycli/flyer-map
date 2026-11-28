@@ -25,6 +25,7 @@ struct Seen {
     run: Option<(LaufId, u64, u16, u32, Join)>,
     out_there: usize,
     collected_by_me: Option<bool>,
+    may_read: bool,
     may_mark: bool,
     may_run: bool,
     may_draw: bool,
@@ -52,6 +53,7 @@ fn seen(core: Core, ui: Ui, g: &GebietId) -> Option<Seen> {
             run,
             out_there,
             collected_by_me: gebiet.collected.as_ref().map(|c| c.by == i.device.me().principal),
+            may_read: i.device.may(Action::Read, g, now),
             may_mark: i.device.may(Action::Mark, g, now),
             may_run: i.device.may(Action::StartRun, g, now),
             may_draw: i.device.may(Action::DrawArea, g, now),
@@ -117,6 +119,16 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
             };
             let g = g.clone();
             let (g1, g2, g3, g4, g5) = (g.clone(), g.clone(), g.clone(), g.clone(), g.clone());
+            if !s.may_read {
+                // an outline of another Gruppe: nothing in it is the person's to see or do
+                return view! {
+                    <div class="stack">
+                        <p class="body muted">{s.line.clone()}</p>
+                        <Banner icon=IconName::Lock text="Dieses Gebiet gehört einer anderen Gruppe. Du siehst nur seinen Umriss." kind=BannerKind::Quiet />
+                    </div>
+                }
+                .into_any();
+            }
             let meter = if s.progress.percent() >= 100 { Meter::Done } else { Meter::Primary };
             let name = s.name.clone();
             let (mapped, may_draw) = (s.mapped, s.may_draw);

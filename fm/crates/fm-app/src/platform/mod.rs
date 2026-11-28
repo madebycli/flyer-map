@@ -29,20 +29,6 @@ pub fn feedback(status: Status) {
     let _ = window().navigator().vibrate_with_pattern(&array);
 }
 
-/// Is the screen at least `px` wide? Follows the screen as it changes.
-pub fn wide_signal(px: u32) -> Signal<bool> {
-    let query = format!("(min-width: {px}px)");
-    let list = window().match_media(&query).ok().flatten();
-    let now = RwSignal::new(list.as_ref().is_some_and(|l| l.matches()));
-    if let Some(list) = list {
-        let l2 = list.clone();
-        let cb = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || now.set(l2.matches()));
-        let _ = list.add_event_listener_with_callback("change", wasm_bindgen::JsCast::unchecked_ref(cb.as_ref()));
-        cb.forget();
-    }
-    now.into()
-}
-
 /// Does the device ask for a dark scheme? Follows the device as it changes.
 pub fn dark_signal() -> Signal<bool> {
     let list = window().match_media("(prefers-color-scheme: dark)").ok().flatten();
@@ -53,5 +39,15 @@ pub fn dark_signal() -> Signal<bool> {
         let _ = list.add_event_listener_with_callback("change", wasm_bindgen::JsCast::unchecked_ref(cb.as_ref()));
         cb.forget();
     }
+    now.into()
+}
+
+/// The width of the window in CSS pixels, following it as it changes.
+pub fn width_signal() -> Signal<f64> {
+    let width = move || window().inner_width().ok().and_then(|w| w.as_f64()).unwrap_or(400.0);
+    let now = RwSignal::new(width());
+    let cb = wasm_bindgen::closure::Closure::<dyn FnMut()>::new(move || now.set(width()));
+    let _ = window().add_event_listener_with_callback("resize", wasm_bindgen::JsCast::unchecked_ref(cb.as_ref()));
+    cb.forget();
     now.into()
 }

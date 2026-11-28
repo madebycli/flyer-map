@@ -24,9 +24,12 @@ pub fn Rail(core: Core, ui: Ui) -> impl IntoView {
     view! {
         <div class="rail">
             <Toolbar kind=ToolbarKind::Upright label="Karte">
-                <IconButton icon=IconName::Plus label="Näher" on_click=move |()| ui.camera.set(Some(Camera::ZoomIn)) />
-                <IconButton icon=IconName::Minus label="Weiter weg" on_click=move |()| ui.camera.set(Some(Camera::ZoomOut)) />
-                <ToolbarSep />
+                // a phone zooms with two fingers
+                <Show when=move || ui.form.get() != crate::app::state::Form::Phone>
+                    <IconButton icon=IconName::Plus label="Näher" on_click=move |()| ui.camera.set(Some(Camera::ZoomIn)) />
+                    <IconButton icon=IconName::Minus label="Weiter weg" on_click=move |()| ui.camera.set(Some(Camera::ZoomOut)) />
+                    <ToolbarSep />
+                </Show>
                 <IconButton icon=IconName::Compass label="Norden oben" on_click=move |()| ui.camera.set(Some(Camera::North)) />
                 <IconButton icon=IconName::Fit label="Alle Gebiete zeigen" on_click=all />
             </Toolbar>
@@ -65,73 +68,112 @@ pub fn tool_hint(tool: Tool) -> &'static str {
     }
 }
 
-/// The bottom of the screen while working in a Gebiet: the status, a step back, the tool.
+/// The key that chooses a tool (desktop), shown in its tooltip.
+pub fn tool_key(tool: Tool) -> &'static str {
+    match tool {
+        Tool::Look => "A",
+        Tool::Tap => "T",
+        Tool::Brush => "W",
+        Tool::Walk => "S",
+        Tool::Lasso => "L",
+    }
+}
+
+fn pick_tool(ui: Ui, tool: Tool) {
+    ui.tool.set(tool);
+    ui.walk_from.set(None);
+    ui.say(tool_hint(tool));
+}
+
+/// Working in a Gebiet: which Gebiet and how far, the status the tools set (with its words), the tool (with its name), a step back. Every
+/// control says what it does; nothing is hidden behind a symbol. On a phone it is docked at the bottom, on a tablet or desktop it floats.
 #[component]
 pub fn WorkBar(core: Core, ui: Ui) -> impl IntoView {
     let may_mark = Signal::derive(move || {
         let g = ui.working.get();
         core.read(|i| g.as_ref().is_some_and(|g| i.device.may(Action::Mark, g, crate::core::now()))).unwrap_or(false)
     });
-    let paint = move |s: Status, label: &'static str, icon: IconName, tone: Tone| {
+    let name = Memo::new(move |_| {
+        let g = ui.working.get();
+        core.read(|i| g.as_ref().and_then(|g| i.device.world().gebiet(g).map(|x| x.name.clone()))).flatten().unwrap_or_default()
+    });
+    let progress = Memo::new(move |_| {
+        let Some(g) = ui.working.get() else { return 0 };
+        let houses = core.ground(&g).map_or(0, |gr| gr.field.houses.len() as u32);
+        core.read(|i| crate::model::overview::Progress::of(&i.device.tally(&g), houses).percent()).unwrap_or(0)
+    });
+    let paint = move |s: Status, label: &'static str, key: &'static str, icon: IconName, tone: Tone| {
         view! {
-            <Button
-                label=label
-                icon=icon
-                tone=tone
-                pressed=Signal::derive(move || ui.paint.get() == s)
-                on_click=move |()| {
+            <button
+                type="button"
+                class=format!("btn state paint-btn{}", tone.class())
+                title=format!("{label} ({key})")
+                aria-pressed=move || (ui.paint.get() == s).to_string()
+                on:click=move |_| {
                     ui.paint.set(s);
                     if ui.tool.get_untracked() == Tool::Look {
                         ui.tool.set(Tool::Tap);
                     }
                 }
-            />
+            >
+                <Icon name=icon />
+                <span>{label}</span>
+            </button>
         }
     };
-    let choice = move |tool: Tool| FabChoice {
-        icon: tool_icon(tool),
-        label: tool_name(tool),
-        current: Signal::derive(move || ui.tool.get() == tool),
-        on_pick: Callback::new(move |()| {
-            ui.tool.set(tool);
-            ui.walk_from.set(None);
-            ui.say(tool_hint(tool));
-        }),
-    };
-    let tools = move || {
-        let mut v = vec![choice(Tool::Look)];
-        if may_mark.get_untracked() {
-            v.extend([choice(Tool::Tap), choice(Tool::Brush), choice(Tool::Walk), choice(Tool::Lasso)]);
+    let tools = [Tool::Tap, Tool::Brush, Tool::Walk, Tool::Lasso, Tool::Look];
+    let tool_button = move |tool: Tool| {
+        view! {
+            <button
+                type="button"
+                class="tool-btn state"
+                role="radio"
+                title=format!("{} ({}): {}", tool_name(tool), tool_key(tool), tool_hint(tool))
+                aria-checked=move || (ui.tool.get() == tool).to_string()
+                on:click=move |_| pick_tool(ui, tool)
+            >
+                <Icon name=tool_icon(tool) />
+                <span>{tool_name(tool)}</span>
+            </button>
         }
-        v
     };
+    let leave = move |()| actions::stop_working(core, ui);
     view! {
-        <div class="workbar">
-            <Show when=move || may_mark.get()>
-                <Toolbar label="Markieren" vibrant=true>
-                    <div class="paint">
-                        {paint(Status::Completed, "Erledigt", IconName::Check, Tone::Done)}
-                        {paint(Status::Later, "Später", IconName::Later, Tone::Later)}
-                        {paint(Status::NotDeliverable, "Geht nicht", IconName::Blocked, Tone::Nope)}
-                    </div>
-                    <ToolbarSep />
-                    <IconButton icon=IconName::Undo label="Zurücknehmen" disabled=Signal::derive(move || ui.undo.with(Vec::is_empty)) on_click=move |()| actions::undo(core, ui) />
-                </Toolbar>
-            </Show>
-            <span class="grow"></span>
-            {move || {
-                may_mark.track();
-                view! {
-                    <FabMenu
-                        icon=Signal::derive(move || tool_icon(ui.tool.get()))
-                        label=Signal::derive(move || format!("Werkzeug: {}", tool_name(ui.tool.get())))
-                        open=ui.mode_menu
-                        size=FabSize::M
-                        tone=FabTone::Primary
-                        choices=tools()
+        <div class="workdock">
+        <div class="workbar" role="region" aria-label="Markieren">
+            <div class="work-head">
+                <button type="button" class="work-gebiet state" title="Blatt des Gebiets" on:click=move |_| {
+                    if let Some(g) = ui.working.get_untracked() {
+                        ui.show(Place::Gebiet(g));
+                    }
+                }>
+                    <Ring value=progress meter=Meter::Done />
+                    <span class="title-s">{move || name.get()}</span>
+                </button>
+                <span class="grow"></span>
+                <Show when=move || may_mark.get()>
+                    <Button
+                        label="Zurück"
+                        tone=Tone::Tonal
+                        icon=IconName::Undo
+                        disabled=Signal::derive(move || ui.undo.with(Vec::is_empty))
+                        on_click=move |()| actions::undo(core, ui)
                     />
-                }
-            }}
+                </Show>
+                <Button label="Fertig" tone=Tone::Text icon=IconName::Exit on_click=leave />
+            </div>
+            <Show when=move || may_mark.get() fallback=|| view! { <p class="work-note body muted">"Nur ansehen: tippe auf ein Haus für seine Hinweise."</p> }>
+                <div class="work-row">
+                    <div class="paint" role="group" aria-label="Status, den die Werkzeuge setzen">
+                        {paint(Status::Completed, "Erledigt", "1", IconName::Check, Tone::Done)}
+                        {paint(Status::Later, "Später", "2", IconName::Later, Tone::Later)}
+                        {paint(Status::NotDeliverable, "Geht nicht", "3", IconName::Blocked, Tone::Nope)}
+                    </div>
+                    <span class="work-sep" aria-hidden="true"></span>
+                    <div class="tools" role="radiogroup" aria-label="Werkzeug">{tools.map(tool_button).collect_view()}</div>
+                </div>
+            </Show>
+        </div>
         </div>
     }
 }
@@ -141,16 +183,15 @@ pub fn WorkBar(core: Core, ui: Ui) -> impl IntoView {
 pub fn IdleBar(core: Core, ui: Ui) -> impl IntoView {
     let may_draw = Signal::derive(move || core.read(|i| crate::app::rights::may_draw(&i.device, crate::core::now())).unwrap_or(false));
     view! {
-        <div class="workbar">
+        <div class="workbar idle">
             <span class="grow"></span>
-            // on a wide screen the Studio column offers it already
-            <Show when=move || may_draw.get() && !(ui.wide.get() && ui.studio.get())>
+            // where the list of Gebiete is open, it offers it already
+            <Show when=move || may_draw.get() && !(ui.studio.get() && ui.studio_tab.get() == crate::app::state::StudioTab::Gebiete)>
                 <Fab
                     icon=IconName::Pen
                     label="Gebiet zeichnen"
-                    size=FabSize::M
                     tone=FabTone::Primary
-                    extended=Signal::derive(move || ui.wide.get())
+                    extended=true
                     on_click=move |()| {
                         ui.close();
                         ui.drawing.set(Some(Vec::new()));

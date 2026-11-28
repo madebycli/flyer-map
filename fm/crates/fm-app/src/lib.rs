@@ -15,8 +15,16 @@ use wasm_bindgen::prelude::*;
 fn App() -> impl IntoView {
     let core = core::Core::new();
     let ui = app::state::Ui::new(ui::theme::stored());
-    let wide = platform::wide_signal(900);
-    Effect::new(move |_| ui.wide.set(wide.get()));
+    let width = platform::width_signal();
+    Effect::new(move |_| {
+        let form = app::state::Form::of_width(width.get());
+        if ui.form.get_untracked() != form {
+            // a desktop starts with its list panel open; a tablet and a phone with the map
+            ui.studio.set(form == app::state::Form::Desktop);
+        }
+        ui.form.set(form);
+        ui.wide.set(form != app::state::Form::Phone);
+    });
     let device_dark = platform::dark_signal();
     Effect::new(move |_| {
         let t = ui.theme.get();

@@ -84,7 +84,6 @@ fn base_streets(map: &MlMap) {
 #[component]
 pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>, #[prop(into)] on_stroke: Callback<Vec<LngLat>>) -> impl IntoView {
     let host = NodeRef::<html::Div>::new();
-    // moves when the layers are (re)installed: everything drawn is drawn again
     let epoch = RwSignal::new(0u32);
     let stroke = RwSignal::new(Vec::<LngLat>::new());
     let dark = Memo::new(move |_| ui.dark.get());
@@ -204,19 +203,30 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     });
 
     Effect::new(move |_| {
-        // the map may not be there yet: the request waits for it
         epoch.track();
         let Some(cam) = ui.camera.get() else { return };
         if with(|_| ()).is_none() {
             return;
         }
-        let (wide, studio, sheet) = (ui.wide.get_untracked(), ui.studio.get_untracked(), ui.place.with_untracked(Option::is_some));
-        // keep what is shown clear of the bars, the Studio column and a sheet
-        let left = if wide && studio { 440.0 } else { 24.0 };
-        let right = if wide && sheet { 440.0 } else { 24.0 };
-        let bottom = if !wide && sheet { 380.0 } else { 140.0 };
+        // keep what is shown clear of the bars, the rail, the list panel and a sheet
+        let (form, list, sheet, busy) =
+            (ui.form.get_untracked(), ui.studio.get_untracked(), ui.place.with_untracked(Option::is_some), ui.working.with_untracked(Option::is_some));
+        let (left, right, bottom) = match form {
+            crate::app::state::Form::Phone => (
+                16.0,
+                16.0,
+                if sheet {
+                    400.0
+                } else if busy {
+                    190.0
+                } else {
+                    150.0
+                },
+            ),
+            _ => (if list { 96.0 + 392.0 } else { 120.0 }, if sheet { 440.0 } else { 80.0 }, if busy { 150.0 } else { 60.0 }),
+        };
         with(|h| match cam {
-            Camera::Fit([w, s, e, n]) => bridge::fit(&h.map, w, s, e, n, 140.0, right, bottom, left, true),
+            Camera::Fit([w, s, e, n]) => bridge::fit(&h.map, w, s, e, n, 150.0, right, bottom, left, true),
             Camera::ZoomIn => bridge::zoom_by(&h.map, 1.0),
             Camera::ZoomOut => bridge::zoom_by(&h.map, -1.0),
             Camera::North => bridge::reset_north(&h.map),

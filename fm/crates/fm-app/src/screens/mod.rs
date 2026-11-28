@@ -5,6 +5,7 @@ pub mod gallery;
 pub mod gallery_overlays;
 pub mod gebiet;
 pub mod house;
+pub mod nav;
 pub mod people;
 pub mod settings;
 pub mod shell;

@@ -1,82 +1,135 @@
-/* The app once it runs (src/screens/shell.rs): the map over everything, and the controls floating over it, kept clear of the notch and the
-   home bar. On a wide screen the Studio is a column at the start and sheets stand at the end, so the map stays visible between them. */
-.shell { position: fixed; inset: 0; overflow: hidden; --edge: 0.75rem; --col: 25rem; --start: var(--edge); --end: var(--edge); }
-.shell.with-studio { --start: calc(var(--col) + 2 * var(--edge)); }
-.shell.with-sheet { --end: calc(var(--col) + 2 * var(--edge)); }
+/* The app once it runs (src/screens/shell.rs), in three layouts of its own:
+   phone   (< 600 px): map, search on top, navigation bar at the bottom, lists as pages, a docked marking bar;
+   tablet  (600–1199): navigation rail at the start, a list panel that opens beside the map, sheets at the end;
+   desktop (≥ 1200): rail, a list panel that stays, the map, sheets at the end, a floating marking bar with keys. */
+.shell { position: fixed; inset: 0; overflow: hidden; --edge: 0.75rem; --rail: 5.5rem; --panel: 23.5rem; --sheet: 25rem; --start: var(--edge); --end: var(--edge); }
+.shell.tablet, .shell.desktop { --start: calc(var(--rail) + var(--edge)); }
+.shell.with-list { --start: calc(var(--rail) + var(--panel) + var(--edge)); }
+.shell.with-sheet { --end: calc(var(--sheet) + 2 * var(--edge)); }
 .map, .map.maplibregl-map { position: absolute; inset: 0; background: var(--surface-dim); }
 .map .maplibregl-canvas { outline: none; }
 
+/* ---- navigation: the rail of a tablet and desktop ---- */
+.rail-nav {
+  position: absolute; z-index: 30; inset-block: 0; inset-inline-start: 0; width: var(--rail);
+  display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: calc(var(--safe-top) + 0.75rem) 0 calc(var(--safe-bottom) + 0.75rem);
+  background: var(--surface-container); border-inline-end: 1px solid var(--outline-variant);
+}
+.rail-mark { display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: 1rem; border-radius: 30% 70% 62% 38% / 45% 40% 60% 55%; background: var(--primary); color: var(--on-primary); }
+.nav-item { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; width: 100%; padding: 0.375rem 0; color: var(--on-surface-variant); font: var(--type-label); }
+.nav-pill { display: grid; place-items: center; width: 3.5rem; height: 2rem; border-radius: 1rem; --ink: var(--on-surface); transition: background-color var(--fade), width var(--move-fast); }
+.nav-item[aria-current] { color: var(--on-surface); }
+.nav-item[aria-current] .nav-pill { background: var(--secondary-container); color: var(--on-secondary-container); }
+.nav-item:active .nav-pill { width: 3rem; }
+.nav-label { max-width: 100%; padding: 0 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- the list panel beside the map (tablet, desktop) ---- */
+.panel {
+  position: absolute; z-index: 25; inset-block: 0; inset-inline-start: var(--rail); width: var(--panel); display: flex; flex-direction: column;
+  background: var(--surface-low); border-inline-end: 1px solid var(--outline-variant); box-shadow: var(--elev-1); animation: panel-in var(--move);
+}
+@keyframes panel-in { from { transform: translateX(-1rem); opacity: 0; } }
+.tablet .panel { box-shadow: var(--elev-3); }
+.section-head { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: calc(var(--safe-top) + 1rem) 0.75rem 0.5rem 1.25rem; }
+.section-choice { padding: 0 1rem 0.5rem; }
+.studio-body { flex: 1 1 auto; overflow-y: auto; padding: 0.5rem 1rem calc(1rem + var(--safe-bottom)); display: flex; flex-direction: column; gap: 1rem; }
+
+/* ---- a list as a page of its own (phone) ---- */
+.page { position: absolute; z-index: 35; inset: 0 0 calc(5rem + var(--safe-bottom)); display: flex; flex-direction: column; background: var(--surface); animation: page-in var(--move-fast); }
+@keyframes page-in { from { opacity: 0; transform: translateY(0.75rem); } }
+
+/* ---- the navigation bar of a phone ---- */
+.bar-nav {
+  position: absolute; z-index: 36; inset-inline: 0; bottom: 0; display: flex; justify-content: space-around;
+  padding: 0.75rem 0.5rem calc(0.75rem + var(--safe-bottom)); background: var(--surface-container); border-top: 1px solid var(--outline-variant);
+}
+.bar-nav .nav-item { flex: 1 1 0; }
+
+/* ---- the top: search (with the person), the live strip ---- */
 .top {
   position: absolute; z-index: 20; top: calc(var(--safe-top) + var(--edge)); inset-inline-start: calc(var(--start) + var(--safe-left));
-  width: min(36rem, calc(100% - var(--start) - var(--end) - 4.5rem)); display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none;
+  width: max(min(20rem, calc(100% - var(--start) - 4.5rem)), min(34rem, calc(100% - var(--start) - var(--end) - 4.5rem))); display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none;
   transition: inset-inline-start var(--move), width var(--move);
 }
+.phone .top { width: calc(100% - 2 * var(--edge) - var(--safe-left) - var(--safe-right)); }
 .top > * { pointer-events: auto; }
-.top .searchbar { padding-inline: 0.25rem 0.25rem; }
-.top .searchbar input { padding-inline-start: 0.25rem; }
+.top .searchbar { padding-inline: 1rem 0.25rem; }
+.avatar-btn { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; --ink: var(--on-surface); }
+.avatar-btn .avatar { width: 2.25rem; height: 2.25rem; font: var(--type-label); }
 .search-results { border-radius: var(--shape-xl); background: var(--surface-container); box-shadow: var(--elev-3); padding: 0.5rem; max-height: min(60dvh, 30rem); overflow-y: auto; animation: rise var(--move-fast); }
 .search-none { padding: 0.75rem 1rem; }
 @keyframes rise { from { opacity: 0; transform: translateY(-0.5rem) scale(0.98); } }
-
-/* the live strip: who is out now */
 .live { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.125rem 1.5rem 0.75rem 0.125rem; margin-bottom: -0.625rem;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); }
 .live-chip {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 1rem 0 0.875rem; flex: none; border-radius: var(--shape-full);
-  background: var(--surface-container); color: var(--on-surface); --ink: var(--on-surface); box-shadow: var(--elev-2); font: var(--type-label-l);
-  transition: border-radius var(--move-fast);
+  background: var(--surface-container); color: var(--on-surface); --ink: var(--on-surface); box-shadow: var(--elev-2); font: var(--type-label-l); transition: border-radius var(--move-fast);
 }
 .live-chip:active { border-radius: var(--shape-md); }
 .live-meta { color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
-.live-dot, .online-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--done); flex: none; box-shadow: 0 0 0 0 var(--done); animation: beat 1.8s ease-out infinite; }
+.live-dot, .online-dot { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--done); flex: none; animation: beat 1.8s ease-out infinite; }
 @keyframes beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--done) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 0.5rem transparent; } }
 @media (prefers-reduced-motion: reduce) { .live-dot, .online-dot { animation: none; } }
 
-.rail { position: absolute; z-index: 15; inset-inline-end: calc(var(--end) + var(--safe-right)); top: calc(var(--safe-top) + 5rem); transition: inset-inline-end var(--move); }
+/* ---- map controls at the end ---- */
+.rail { position: absolute; z-index: 15; inset-inline-end: calc(var(--end) + var(--safe-right)); top: calc(var(--safe-top) + 5.25rem); transition: inset-inline-end var(--move); }
+.phone .rail { top: calc(var(--safe-top) + 7.5rem); }
 .rail .toolbar { padding: 0.25rem; gap: 0; }
 .rail .btn { --h: 2.75rem; }
 
-/* the bottom: the marking bar and the mode button, or the drawing bar */
+/* ---- the bottom: marking, drawing, or the way to draw ---- */
 .workbar, .drawbar {
-  position: absolute; z-index: 20; bottom: calc(var(--safe-bottom) + var(--edge)); inset-inline: calc(var(--start) + var(--safe-left)) calc(var(--end) + var(--safe-right));
+  position: absolute; box-sizing: border-box; z-index: 20; bottom: calc(var(--safe-bottom) + var(--edge)); inset-inline: calc(var(--start) + var(--safe-left)) calc(var(--end) + var(--safe-right));
   display: flex; align-items: flex-end; gap: 0.5rem; pointer-events: none; transition: inset-inline var(--move);
 }
+.phone .workbar.idle { bottom: calc(5.75rem + var(--safe-bottom)); }
 .workbar > *, .drawbar > * { pointer-events: auto; }
 .workbar > .grow { pointer-events: none; }
+/* the marking bar sits in a dock as wide as the room between the bars; it floats in the middle of it and stacks when the room is narrow */
+.workdock {
+  position: absolute; z-index: 20; bottom: calc(var(--safe-bottom) + var(--edge)); inset-inline: calc(var(--start) + var(--safe-left)) calc(var(--end) + var(--safe-right));
+  display: flex; justify-content: center; container-type: inline-size; pointer-events: none; transition: inset-inline var(--move);
+}
+.workbar[role="region"] {
+  position: static; flex-direction: column; align-items: stretch; gap: 0.5rem; width: fit-content; max-width: 100%; min-width: 0; padding: 0.5rem 0.75rem 0.75rem;
+  border-radius: var(--shape-xl); background: var(--surface-container); box-shadow: var(--elev-3); pointer-events: auto;
+}
+.work-head { display: flex; align-items: center; gap: 0.5rem; }
+.work-gebiet { display: inline-flex; align-items: center; gap: 0.625rem; padding: 0.25rem 0.75rem 0.25rem 0.25rem; border-radius: var(--shape-full); --ink: var(--on-surface); min-width: 0; }
+.work-gebiet > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-gebiet .ring { --size: 2.25rem; --stroke: 0.25rem; --ring-hole: var(--surface-container); font: var(--type-label-s); }
+.work-note { padding: 0 0.5rem 0.25rem; }
+.work-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.work-sep { width: 1px; align-self: stretch; margin: 0.25rem 0.25rem; background: var(--outline-variant); }
 .paint { display: flex; gap: 0.25rem; }
-.paint .btn { --pad-x: 0.875rem; }
+.paint-btn { --h: 3rem; --pad-x: 1rem; }
+.tools { display: flex; gap: 0.125rem; padding: 0.25rem; border-radius: var(--shape-full); background: var(--surface-high); }
+.tool-btn {
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 2.5rem; padding: 0 0.875rem; border-radius: var(--shape-full); flex: none;
+  color: var(--on-surface-variant); --ink: var(--on-surface-variant); font: var(--type-label-l); transition: background-color var(--fade), border-radius var(--move-fast);
+}
+.tool-btn .icon { width: 1.25rem; height: 1.25rem; }
+.tool-btn[aria-checked="true"] { background: var(--primary); color: var(--on-primary); --ink: var(--on-primary); }
+.tool-btn:active { border-radius: var(--shape-md); }
 .drawbar { flex-direction: column; align-items: center; }
 .draw-hint { box-shadow: var(--elev-2); max-width: 30rem; pointer-events: none !important; }
-@media (max-width: 34rem) {
-  .paint .btn > span { display: none; }
-  .paint .btn { padding: 0; width: 3rem; }
-}
 
-/* which Gebiet one works in */
-.working-chip {
-  position: absolute; z-index: 18; inset-inline-start: calc(var(--start) + var(--safe-left)); bottom: calc(var(--safe-bottom) + var(--edge) + 4.75rem);
-  display: inline-flex; align-items: center; gap: 0.125rem; padding: 0.25rem; border-radius: var(--shape-full);
-  background: var(--surface-container); box-shadow: var(--elev-2); transition: inset-inline-start var(--move);
+/* little room (a phone, a tablet with a sheet open): the status in big words over the tools as equal columns */
+@container (max-width: 46rem) {
+  .workbar[role="region"] { width: 100%; }
+  .paint { flex: 1 1 100%; }
+  .paint-btn { flex: 1 1 0; min-width: 0; --h: 3.25rem; --pad-x: 0.5rem; }
+  .work-sep { display: none; }
+  .tools { flex: 1 1 100%; border-radius: var(--shape-lg); }
+  .tool-btn { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.125rem; height: 3.5rem; padding: 0; border-radius: var(--shape-md); font: var(--type-label-s); }
+  .tool-btn[aria-checked="true"] { border-radius: var(--shape-lg); }
+  .work-head .btn { --h: 2.5rem; }
 }
-.working-chip .ring { --size: 2.25rem; --stroke: 0.25rem; --ring-hole: var(--surface-container); font: var(--type-label-s); }
-.working-name { display: inline-flex; align-items: center; gap: 0.5rem; padding-inline-end: 0.5rem; border-radius: var(--shape-full); --ink: var(--on-surface); max-width: 14rem; }
-.working-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shell:not(.working) .working-chip { display: none; }
+/* a phone: docked to the bottom edge */
+.phone .workdock { inset-inline: 0; bottom: 0; }
+.phone .workbar[role="region"] { border-radius: var(--shape-xl) var(--shape-xl) 0 0; padding-bottom: calc(0.75rem + var(--safe-bottom)); }
 
-/* the Studio as a column */
-.studio-col {
-  position: absolute; z-index: 25; top: calc(var(--safe-top) + var(--edge)); bottom: calc(var(--safe-bottom) + var(--edge)); inset-inline-start: var(--edge);
-  width: var(--col); display: flex; flex-direction: column; border-radius: var(--shape-xl); background: var(--surface-low); box-shadow: var(--elev-2);
-  overflow: hidden; animation: slide-in var(--move-slow);
-}
-.studio-col .tabs, .sheet .tabs { padding: 0.25rem 0.25rem 0; flex: none; gap: 0; overflow: visible; }
-/* four places in a narrow column: icon over word, each a quarter, nothing cut off */
-.studio-col .tab, .sheet .tab { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 0.125rem; height: 4rem; padding: 0 0.25rem; font: var(--type-label); }
-.studio-col .tab > span, .sheet .tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.studio-col .tab::after, .sheet .tab::after { inset-inline: 25%; }
-.studio-body { flex: 1 1 auto; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
-.sheet .studio-body { padding: 0; overflow: visible; }
-@keyframes slide-in { from { transform: translateX(-1.5rem); opacity: 0; } }
+/* ---- lists ---- */
 .studio-actions { flex-wrap: wrap; }
 .studio-group { display: flex; flex-direction: column; }
 .studio-group .list-heading { padding-inline: 0.25rem; }
@@ -90,12 +143,18 @@
 .tabular { font-variant-numeric: tabular-nums; }
 .gebiet-sheet .progress { flex: 1 1 auto; }
 
-/* the sheets of the app stand at the end on a wide screen */
-@media (min-width: 56.25rem) {
-  .sheet.side.end { top: calc(var(--safe-top) + 0.75rem); }
+/* ---- sheets: at the end on a tablet and desktop, from below on a phone ---- */
+@media (min-width: 37.5rem) {
+  .sheet.side, .sheet.side.end { top: calc(var(--safe-top) + 0.75rem); bottom: 0.75rem; inset-inline: auto 0.75rem; width: var(--sheet, 25rem); max-width: none; max-height: none; margin: 0;
+    border-radius: var(--shape-xl); transform: translateX(110%); }
+  .sheet.side.open { transform: none; }
+  .sheet.side .sheet-handle { display: none; }
+  .sheet.side .sheet-head { padding-top: 1rem; }
 }
 
-/* the snackbar stands above the bars at the bottom, never over them */
-body:has(.shell .workbar .toolbar) .snackbar { --snack-lift: 4.75rem; }
+/* the snackbar stands above whatever is at the bottom */
+body:has(.shell.phone .bar-nav) .snackbar { --snack-lift: 5.25rem; }
+body:has(.shell .workbar[role="region"]) .snackbar { --snack-lift: 9rem; }
+body:has(.shell.tablet .workbar[role="region"]) .snackbar { --snack-lift: 12.75rem; }
+body:has(.shell.phone .workbar[role="region"]) .snackbar { --snack-lift: 12rem; }
 body:has(.shell .drawbar) .snackbar { --snack-lift: 8.25rem; }
-body:has(.shell.working) .snackbar { --snack-lift: 8.5rem; }

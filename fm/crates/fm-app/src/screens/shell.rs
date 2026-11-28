@@ -1,23 +1,26 @@
-//! The app once it runs: the map over the whole screen, the search bar and the live strip on top, the rail at the side, the marking bar and
-//! the mode button at the bottom; the Studio as a column on a wide screen; one sheet at a time, at the object it is about.
+//! The app once it runs, in the layout of its screen (`Form`): a phone has the map with a navigation bar at the bottom and the lists as pages;
+//! a tablet a navigation rail and lists that open beside the map; a desktop the rail, a list panel that stays, the map, and details in a
+//! column at the end. One sheet at a time, at the object it is about.
 use super::{
     controls::{DrawBar, IdleBar, Rail, WorkBar},
     forms::{SaveDrawing, StartLauf},
     gebiet::GebietSheet,
     house::HouseSheet,
+    nav::{NavBar, NavRail},
     settings::{Help, Settings},
-    studio::Studio,
+    studio::Section,
     topbar::TopBar,
 };
 use crate::{
     app::{
         actions,
-        state::{Camera, Place, Ui},
+        state::{Camera, Form, Place, Tool, Ui},
     },
     core::{snack_of, Core},
     map::MapView,
     ui::*,
 };
+use fm_domain::Status;
 use leptos::prelude::*;
 
 fn title(core: Core, place: &Place) -> String {
@@ -33,7 +36,6 @@ fn title(core: Core, place: &Place) -> String {
         Place::House(g, k) => {
             core.ground(g).and_then(|gr| gr.field.houses.iter().find(|h| &h.key == k).map(|h| gr.field.address(h))).unwrap_or_else(|| "Haus".into())
         }
-        Place::Studio => "Studio".into(),
         Place::Settings => "Einstellungen".into(),
         Place::Help => "Hilfe".into(),
         Place::SaveDrawing => "Neues Gebiet".into(),
@@ -68,14 +70,53 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             ui.camera.set(Some(Camera::Fit([b.min[0], b.min[1], b.max[0], b.max[1]])));
         }
     });
-    // Escape closes what is on top
+    // the keys of a desktop: Escape closes what is on top; while working, 1 2 3 choose the status, A T W S L the tool, Ctrl+Z goes back
     let keys = window_event_listener(leptos::ev::keydown, move |e| {
-        if e.key() == "Escape" {
+        let typing = e
+            .target()
+            .and_then(|t| wasm_bindgen::JsCast::dyn_into::<web_sys::Element>(t).ok())
+            .is_some_and(|el| matches!(el.tag_name().as_str(), "INPUT" | "TEXTAREA"));
+        let key = e.key();
+        if key == "Escape" {
             if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
                 ui.drawing.set(None);
             } else {
                 ui.close();
             }
+            return;
+        }
+        if typing || ui.working.with_untracked(Option::is_none) || e.alt_key() {
+            return;
+        }
+        if (e.ctrl_key() || e.meta_key()) && key.eq_ignore_ascii_case("z") {
+            e.prevent_default();
+            actions::undo(core, ui);
+            return;
+        }
+        if e.ctrl_key() || e.meta_key() {
+            return;
+        }
+        let status = match key.as_str() {
+            "1" => Some(Status::Completed),
+            "2" => Some(Status::Later),
+            "3" => Some(Status::NotDeliverable),
+            _ => None,
+        };
+        if let Some(s) = status {
+            ui.paint.set(s);
+            return;
+        }
+        let tool = match key.to_ascii_lowercase().as_str() {
+            "a" => Some(Tool::Look),
+            "t" => Some(Tool::Tap),
+            "w" => Some(Tool::Brush),
+            "s" => Some(Tool::Walk),
+            "l" => Some(Tool::Lasso),
+            _ => None,
+        };
+        if let Some(t) = tool {
+            ui.tool.set(t);
+            ui.walk_from.set(None);
         }
     });
     on_cleanup(move || keys.remove());
@@ -87,14 +128,23 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
     };
     let open = Signal::derive(move || ui.place.with(Option::is_some));
     let sheet_side = Signal::derive(move || ui.wide.get());
-    let studio_col = move || ui.wide.get() && ui.studio.get();
+    let phone = Signal::derive(move || ui.form.get() == Form::Phone);
+    let busy = Signal::derive(move || ui.working.with(Option::is_some) || ui.drawing.with(Option::is_some));
     view! {
-        <div class="shell" class:with-studio=studio_col class:with-sheet=move || open.get() && ui.wide.get() class:working=move || ui.working.with(Option::is_some)>
+        <div
+            class=move || format!("shell {}", ui.form.get().class())
+            class:with-list=move || ui.studio.get() && !phone.get()
+            class:with-sheet=move || open.get() && !phone.get()
+            class:working=move || ui.working.with(Option::is_some)
+        >
             <MapView core=core ui=ui on_tap=on_tap on_stroke=on_stroke />
-            <Show when=studio_col>
-                <aside class="studio-col" aria-label="Studio">
-                    <Studio core=core ui=ui />
-                </aside>
+            <Show when=move || !phone.get()>
+                <NavRail ui=ui />
+                <Show when=move || ui.studio.get()>
+                    <aside class="panel" aria-label="Liste">
+                        <Section core=core ui=ui />
+                    </aside>
+                </Show>
             </Show>
             <TopBar core=core ui=ui />
             <Rail core=core ui=ui />
@@ -107,8 +157,13 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                     view! { <IdleBar core=core ui=ui /> }.into_any()
                 }
             }}
-            <Show when=move || ui.working.with(Option::is_some) && !ui.drawing.with(Option::is_some)>
-                <WorkingChip core=core ui=ui />
+            <Show when=move || phone.get() && ui.studio.get() && !busy.get()>
+                <div class="page">
+                    <Section core=core ui=ui />
+                </div>
+            </Show>
+            <Show when=move || phone.get() && !busy.get()>
+                <NavBar ui=ui />
             </Show>
         </div>
         <Show when=move || !sheet_side.get()>
@@ -127,7 +182,6 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             let body = match place.clone() {
                 Place::Gebiet(g) => view! { <GebietSheet core=core ui=ui gebiet=g /> }.into_any(),
                 Place::House(g, k) => view! { <HouseSheet core=core ui=ui gebiet=g key=k /> }.into_any(),
-                Place::Studio => view! { <Studio core=core ui=ui /> }.into_any(),
                 Place::Settings => view! { <Settings core=core ui=ui /> }.into_any(),
                 Place::Help => view! { <Help /> }.into_any(),
                 Place::SaveDrawing => view! { <SaveDrawing core=core ui=ui /> }.into_any(),
@@ -144,32 +198,5 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             }
         }}
         <Snackbar snack=ui.snack />
-    }
-}
-
-/// Which Gebiet one is working in, and the way out of it.
-#[component]
-fn WorkingChip(core: Core, ui: Ui) -> impl IntoView {
-    let name = Memo::new(move |_| {
-        let g = ui.working.get();
-        core.read(|i| g.as_ref().and_then(|g| i.device.world().gebiet(g).map(|x| x.name.clone()))).flatten().unwrap_or_default()
-    });
-    let progress = Memo::new(move |_| {
-        let Some(g) = ui.working.get() else { return 0 };
-        let houses = core.ground(&g).map_or(0, |gr| gr.field.houses.len() as u32);
-        core.read(|i| crate::model::overview::Progress::of(&i.device.tally(&g), houses).percent()).unwrap_or(0)
-    });
-    view! {
-        <div class="working-chip">
-            <button type="button" class="working-name state" on:click=move |_| {
-                if let Some(g) = ui.working.get_untracked() {
-                    ui.show(Place::Gebiet(g));
-                }
-            }>
-                <Ring value=progress meter=Meter::Done />
-                <span class="title-s">{move || name.get()}</span>
-            </button>
-            <IconButton icon=IconName::Close label="Gebiet verlassen" on_click=move |()| actions::stop_working(core, ui) />
-        </div>
     }
 }

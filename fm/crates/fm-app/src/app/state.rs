@@ -27,6 +27,37 @@ impl Tool {
     }
 }
 
+/// What kind of screen: each has a layout of its own (a phone layout is not stretched onto a desktop, nor the other way round).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Form {
+    /// Below 600 px: the map with a navigation bar at the bottom; lists are pages of their own.
+    #[default]
+    Phone,
+    /// 600 to 1199 px: a navigation rail at the side; lists open as a panel beside the map.
+    Tablet,
+    /// From 1200 px: rail, a list panel that stays, the map, and details in a column at the end.
+    Desktop,
+}
+
+impl Form {
+    pub fn of_width(px: f64) -> Form {
+        if px < 600.0 {
+            Form::Phone
+        } else if px < 1200.0 {
+            Form::Tablet
+        } else {
+            Form::Desktop
+        }
+    }
+    pub fn class(self) -> &'static str {
+        match self {
+            Form::Phone => "phone",
+            Form::Tablet => "tablet",
+            Form::Desktop => "desktop",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StudioTab {
     #[default]
@@ -41,8 +72,6 @@ pub enum StudioTab {
 pub enum Place {
     Gebiet(GebietId),
     House(GebietId, Key),
-    /// The Studio as a sheet (on a narrow screen; on a wide one it is a column of its own).
-    Studio,
     Settings,
     Help,
     /// Name and Gruppe of a Gebiet just drawn.
@@ -88,13 +117,14 @@ pub struct Ui {
     /// The scheme in effect now (the choice, or what the device asks for).
     pub dark: RwSignal<bool>,
     pub studio_tab: RwSignal<StudioTab>,
-    /// The screen is wide enough for the Studio column (900 px).
+    /// The screen is wide enough for sheets at the side (tablet and desktop).
     pub wide: RwSignal<bool>,
+    pub form: RwSignal<Form>,
     pub search: RwSignal<String>,
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
     pub mode_menu: RwSignal<bool>,
-    /// The Studio column is shown (wide screens).
+    /// A list is shown: on a phone as a page over the map, on a tablet or desktop as a panel beside it.
     pub studio: RwSignal<bool>,
 }
 
@@ -114,11 +144,12 @@ impl Ui {
             dark: RwSignal::new(false),
             studio_tab: RwSignal::new(StudioTab::Gebiete),
             wide: RwSignal::new(false),
+            form: RwSignal::new(Form::Phone),
             search: RwSignal::new(String::new()),
             searching: RwSignal::new(false),
             camera: RwSignal::new(None),
             mode_menu: RwSignal::new(false),
-            studio: RwSignal::new(true),
+            studio: RwSignal::new(false),
         }
     }
 
@@ -133,5 +164,19 @@ impl Ui {
     pub fn close(self) {
         self.place.set(None);
         self.selected.set(None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Form;
+
+    #[test]
+    fn three_forms_by_width() {
+        assert_eq!(Form::of_width(390.0), Form::Phone);
+        assert_eq!(Form::of_width(599.0), Form::Phone);
+        assert_eq!(Form::of_width(600.0), Form::Tablet);
+        assert_eq!(Form::of_width(1199.0), Form::Tablet);
+        assert_eq!(Form::of_width(1200.0), Form::Desktop);
     }
 }

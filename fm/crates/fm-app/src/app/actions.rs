@@ -43,9 +43,19 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     }
     core.open(gebiet);
     ui.working.set(Some(gebiet.clone()));
+    // a tablet gives the map the room the list took; a desktop has room for both
+    if ui.form.get_untracked() == crate::app::state::Form::Tablet {
+        ui.studio.set(false);
+    }
     ui.walk_from.set(None);
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
+    // the first thing to know, said once when one arrives
+    ui.say(if may {
+        "Tippe auf ein Haus: es wird „Erledigt“. Nochmal tippen nimmt es zurück."
+    } else {
+        "Tippe auf ein Haus, um seine Hinweise zu sehen."
+    });
     show_gebiet(core, ui, gebiet);
 }
 
