@@ -208,6 +208,11 @@ wird beim Umzug der Engine geprüft), `clippy -D warnings`, keine Rechte in SQL.
 - Sitzungen, Einladungen, Passkeys, TOTP, Widerruf mit Schließen offener Verbindungen (Plan 061 §3, §12).
 - Leptos und MapLibre. Eine Karte ganz in Rust gibt es für Telefone nicht in brauchbarer Reife; MapLibre bleibt das eine fremde Bauteil.
 - Das Bedienkonzept aus Plan 061 §7 (Modusknopf, Schnellleiste, Befehlsleiste, Studio, Live-Streifen).
+- **Beim Arbeiten gehört der Bildschirm der Karte** (Vorgabe des Eigentümers vom 2026-11-28). Markieren und Zeichnen sind Feinarbeit auf
+  kleinen Telefonen: Im Arbeitsmodus liegt unten nur eine schmale Leiste (die „Werkbank“, eine Zeile, 56 px). Status und Werkzeug klappen
+  erst bei Bedarf an derselben Stelle zu einer Zeile auf und gleich wieder zu. Kein Panel bleibt offen, kein Hinweistext erklärt die
+  Bedienung (Erklärungen nur in der Hilfe), und die Leiste tritt zurück, solange ein Finger auf der Karte arbeitet. Suchleiste, Zoom und
+  Kompass bleiben. Eine neue Bedienfläche im Arbeitsmodus muss sich daran messen lassen: `scripts/fm-e2e/bench-flow.mjs` prüft Höhe und Breite.
 
 ## 8. Reihenfolge
 
@@ -352,6 +357,23 @@ geprüft werden kann, bevor sich das Netz dazwischenschiebt.
   griff und die Seite abbrechen ließ (der Grund, warum das mal ging und mal nicht); ein Mitglied fragte die Personenliste ab, die es nicht
   sehen darf.
 
+**Oberfläche, Arbeitsmodus: die Werkbank statt des Markierpanels** (`fm-app/src/screens/bench/`, `style/42-bench.css`).
+
+- Vorher lag beim Markieren dauerhaft ein Panel von 196 px (23 % eines 390×844-Telefons) unten: Gebiet mit Zurück und Fertig, drei große
+  Statusknöpfe, fünf Werkzeuge. Dazu oben der Live-Streifen und beim Ankommen ein Hinweistext.
+- Jetzt eine Pille aus fünf runden Feldern (Fortschritt, Status als Farbscheibe, Werkzeug, Zurück, Fertig): 56 px hoch und 264 px breit (gemessen bei 390×844: 68 px vom unteren Rand),
+  links und rechts bleibt Karte. Antippen von Status oder Werkzeug faltet dieselbe Pille in eine Zeile der Wahlmöglichkeiten um (Spalten
+  von `0fr` zu `1fr`, ohne Messen); eine Wahl faltet zurück. Schneller in einem Zug: draufdrücken, auf die Wahl ziehen, loslassen (die Wahl
+  unter dem Finger hebt sich, ein leichter Vibrationsimpuls je Raster). Ein Tipp auf die Karte faltet zu und markiert nichts; Escape ebenso.
+- Während ein Finger wischt, eine Schlinge zieht oder die Karte schiebt, blendet die Pille aus und kommt danach zurück. Mehrere gesetzte
+  Häuser und „Zurück“ melden sich als kurze Blase über der Pille statt als Snackbar; Fehler bleiben Snackbar. Der erste Punkt einer Strecke
+  zeigt sich als Punkt am Werkzeug statt als Text. Der Live-Streifen ist beim Arbeiten und Zeichnen am Telefon aus; die Kartenleiste
+  rückt nach oben. Zeichnen eines Gebiets hat dieselbe Pille (Abbrechen, Ecken, letzte Ecke weg, Fertig). Tasten am Desktop wie bisher.
+- Bewiesen in Headless-Chromium (`node scripts/fm-e2e/bench-flow.mjs`, 65 Prüfungen): 360 und 390 px, Tablet 820, Desktop 1280 dunkel;
+  Höhe ≤ 56 px und ≤ 72 px vom unteren Rand, passt in die Breite; Antippen- und Zieh-Auswahl, Loslassen daneben wählt nichts, Kartentipp
+  faltet ohne zu markieren, Zurücktreten beim Lasso und Wiederkommen, Blase mit der Zahl, Zurück, Tasten, Zuschauer ohne Schreibangebot,
+  Zeichnen ab drei Ecken. Nicht geprüft: echte Telefone (Vibration, Daumenreichweite, iOS-Safari).
+
 **Schritt 6, Aufräumen: begonnen.** Entfernt: die App aus 6 (`flyermap-web`), `flyermap-sync`, `flyermap-search` und ihre Skripte und
 Abläufe (`rs-web-*`, `rs-e2e/app-local.sh` mit `local-*.mjs`); der Server-Ablauf aus 6 nimmt die erfundene Quelle aus `fm-maps`. Bewusst
 **nicht** entfernt: `flyermap-worker` mit `flyermap-wire` und `flyermap-rights`, weil der Release-Workflow für Unstable ihn (hinter der
@@ -359,7 +381,17 @@ Variablen `RUST_API_ON_UNSTABLE`) noch baut und ausliefern kann; das entscheidet
 eingebunden: Engine, Pack, Gebietsgeometrie und das Verzeichnis aus 6 (`flyermap-server` mit `host`, `identity`, `aktion`, `protocol`,
 `core`, `diag`). Sie ziehen mit dem Umzug des Verzeichnisses nach `fm-directory` um; danach ist `flyermap-rs/` leer.
 
+**Arbeitsmodus: die Bank (aus dem Zweig einer anderen KI übernommen und geprüft).** Die kleine Pille mit Fortschritt, Status, Werkzeug,
+Zurück und Fertig, die sich an Ort und Stelle aufklappt (auch mit einer Geste: drücken, schieben, loslassen), ersetzt die große Markierleiste.
+Übernommen mit ihren Prüfungen; geändert: sie sitzt rechts unter dem Daumen (eine Einstellung legt sie für die linke Hand nach links), auf dem
+Telefon verschwindet beim Arbeiten auch die Suche. Nicht übernommen: die Änderung an `AGENTS.md`, die das private Kontext-Repo für veraltet
+erklärt (das muss der Eigentümer selbst sagen); übernommen nur die Prüfbefehle von 7.
+
+**Start ohne Netz: gebaut, zum Teil bewiesen.** Ein Service Worker hält die Dateien der App (ein Zwischenspeicher je Build) und jedes gesehene
+Stück der Karte (unveränderlich, also für immer); die App merkt sich die zuletzt geöffnete Aktion und bietet ohne Server „Weiter in …“ an.
+Bewiesen ist im Browser, dass der Service Worker die Seite übernimmt und App und Stück hält; der Neustart selbst ohne Netz ließ sich mit
+Playwrights Offline-Schalter nicht verlässlich nachstellen und bleibt für ein echtes Gerät.
+
 **Noch nicht da (ehrlich):** Overpass vom Gerät aus (der Weg ist gebaut, aber aus der Sandbox gesperrt und damit ungeprüft), das Ableiten
-in einem Worker statt auf dem Hauptthread, Passkey-Anmeldung in der Oberfläche (der Server kann es, die App bietet nur das Passwort), ein
-Service Worker für den Start ohne Netz, der Ausgang in IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
+in einem Worker statt auf dem Hauptthread, Passkey-Anmeldung in der Oberfläche (der Server kann es, die App bietet nur das Passwort), der Ausgang in IndexedDB statt `localStorage` (Grenze rund 5 MB), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
 nach Neuladen frisch.

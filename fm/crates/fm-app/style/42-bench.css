@@ -1,0 +1,104 @@
+/* The bench (src/screens/bench.rs): the one bar while working on the map, the same on every screen. Folded it is a pill of five round
+   slots; the status or the tool unfold it in place into one row of choices (a grid column that grows from 0fr to 1fr, so the pill morphs
+   to its new width without measuring anything), and it folds back when a choice is taken. While a finger works on the map it steps away. */
+.bench-dock {
+  position: absolute; z-index: 20; bottom: calc(var(--safe-bottom) + var(--edge));
+  inset-inline: calc(var(--start) + var(--safe-left)) calc(var(--end) + var(--safe-right));
+  display: flex; justify-content: flex-end; pointer-events: none; transition: inset-inline var(--move);
+}
+/* under the thumb: right by default, left for a left hand (Einstellungen) */
+.left-hand .bench-dock { justify-content: flex-start; }
+.left-hand .workbar.idle { flex-direction: row-reverse; }
+/* while working the map has the screen: on a phone no search and no live strip on top; elsewhere no live strip */
+.phone.working .top { display: none; }
+.working .live { display: none; }
+.bench {
+  --bench-h: 3.5rem; --slot: 3rem;
+  position: relative; display: flex; align-items: center; height: var(--bench-h); max-width: 100%; padding: 0.25rem;
+  border-radius: calc(var(--bench-h) / 2); background: var(--surface-container); color: var(--on-surface); box-shadow: var(--elev-3);
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  /* coming back: after a breath, so that a finger that lifts and goes on does not make it blink */
+  transition: opacity var(--fade) 140ms, transform var(--move-fast) 140ms, border-radius var(--move-fast), background-color var(--fade);
+}
+.bench.unfolded { border-radius: var(--shape-xl); background: var(--surface-high); }
+.bench.away { opacity: 0; transform: translateY(1rem) scale(0.94); pointer-events: none; transition: opacity var(--fade-fast), transform var(--fade); }
+.bench :focus-visible { outline-offset: -0.1875rem; }
+
+/* the three rows of one pill: only the open one has width */
+.fold { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns var(--move-fast), opacity var(--fade-fast); }
+.fold.open { grid-template-columns: 1fr; opacity: 1; transition: grid-template-columns var(--move-fast), opacity var(--fade) 60ms; }
+.fold-in { display: flex; align-items: center; gap: 0.25rem; min-width: 0; overflow: hidden; }
+
+/* a round slot */
+.bench-btn {
+  display: grid; place-items: center; flex: none; width: var(--slot); height: var(--slot); padding: 0; border-radius: 50%;
+  color: var(--on-surface-variant); --ink: var(--on-surface-variant);
+  transition: border-radius var(--move-fast), background-color var(--fade), color var(--fade), transform var(--move-fast), opacity var(--fade);
+}
+.bench-btn .icon { width: 1.5rem; height: 1.5rem; }
+.bench-btn:active:not(:disabled) { border-radius: var(--shape-md); }
+.bench-ring .ring { --size: 2.5rem; --stroke: 0.25rem; --ring-hole: var(--surface-container); font: var(--type-label-s); }
+
+/* the colour of a status, wherever it is shown on the bench (and over it) */
+.bench-dock .done { --c: var(--done); --on-c: var(--on-done); --c-soft: var(--done-container); --on-c-soft: var(--on-done-container); }
+.bench-dock .later { --c: var(--later); --on-c: var(--on-later); --c-soft: var(--later-container); --on-c-soft: var(--on-later-container); }
+.bench-dock .nope { --c: var(--nope); --on-c: var(--on-nope); --c-soft: var(--nope-container); --on-c-soft: var(--on-nope-container); }
+
+/* the status the tools set: a disc of its colour */
+.bench-paint { background: var(--c); color: var(--on-c); --ink: var(--on-c); }
+.bench-paint .icon { width: 1.625rem; height: 1.625rem; }
+/* the tool in the hand: a tonal disc; a walk with its first house set carries a dot */
+.bench-tool { background: var(--secondary-container); color: var(--on-secondary-container); --ink: var(--on-secondary-container); overflow: visible; }
+.bench-tool.armed::after {
+  content: ""; position: absolute; top: 0.25rem; inset-inline-end: 0.25rem; width: 0.75rem; height: 0.75rem; border-radius: 50%;
+  background: var(--tertiary); box-shadow: 0 0 0 0.125rem var(--surface-container); animation: bench-armed 1.6s ease-out infinite;
+}
+@keyframes bench-armed { 0% { scale: 1; } 30% { scale: 1.25; } 60%, 100% { scale: 1; } }
+
+/* a choice of the unfolded row: a symbol over its word */
+.bench-opt {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem; flex: none;
+  width: 3.75rem; height: var(--slot); padding: 0; border-radius: var(--shape-lg);
+  color: var(--on-surface-variant); --ink: var(--on-surface-variant); font: var(--type-label-s); white-space: nowrap;
+  transition: border-radius var(--move-fast), background-color var(--fade), color var(--fade), transform var(--move-fast), box-shadow var(--fade);
+}
+.bench-opt .icon { width: 1.25rem; height: 1.25rem; }
+.bench-opt[aria-checked="true"] { border-radius: calc(var(--slot) / 2); background: var(--primary); color: var(--on-primary); --ink: var(--on-primary); }
+.bench-opt.done, .bench-opt.later, .bench-opt.nope { width: 5.25rem; background: var(--c-soft); color: var(--on-c-soft); --ink: var(--on-c-soft); }
+.bench-opt.done[aria-checked="true"], .bench-opt.later[aria-checked="true"], .bench-opt.nope[aria-checked="true"] { background: var(--c); color: var(--on-c); --ink: var(--on-c); }
+.bench-opt:active, .bench-opt.hover { transform: translateY(-0.25rem) scale(1.06); box-shadow: var(--elev-2); border-radius: var(--shape-md); }
+.fold.open .bench-opt { animation: bench-opt-in var(--move-fast) both; }
+.fold-in > .bench-opt:nth-child(2) { animation-delay: 22ms; }
+.fold-in > .bench-opt:nth-child(3) { animation-delay: 44ms; }
+.fold-in > .bench-opt:nth-child(4) { animation-delay: 66ms; }
+.fold-in > .bench-opt:nth-child(5) { animation-delay: 88ms; }
+@keyframes bench-opt-in { from { opacity: 0; transform: translateY(0.5rem) scale(0.8); } }
+
+/* what just happened: a word that rises over the bench and fades */
+.bench-flash {
+  position: absolute; bottom: calc(100% + 0.625rem); left: 50%; translate: -50% 0; z-index: 1; --c: transparent;
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 2.25rem; padding: 0 0.875rem 0 0.375rem; border-radius: var(--shape-full);
+  background: var(--inverse-surface); color: var(--inverse-on-surface); --ink: var(--inverse-on-surface); box-shadow: var(--elev-2);
+  font: var(--type-title-s); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+  animation: bench-flash 1.7s linear both;
+}
+.bench-flash .icon { width: 1.5rem; height: 1.5rem; padding: 0.1875rem; border-radius: 50%; background: var(--c); color: var(--on-c, var(--inverse-on-surface)); }
+.bench-flash.plain { padding-inline-start: 0.625rem; }
+.bench-flash.plain .icon { padding: 0; width: 1.125rem; height: 1.125rem; }
+@keyframes bench-flash {
+  0% { opacity: 0; transform: translateY(0.5rem) scale(0.7); animation-timing-function: var(--spring-fast-spatial); }
+  18% { opacity: 1; transform: none; }
+  72% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateY(-0.5rem) scale(0.96); }
+}
+
+/* drawing a Gebiet: how many corners, and done as the one strong slot */
+.bench-count { display: inline-flex; align-items: center; gap: 0.375rem; height: var(--slot); padding: 0 0.75rem 0 0.5rem; color: var(--on-surface); font: var(--type-title); font-variant-numeric: tabular-nums; }
+.bench-count .icon { width: 1.25rem; height: 1.25rem; color: var(--on-surface-variant); }
+.bench-go { background: var(--primary); color: var(--on-primary); --ink: var(--on-primary); }
+.bench-go:disabled { background: var(--surface-highest); color: var(--on-surface); opacity: 0.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fold.open .bench-opt, .bench-tool.armed::after { animation: none; }
+  .bench-flash { animation-duration: 1.7s; animation-timing-function: steps(1, end); }
+}

@@ -50,12 +50,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     ui.walk_from.set(None);
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
-    // the first thing to know, said once when one arrives
-    ui.say(if may {
-        "Tippe auf ein Haus: es wird „Erledigt“. Nochmal tippen nimmt es zurück."
-    } else {
-        "Tippe auf ein Haus, um seine Hinweise zu sehen."
-    });
+    ui.picker.set(None);
     show_gebiet(core, ui, gebiet);
 }
 
@@ -65,6 +60,7 @@ pub fn stop_working(core: Core, ui: Ui) {
     }
     ui.working.set(None);
     ui.walk_from.set(None);
+    ui.picker.set(None);
     ui.tool.set(Tool::Look);
 }
 
@@ -80,8 +76,10 @@ fn apply(core: Core, ui: Ui, gebiet: &GebietId, keys: &[Key], toggle: bool) {
                     u.remove(0);
                 }
             });
-            if change.keys.len() > 1 {
-                ui.say(format!("{} · {}", crate::model::words::houses(change.keys.len() as u32), crate::model::words::status(change.status)));
+            // more than one house: the count rises over the bar (one house is told by its colour on the map)
+            let houses = change.keys.iter().filter(|k| k.kind() == Some(fm_domain::EntityKind::House)).count();
+            if houses > 1 {
+                ui.flash(houses.to_string(), Some(change.status));
             }
             crate::platform::feedback(change.status);
         }
@@ -97,13 +95,14 @@ pub fn undo(core: Core, ui: Ui) {
             return;
         }
     }
-    ui.say("Zurückgenommen");
+    ui.flash("Zurück", None);
 }
 
 /// A tap on the map.
 pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
-    if ui.mode_menu.get_untracked() {
-        ui.mode_menu.set(false);
+    // an unfolded bar folds back first; the tap that does it marks nothing
+    if ui.picker.get_untracked().is_some() {
+        ui.picker.set(None);
         return;
     }
     if ui.drawing.with_untracked(Option::is_some) {
@@ -135,10 +134,8 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
                 (Hit::House(h), Tool::Walk) => {
                     let key = ground.field.houses[*h as usize].key.clone();
                     match ui.walk_from.get_untracked() {
-                        None => {
-                            ui.walk_from.set(Some(key));
-                            ui.say("Jetzt das letzte Haus der Strecke antippen");
-                        }
+                        // the first house is shown on the map and on the tool; the second ends the walk
+                        None => ui.walk_from.set(Some(key)),
                         Some(from) => {
                             ui.walk_from.set(None);
                             let a = ground.field.houses.iter().position(|x| x.key == from);
@@ -177,7 +174,7 @@ pub fn stroke(core: Core, ui: Ui, line: Vec<LngLat>, m_per_px: f64) {
     };
     let keys: Vec<Key> = found.into_iter().map(|i| ground.field.houses[i as usize].key.clone()).collect();
     if keys.is_empty() {
-        ui.say("Da ist kein Haus");
+        ui.flash("0", None);
         return;
     }
     apply(core, ui, &gebiet, &keys, false);

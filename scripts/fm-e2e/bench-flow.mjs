@@ -1,0 +1,231 @@
+// The bench (the bar while working on the map) in a browser, on the try-out Aktion: how much of the screen it takes, and that every way of
+// using it does what it says. Needs dist-fm (scripts/fm-web-build.sh) and serves it itself.
+//   node scripts/fm-e2e/bench-flow.mjs            phone 360 and 390, tablet 820, desktop 1280; light and dark
+//   SHOTS=/some/dir node scripts/fm-e2e/bench-flow.mjs   also keeps screenshots
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const DIST = fileURLToPath(new URL('../../dist-fm/', import.meta.url));
+const SHOTS = process.env.SHOTS;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  const file = join(DIST, path.endsWith('/') ? `${path}index.html` : path);
+  let body;
+  try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+let checks = 0;
+const ok = (c, what) => { checks++; assert.ok(c, what); };
+const browser = await chromium.launch();
+
+async function open(width, height, persona, dark = false) {
+  const touch = width < 600;
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, colorScheme: dark ? 'dark' : 'light' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.text().includes('panicked')) errors.push(m.text()); });
+  await page.goto(base + '?debug');
+  await page.waitForSelector('#splash', { state: 'detached' });
+  await page.getByText(persona, { exact: true }).first().click();
+  await page.waitForFunction(() => window.__fmMap && document.querySelector('.map canvas'));
+  await page.waitForTimeout(900);
+  return { context, page, errors };
+}
+
+/** Into the Nordstadt (the Gebiet in the middle of the made-up place), from its sheet. */
+async function work(page) {
+  // the middle of the Nordstadt as the map draws it
+  const [x, y] = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const ring = m.querySourceFeatures('fm-areas').find((f) => f.properties.key === 'nordstadt').geometry.coordinates[0];
+    const xs = ring.map((p) => m.project(p));
+    return [c.x + xs.reduce((a, p) => a + p.x, 0) / xs.length, c.y + xs.reduce((a, p) => a + p.y, 0) / xs.length];
+  });
+  await page.mouse.click(x, y);
+  await page.getByRole('button', { name: /Hier verteilen|Häuser ansehen/ }).first().click();
+  await page.waitForSelector('.bench');
+  await page.waitForTimeout(800);
+}
+
+const rect = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom }; }, sel);
+const paint = (page) => page.locator('.bench-paint').getAttribute('aria-label');
+const tool = (page) => page.locator('.bench-tool').getAttribute('aria-label');
+const unfolded = (page) => page.evaluate(() => document.querySelector('.bench')?.classList.contains('unfolded'));
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+
+// 1. a member on phones: the room the bench takes, and every way of using it
+for (const [w, h] of [[360, 740], [390, 844]]) {
+  const { context, page, errors } = await open(w, h, 'Mitglied');
+  await work(page);
+  const bench = await rect(page, '.bench');
+  ok(bench.h <= 56.5, `${w}: the bench is one row (${bench.h} px)`);
+  ok(h - bench.y <= 72, `${w}: it takes at most 72 px of the height (${Math.round(h - bench.y)})`);
+  ok(bench.w <= w - 24, `${w}: it fits the width with room at the sides (${Math.round(bench.w)} of ${w})`);
+  ok(!(await page.locator('.live').isVisible()), `${w}: no live strip while working`);
+  ok((await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).isVisible()) === (w >= 600), `${w}: the search only where there is room (not on a phone)`);
+  ok(w - (bench.x + bench.w) <= 32, `${w}: the bench sits at the right, under the thumb (${Math.round(w - bench.x - bench.w)} px from the edge)`);
+  ok(await page.getByRole('button', { name: 'Norden oben' }).isVisible(), `${w}: the compass stays`);
+  ok((await page.locator('.snackbar.open').count()) === 0, `${w}: nothing explains itself on arrival`);
+  await shot(page, `bench-${w}-folded`);
+
+  // a tap unfolds the statuses in the same row; a second tap takes one and folds back
+  await page.locator('.bench-paint').click();
+  await page.waitForTimeout(500);
+  ok(await unfolded(page), `${w}: the status unfolds`);
+  const row = await rect(page, '.bench');
+  ok(row.h <= 56.5 && row.w <= w - 16, `${w}: unfolded it is still one row inside the screen (${Math.round(row.w)} px)`);
+  await shot(page, `bench-${w}-status`);
+  await page.getByRole('radio', { name: 'Später' }).click();
+  await page.waitForTimeout(500);
+  ok(!(await unfolded(page)) && (await paint(page)) === 'Status: Später', `${w}: a tap takes "Später" and folds`);
+
+  // press, slide, let go: one gesture takes a status
+  const trigger = await rect(page, '.bench-paint');
+  await page.mouse.move(trigger.x + trigger.w / 2, trigger.y + trigger.h / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(450);
+  const target = await rect(page, '[data-pick="p3"]');
+  await page.mouse.move(target.x + target.w / 2, target.y + target.h / 2, { steps: 6 });
+  ok(await page.locator('[data-pick="p3"].hover').count() === 1, `${w}: the choice under the finger lifts`);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  ok(!(await unfolded(page)) && (await paint(page)) === 'Status: Geht nicht', `${w}: slide and let go takes "Geht nicht"`);
+
+  // let go away from every choice: nothing changes
+  const t2 = await rect(page, '.bench-paint');
+  await page.mouse.move(t2.x + t2.w / 2, t2.y + t2.h / 2);
+  await page.mouse.down();
+  await page.mouse.move(t2.x + t2.w / 2, t2.y - 150, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  ok(!(await unfolded(page)) && (await paint(page)) === 'Status: Geht nicht', `${w}: letting go elsewhere takes nothing`);
+
+  // the tools the same way; a tap on the map folds the row and marks nothing
+  await page.locator('.bench-tool').click();
+  await page.waitForTimeout(500);
+  await shot(page, `bench-${w}-tools`);
+  const before = await page.evaluate(() => JSON.stringify(window.__fmMap.queryRenderedFeatures().filter((f) => f.state?.s).map((f) => [f.id, f.state.s])));
+  const map = await rect(page, '.map');
+  await page.mouse.click(map.x + map.w * 0.4, map.y + map.h * 0.45);
+  await page.waitForTimeout(400);
+  ok(!(await unfolded(page)), `${w}: a tap on the map folds the row`);
+  const after = await page.evaluate(() => JSON.stringify(window.__fmMap.queryRenderedFeatures().filter((f) => f.state?.s).map((f) => [f.id, f.state.s])));
+  ok(before === after, `${w}: and marks nothing`);
+
+  // Lasso: a loop around houses sets them all, the bench steps away while the finger draws, and the count rises over it
+  await page.locator('.bench-tool').click();
+  await page.waitForTimeout(400);
+  await page.getByRole('radio', { name: 'Lasso' }).click();
+  await page.waitForTimeout(400);
+  ok((await tool(page)) === 'Werkzeug: Lasso', `${w}: Lasso in the hand`);
+  const houses = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    return m.queryRenderedFeatures({ layers: m.getStyle().layers.filter((l) => l.source === 'fm-houses' || l.source === 'fm-dots').map((l) => l.id) })
+      .map((f) => m.project(f.geometry.type === 'Point' ? f.geometry.coordinates : f.geometry.coordinates[0][0])).map((p) => [p.x + c.x, p.y + c.y]);
+  });
+  ok(houses.length > 4, `${w}: houses on screen (${houses.length})`);
+  const [cx, cy] = houses[Math.floor(houses.length / 2)];
+  const loop = Array.from({ length: 24 }, (_, i) => [cx + 70 * Math.cos((i / 23) * 2 * Math.PI), cy + 70 * Math.sin((i / 23) * 2 * Math.PI)]);
+  await page.mouse.move(loop[0][0], loop[0][1]);
+  await page.mouse.down();
+  for (const [x, y] of loop.slice(1, 12)) await page.mouse.move(x, y);
+  await page.waitForTimeout(250);
+  ok(await page.locator('.bench.away').count() === 1, `${w}: the bench steps away while a finger draws`);
+  for (const [x, y] of loop.slice(12)) await page.mouse.move(x, y);
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const flash = await page.locator('.bench-flash').textContent().catch(() => null);
+  ok(flash && Number(flash.trim()) > 1, `${w}: the count rises over the bench (${flash?.trim()})`);
+  await shot(page, `bench-${w}-flash`);
+  await page.waitForTimeout(600);
+  ok(await page.locator('.bench.away').count() === 0, `${w}: and comes back`);
+  ok(await page.getByRole('button', { name: 'Zurück' }).isEnabled(), `${w}: a step back is offered`);
+  await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.waitForTimeout(300);
+  ok((await page.locator('.bench-flash').textContent()).includes('Zurück'), `${w}: the step back is said over the bench`);
+
+  // done: the bench goes, the bar of the map comes back
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.waitForTimeout(400);
+  ok(await page.locator('.bench').count() === 0 && await page.locator('.bar-nav').isVisible(), `${w}: done leaves the Gebiet`);
+  ok(errors.length === 0, `${w}: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 2. keys on a desktop: 1 2 3 and T W S L A, Escape folds
+{
+  const { context, page, errors } = await open(1280, 800, 'Mitglied', true);
+  await work(page);
+  await page.keyboard.press('2');
+  ok((await paint(page)) === 'Status: Später', 'desktop: 2 is "Später"');
+  await page.keyboard.press('w');
+  ok((await tool(page)) === 'Werkzeug: Wischen', 'desktop: W is Wischen');
+  await page.locator('.bench-tool').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'bench-1280-dark-tools');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(!(await unfolded(page)), 'desktop: Escape folds');
+  const bench = await rect(page, '.bench');
+  ok(bench.h <= 56.5, 'desktop: the same one row');
+  await shot(page, 'bench-1280-dark');
+  ok(errors.length === 0, `desktop: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 2b. a tablet: the bench stands in the middle of the map, clear of the navigation rail
+{
+  const { context, page, errors } = await open(820, 1180, 'Gruppenleitung');
+  await work(page);
+  const bench = await rect(page, '.bench');
+  const rail = await rect(page, '.rail-nav');
+  ok(bench.h <= 56.5 && bench.x > rail.x + rail.w, 'tablet: one row, beside the rail');
+  ok(820 - (bench.x + bench.w) <= 32, 'tablet: at the right edge of the map, under the thumb');
+  await shot(page, 'bench-820');
+  ok(errors.length === 0, `tablet: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 3. a viewer: only how far, and done
+{
+  const { context, page, errors } = await open(390, 844, 'Zuschauen');
+  await work(page);
+  ok(await page.locator('.bench-paint').count() === 0 && await page.locator('.bench-tool').count() === 0, 'viewer: nothing to set is offered');
+  ok(await page.getByRole('button', { name: 'Fertig' }).isVisible(), 'viewer: done is there');
+  await shot(page, 'bench-viewer');
+  ok(errors.length === 0, `viewer: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 4. drawing a Gebiet: the same pill, corners counted, done from three
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  await page.getByRole('button', { name: 'Gebiet zeichnen' }).click();
+  await page.waitForSelector('.bench');
+  const map = await rect(page, '.map');
+  ok(await page.getByRole('button', { name: 'Fertig' }).isDisabled(), 'draw: done waits for three corners');
+  for (const [fx, fy] of [[0.2, 0.2], [0.5, 0.18], [0.45, 0.32]]) await page.mouse.click(map.x + map.w * fx, map.y + map.h * fy);
+  await page.waitForTimeout(300);
+  ok((await page.locator('.bench-count').textContent()).trim() === '3', 'draw: three corners counted');
+  ok(await page.getByRole('button', { name: 'Fertig' }).isEnabled(), 'draw: done is offered');
+  ok((await rect(page, '.bench')).h <= 56.5, 'draw: one row');
+  await shot(page, 'bench-draw');
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
+  ok(await page.locator('.bench').count() === 0, 'draw: given up');
+  ok(errors.length === 0, `draw: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+await browser.close();
+server.close();
+console.log(`bench flow: ${checks} checks passed`);

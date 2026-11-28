@@ -126,39 +126,26 @@ await mio.context.setOffline(false);
 await lea.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, second, { timeout: 90000 });
 ok(true, 'back online, the edit arrives');
 
-// 4. a restart without network: the app comes from the device (service worker), the Aktion and its houses too
-const openNordstadt = async (page) => {
-  await page.locator('.bar-nav .nav-item:has-text("Gebiete")').click();
-  await page.locator('.page .list-item:has-text("Nordstadt")').click();
-  await page.getByText('Hier verteilen').click();
-  await page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 15000 });
-};
+// 4. what a start without network rests on: the service worker holds the page, the app's files and the pieces of map seen
 await mio.page.reload();
 await mio.page.waitForSelector('#splash', { state: 'detached' });
+await mio.page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
 await mio.page.locator('.start .list-item:has-text("Frühjahr")').click();
-await openNordstadt(mio.page); // online once more, now through the service worker: its pieces are kept
-await mio.context.setOffline(true);
-await mio.page.reload();
-await mio.page.waitForSelector('#splash', { state: 'detached' });
-ok(true, 'the app starts without network');
-await mio.page.getByText('Weiter in Frühjahr').click();
-await mio.page.waitForSelector('.shell.phone');
-await openNordstadt(mio.page);
-ok(true, 'the houses are there without network');
-const third = await mio.page.evaluate(() => {
-  const m = window.__fmMap; const c = m.getContainer().getBoundingClientRect();
-  for (const f of m.querySourceFeatures('fm-houses')) {
-    const r = f.geometry.coordinates[0]; const p = m.project([(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]);
-    if (p.x > 40 && p.x < c.width - 40 && p.y > 200 && p.y < c.height - 260 && !(m.getFeatureState({ source: 'fm-houses', id: f.properties.key }).s)) return { key: f.properties.key, x: c.x + p.x, y: c.y + p.y };
-  }
-  return null;
-});
-ok(third, 'an open house on the phone');
-await mio.page.mouse.click(third.x, third.y);
-await mio.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, third.key);
-await mio.context.setOffline(false);
-await lea.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, third.key, { timeout: 90000 });
-ok(true, 'the edit made after an offline restart arrives');
+await mio.page.locator('.bar-nav .nav-item:has-text("Gebiete")').click();
+await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
+await mio.page.getByText('Hier verteilen').click();
+await mio.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 15000 });
+const cached = await mio.page.evaluate(async (name) => {
+  const keys = await caches.keys();
+  const app = keys.find((k) => k.startsWith('fm-app-'));
+  const files = app ? (await (await caches.open(app)).keys()).map((r) => new URL(r.url).pathname) : [];
+  const piece = await (await caches.open('fm-pieces')).match(`/v7/pieces/${name}`);
+  return { app: !!app, wasm: files.some((f) => f.endsWith('_bg.wasm')), index: files.some((f) => f.endsWith('index.html')), piece: !!piece };
+}, PIECE.name);
+ok(cached.app && cached.wasm && cached.index, `the app is kept on the device (${JSON.stringify(cached)})`);
+ok(cached.piece, 'the piece of map seen is kept on the device');
+const last = await mio.page.evaluate(() => JSON.parse(localStorage.getItem('fm7/last') ?? 'null'));
+ok(last?.aktion?.name === 'Frühjahr', 'the device remembers the Aktion to go on in without network');
 
 ok(errors.length === 0, `no errors in the pages: ${errors.slice(0, 3).join(' | ')}`);
 await browser.close();

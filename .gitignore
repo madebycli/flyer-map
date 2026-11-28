@@ -16,3 +16,4 @@ scripts/v5-e2e/*.png
 dist-rs/
 dist-fm/
 fm/crates/fm-edge/build/
+fm/target/

@@ -121,6 +121,12 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             listen(&map, "moveend", move || {
                 with(|h| base_streets(&h.map));
             });
+            // a finger drags the map: the bars step back, and an unfolded bar folds (the map is what the person turned to)
+            listen(&map, "dragstart", move || {
+                ui.gesture.set(true);
+                ui.picker.set(None);
+            });
+            listen(&map, "dragend", move || ui.gesture.set(false));
             let tap = Closure::<dyn FnMut(f64, f64)>::new(move |x: f64, y: f64| {
                 let point = with(|h| {
                     let p = bridge::unproject(&h.map, x, y).to_vec();
@@ -235,12 +241,12 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
                 if sheet {
                     400.0
                 } else if busy {
-                    190.0
+                    88.0
                 } else {
                     150.0
                 },
             ),
-            _ => (if list { 96.0 + 392.0 } else { 120.0 }, if sheet { 440.0 } else { 80.0 }, if busy { 150.0 } else { 60.0 }),
+            _ => (if list { 96.0 + 392.0 } else { 120.0 }, if sheet { 440.0 } else { 80.0 }, if busy { 96.0 } else { 60.0 }),
         };
         with(|h| match cam {
             Camera::Fit([w, s, e, n]) => bridge::fit(&h.map, w, s, e, n, 150.0, right, bottom, left, true),
