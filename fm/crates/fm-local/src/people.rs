@@ -61,7 +61,6 @@ pub(crate) fn caller_of(people: &[Person], principal: &str) -> Caller {
     Caller::new(principal, AccessSet::new(grants))
 }
 
-const CODE_LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /// An invitation is good for a week.
 const INVITE_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 
@@ -85,7 +84,8 @@ impl Local {
                 if !may_grant(&self.me().access, now, role, &scope).is_allowed() {
                     return Err(no());
                 }
-                let code: String = (0..6).map(|_| CODE_LETTERS[self.roll(CODE_LETTERS.len() as u64) as usize] as char).collect();
+                let letters = fm_protocol::CODE_LETTERS.as_bytes();
+                let code: String = (0..fm_protocol::CODE_LEN).map(|_| letters[self.roll(letters.len() as u64) as usize] as char).collect();
                 let by = self.me().principal.clone();
                 self.invites.push(Invite { code, role, scope, not_after: now + INVITE_MS, by });
             }

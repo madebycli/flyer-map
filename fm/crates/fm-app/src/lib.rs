@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::*;
 #[component]
 fn App() -> impl IntoView {
     let core = core::Core::new();
-    let ui = app::state::Ui::new(screens::gallery::stored_theme());
+    let ui = app::state::Ui::new(ui::theme::stored());
     let wide = platform::wide_signal(900);
     Effect::new(move |_| ui.wide.set(wide.get()));
     let device_dark = platform::dark_signal();
@@ -23,7 +23,7 @@ fn App() -> impl IntoView {
         device_dark.track();
         ui.dark.set(ui::theme::apply(t));
         if let Ok(Some(store)) = window().local_storage() {
-            let _ = store.set_item("fm-theme", t.as_str());
+            let _ = store.set_item(ui::theme::KEY, t.as_str());
         }
     });
     view! {
@@ -38,7 +38,7 @@ pub fn start() {
     // a fault names itself in the console instead of a bare "unreachable"
     std::panic::set_hook(Box::new(|info| web_sys::console::error_1(&format!("Flyer Map: {info}").into())));
     let gallery = window().location().search().is_ok_and(|s| s.contains("baukasten"));
-    ui::theme::apply(screens::gallery::stored_theme());
+    ui::theme::apply(ui::theme::stored());
     if gallery {
         mount_to_body(|| view! { <screens::gallery::Gallery /> });
     } else {

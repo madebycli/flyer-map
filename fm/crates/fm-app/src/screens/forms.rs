@@ -39,8 +39,7 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
     let art = RwSignal::new(Art::Austeilen);
     let tail = crate::core::now();
     let body = Memo::new(move |_| {
-        let ring = ui.drawing.get().unwrap_or_default();
-        let mut ring = ring;
+        let mut ring = ui.drawing.get().unwrap_or_default();
         if let Some(first) = ring.first().copied() {
             ring.push(first);
         }
@@ -89,7 +88,7 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
     };
     view! {
         <div class="stack">
-            <TextField label="Name des Gebiets" value=name on_input=move |v| name.set(v) icon=IconName::Pen max=80u32 placeholder="z. B. Lindenviertel" on_enter=move |()| save.with_value(|f| f()) />
+            <TextField autofocus=true label="Name des Gebiets" value=name on_input=move |v| name.set(v) icon=IconName::Pen max=80u32 placeholder="z. B. Lindenviertel" on_enter=move |()| save.with_value(|f| f()) />
             <h3 class="title-s">"Art"</h3>
             <Choice label="Art" tonal=true options=vec![(Art::Austeilen, "Austeilen", Some(IconName::Send)), (Art::Abholen, "Abholen", Some(IconName::Hand))] value=art on_change=move |a| art.set(a) />
             <Show when=move || art.get() == Art::Austeilen>

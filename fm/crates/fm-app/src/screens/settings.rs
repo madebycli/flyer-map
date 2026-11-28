@@ -13,10 +13,10 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
         <div class="stack">
             <div class="card stack">
                 <div class="row">
-                    <Avatar name=Signal::derive(move || who.get().0.trim_start_matches("p-").to_string()) />
+                    <Avatar name=Signal::derive(move || who.get().0) />
                     <div class="grow">
-                        <p class="title">{move || who.get().1.map(words::role).unwrap_or("Gast")}</p>
-                        <p class="body muted">"Probe-Aktion auf diesem Gerät"</p>
+                        <p class="title">{move || who.get().0}</p>
+                        <p class="body muted">{move || format!("{} · Probe-Aktion auf diesem Gerät", who.get().1.map(words::role).unwrap_or("Gast"))}</p>
                     </div>
                 </div>
                 <p class="body muted">{move || match live.get() {
@@ -52,7 +52,7 @@ pub fn Help() -> impl IntoView {
         (IconName::CloudOff, "Ohne Netz", "Alles geht auch ohne Verbindung. Änderungen warten auf dem Gerät und gehen raus, sobald es wieder Netz gibt."),
     ];
     view! {
-        <ul class="list">
+        <ul class="list full">
             {topics.into_iter().map(|(icon, title, text)| view! { <Row headline=title support=text lead=Lead::Primary(icon) /> }).collect_view()}
         </ul>
         <p class="body muted">"Was du darfst, entscheidet der Server. Was du nicht darfst, bietet die App gar nicht erst an."</p>

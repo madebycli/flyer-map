@@ -189,7 +189,14 @@ pub fn DrawBar(ui: Ui) -> impl IntoView {
                     })
                 />
                 <Button label="Abbrechen" tone=Tone::Text on_click=move |()| ui.drawing.set(None) />
-                <Button label="Fertig" tone=Tone::Filled icon=IconName::Check disabled=Signal::derive(move || count.get() < 3) on_click=move |()| ui.show(Place::SaveDrawing) />
+                <Button label="Fertig" tone=Tone::Filled icon=IconName::Check disabled=Signal::derive(move || count.get() < 3) on_click=move |()| {
+                    ui.show(Place::SaveDrawing);
+                    // the drawing beside the sheet, not under it
+                    if let Some(points) = ui.drawing.get_untracked() {
+                        let b = fm_field::geo::Bounds::of(&points);
+                        ui.camera.set(Some(crate::app::state::Camera::Fit([b.min[0], b.min[1], b.max[0], b.max[1]])));
+                    }
+                } />
             </Toolbar>
         </div>
     }

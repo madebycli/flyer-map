@@ -2,6 +2,7 @@
 pub mod controls;
 pub mod forms;
 pub mod gallery;
+pub mod gallery_overlays;
 pub mod gebiet;
 pub mod house;
 pub mod people;

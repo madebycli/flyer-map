@@ -168,7 +168,11 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
                     aria-label="Suchen oder Befehl"
                     prop:value=move || ui.search.get()
                     on:focus=move |_| ui.searching.set(true)
-                    on:input=move |e| ui.search.set(event_target_value(&e))
+                    on:click=move |_| ui.searching.set(true)
+                    on:input=move |e| {
+                        ui.searching.set(true);
+                        ui.search.set(event_target_value(&e))
+                    }
                     on:keydown=move |e: leptos::ev::KeyboardEvent| match e.key().as_str() {
                         "Enter" => {
                             if let Some(first) = found.with_untracked(|f| f.first().cloned()) {

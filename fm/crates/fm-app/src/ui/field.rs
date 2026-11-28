@@ -23,7 +23,18 @@ pub fn TextField(
     #[prop(default = "text")] kind: &'static str,
     #[prop(optional, into)] max: Option<u32>,
     #[prop(optional, into)] on_enter: Option<Callback<()>>,
+    /// Take the focus when shown (the one field a sheet is for).
+    #[prop(optional)]
+    autofocus: bool,
 ) -> impl IntoView {
+    let node = NodeRef::<leptos::html::Input>::new();
+    if autofocus {
+        Effect::new(move |_| {
+            if let Some(el) = node.get() {
+                let _ = el.focus();
+            }
+        });
+    }
     let key = move |e: ev::KeyboardEvent| {
         if e.key() == "Enter" && !area {
             if let Some(run) = on_enter {
@@ -39,6 +50,7 @@ pub fn TextField(
     } else {
         view! {
             <input
+                node_ref=node
                 type=kind
                 placeholder=placeholder
                 maxlength=max

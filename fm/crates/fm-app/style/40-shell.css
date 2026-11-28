@@ -19,7 +19,8 @@
 @keyframes rise { from { opacity: 0; transform: translateY(-0.5rem) scale(0.98); } }
 
 /* the live strip: who is out now */
-.live { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.125rem; }
+.live { display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; padding: 0.125rem 1.5rem 0.75rem 0.125rem; margin-bottom: -0.625rem;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent); }
 .live-chip {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 1rem 0 0.875rem; flex: none; border-radius: var(--shape-full);
   background: var(--surface-container); color: var(--on-surface); --ink: var(--on-surface); box-shadow: var(--elev-2); font: var(--type-label-l);
@@ -45,7 +46,7 @@
 .paint { display: flex; gap: 0.25rem; }
 .paint .btn { --pad-x: 0.875rem; }
 .drawbar { flex-direction: column; align-items: center; }
-.draw-hint { box-shadow: var(--elev-2); max-width: 30rem; }
+.draw-hint { box-shadow: var(--elev-2); max-width: 30rem; pointer-events: none !important; }
 @media (max-width: 34rem) {
   .paint .btn > span { display: none; }
   .paint .btn { padding: 0; width: 3rem; }
@@ -95,6 +96,6 @@
 }
 
 /* the snackbar stands above the bars at the bottom, never over them */
-body:has(.shell .workbar .toolbar, .shell .drawbar) .snackbar { --snack-lift: 4.75rem; }
+body:has(.shell .workbar .toolbar) .snackbar { --snack-lift: 4.75rem; }
+body:has(.shell .drawbar) .snackbar { --snack-lift: 8.25rem; }
 body:has(.shell.working) .snackbar { --snack-lift: 8.5rem; }
-@media (min-width: 56.25rem) { body:has(.shell.working) .snackbar { --snack-lift: 4.75rem; } }

@@ -12,6 +12,16 @@ pub struct Person {
 }
 
 /// An invitation: whoever comes with the code gets the role at the scope.
+/// The characters of an invitation code: letters and digits that cannot be mistaken for each other (no 0, O, 1, I).
+pub const CODE_LETTERS: &str = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/// An invitation code has this many of them.
+pub const CODE_LEN: usize = 6;
+
+/// Could this be an invitation code?
+pub fn is_code(code: &str) -> bool {
+    code.chars().count() == CODE_LEN && code.chars().all(|c| CODE_LETTERS.contains(c))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Invite {
     pub code: String,

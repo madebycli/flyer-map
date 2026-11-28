@@ -72,8 +72,8 @@ pub fn HouseSheet(core: Core, ui: Ui, gebiet: GebietId, key: Key) -> impl IntoVi
             <Show when=move || !may.get().0>
                 <Banner icon=IconName::Eye text="Nur ansehen: hier darfst du nichts markieren." kind=BannerKind::Quiet />
             </Show>
-            <h3 class="title">"Hinweise"</h3>
-            <div class="chips">
+            <h3 class="title" hidden=move || !may.get().1 && notes.with(Vec::is_empty)>"Hinweise"</h3>
+            <div class="chips" hidden=move || !may.get().1>
                 {Flag::OFFERED
                     .into_iter()
                     .map(|flag| {
@@ -98,6 +98,12 @@ pub fn HouseSheet(core: Core, ui: Ui, gebiet: GebietId, key: Key) -> impl IntoVi
                     })
                     .collect_view()}
             </div>
+            // what others noted, for those who may only look
+            <Show when=move || !may.get().1>
+                <div class="chips">
+                    {move || notes.get().into_iter().filter_map(|n| n.flag).map(|f| view! { <Chip label=words::flag(f) icon=flag_icon(f) /> }).collect_view()}
+                </div>
+            </Show>
             <ul class="list">
                 <For each=texts key=|n| (n.id.clone(), n.rev.clone()) let:note>
                     {

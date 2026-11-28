@@ -37,6 +37,22 @@ impl Theme {
     }
 }
 
+/// Where the choice is kept on the device.
+pub const KEY: &str = "fm-theme";
+
+/// The choice as stored, unless the address asks for one (`?hell`, `?dunkel`: for looking at the design).
+pub fn stored() -> Theme {
+    let asked = window().location().search().unwrap_or_default();
+    if asked.contains("dunkel") {
+        return Theme::Dark;
+    }
+    if asked.contains("hell") {
+        return Theme::Light;
+    }
+    let kept = window().local_storage().ok().flatten().and_then(|s| s.get_item(KEY).ok().flatten());
+    Theme::parse(&kept.unwrap_or_default())
+}
+
 fn device_dark() -> bool {
     window().match_media("(prefers-color-scheme: dark)").ok().flatten().is_some_and(|m| m.matches())
 }

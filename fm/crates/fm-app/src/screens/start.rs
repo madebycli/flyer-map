@@ -1,6 +1,7 @@
 //! The first screen: what the app is, trying it out as one of four roles, or joining with an invitation.
 use crate::{core::Core, model::words, ui::*};
 use fm_local::Persona;
+use fm_protocol::is_code;
 use fm_rights::Role;
 use leptos::prelude::*;
 
@@ -11,11 +12,6 @@ fn about(p: Persona) -> (Role, &'static str, IconName) {
         Persona::Member => (Role::Member, "In den Gebieten der Gruppe Nord verteilen und markieren", IconName::Tap),
         Persona::Viewer => (Role::Viewer, "Zusehen, wie weit alles ist, ohne etwas zu ändern", IconName::Eye),
     }
-}
-
-/// A join code: six letters or digits (the ones that cannot be confused).
-pub fn is_code(code: &str) -> bool {
-    code.len() == 6 && code.chars().all(|c| "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".contains(c))
 }
 
 #[component]
@@ -67,7 +63,7 @@ pub fn Start(core: Core) -> impl IntoView {
                         if !tried.get() {
                             "Den Code bekommst du von der Leitung deiner Gruppe.".to_string()
                         } else if !is_code(&code.get()) {
-                            "Ein Code hat sechs Zeichen, Buchstaben und Ziffern.".to_string()
+                            "Ein Code hat sechs Zeichen: Buchstaben und Ziffern, ohne 0, O, 1 und I.".to_string()
                         } else {
                             "Diese Vorschau ist noch mit keinem Server verbunden. Probier die App oben aus.".to_string()
                         }
@@ -81,7 +77,7 @@ pub fn Start(core: Core) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
-    use super::is_code;
+    use fm_protocol::is_code;
 
     #[test]
     fn a_code_has_six_unmistakable_characters() {

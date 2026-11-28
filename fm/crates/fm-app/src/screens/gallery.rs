@@ -1,21 +1,8 @@
 //! The Baukasten: every component of the design system on one page, alive. It is how the design is looked at and checked (in light and
 //! dark, on a phone and on a wide screen) without the app around it.
+use super::gallery_overlays::Overlays;
 use crate::ui::{theme, *};
 use leptos::prelude::*;
-
-const THEME_KEY: &str = "fm-theme";
-
-pub fn stored_theme() -> Theme {
-    let stored = window().local_storage().ok().flatten().and_then(|s| s.get_item(THEME_KEY).ok().flatten());
-    let asked = window().location().search().unwrap_or_default();
-    if asked.contains("dunkel") {
-        Theme::Dark
-    } else if asked.contains("hell") {
-        Theme::Light
-    } else {
-        Theme::parse(&stored.unwrap_or_default())
-    }
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
@@ -37,12 +24,12 @@ fn Part(title: &'static str, children: Children) -> impl IntoView {
 
 #[component]
 pub fn Gallery() -> impl IntoView {
-    let theme_now = RwSignal::new(stored_theme());
+    let theme_now = RwSignal::new(theme::stored());
     Effect::new(move |_| {
         let t = theme_now.get();
         theme::apply(t);
         if let Ok(Some(store)) = window().local_storage() {
-            let _ = store.set_item(THEME_KEY, t.as_str());
+            let _ = store.set_item(theme::KEY, t.as_str());
         }
     });
     let snack = RwSignal::new(None::<Snack>);
@@ -288,34 +275,7 @@ pub fn Gallery() -> impl IntoView {
             </Part>
         </main>
 
-        <Scrim open=sheet_open on_close=move |()| sheet_open.set(false) />
-        <Sheet
-            open=sheet_open
-            title="Nordstadt"
-            side=true
-            on_close=move |()| sheet_open.set(false)
-            foot=move || {
-                view! {
-                    <Button label="Lauf starten" size=Size::M tone=Tone::Filled icon=IconName::Flag on_click=move |()| sheet_open.set(false) />
-                    <Button label="Übergeben" size=Size::M tone=Tone::Tonal on_click=noop />
-                }
-            }
-        >
-            <Progress value=done label="Fortschritt" meter=Meter::Done thick=true />
-            <div class="chips">
-                <Chip label="131 erledigt" icon=IconName::Check />
-                <Chip label="9 später" icon=IconName::Later />
-                <Chip label="2 gehen nicht" icon=IconName::Blocked />
-            </div>
-            <List heading="Unterwegs">
-                <Row headline="Anna Schmidt" support="seit 14:05" lead=Lead::Icon(IconName::Users) />
-                <Row headline="Ben" support="seit 14:20" lead=Lead::Icon(IconName::Users) />
-            </List>
-        </Sheet>
-        <Dialog open=dialog_open title="Gebiet löschen?" text="Die 131 Markierungen in „Nordstadt“ gehen für alle verloren." on_close=move |()| dialog_open.set(false)>
-            <Button label="Abbrechen" tone=Tone::Text on_click=move |()| dialog_open.set(false) />
-            <Button label="Löschen" tone=Tone::Danger on_click=move |()| dialog_open.set(false) />
-        </Dialog>
+        <Overlays sheet_open=sheet_open dialog_open=dialog_open done=done />
         <Snackbar snack=snack />
     }
 }

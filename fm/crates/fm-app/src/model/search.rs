@@ -139,10 +139,43 @@ pub fn score(entry: &Entry, query: &str) -> u32 {
     total * 10 + (10 - entry.kind as u32)
 }
 
+/// Text in the order people expect: numbers by their value, so "Weg 2" comes before "Weg 10".
+pub fn natural(a: &str, b: &str) -> std::cmp::Ordering {
+    let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        match (x.peek().copied(), y.peek().copied()) {
+            (None, None) => return std::cmp::Ordering::Equal,
+            (None, _) => return std::cmp::Ordering::Less,
+            (_, None) => return std::cmp::Ordering::Greater,
+            (Some(c), Some(d)) if c.is_ascii_digit() && d.is_ascii_digit() => {
+                let take = |it: &mut std::iter::Peekable<std::str::Chars>| {
+                    let mut n = 0u64;
+                    while let Some(c) = it.peek().copied().filter(char::is_ascii_digit) {
+                        n = n.saturating_mul(10).saturating_add(u64::from(c as u8 - b'0'));
+                        it.next();
+                    }
+                    n
+                };
+                let (m, n) = (take(&mut x), take(&mut y));
+                if m != n {
+                    return m.cmp(&n);
+                }
+            }
+            (Some(c), Some(d)) => {
+                if c != d {
+                    return c.cmp(&d);
+                }
+                x.next();
+                y.next();
+            }
+        }
+    }
+}
+
 /// The best entries for the query, best first.
 pub fn find<'a>(entries: &'a [Entry], query: &str, limit: usize) -> Vec<&'a Entry> {
     let mut hits: Vec<(u32, &Entry)> = entries.iter().map(|e| (score(e, query), e)).filter(|(s, _)| *s > 0).collect();
-    hits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.title.cmp(&b.1.title)));
+    hits.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| natural(&a.1.title, &b.1.title)));
     hits.into_iter().take(limit).map(|(_, e)| e).collect()
 }
 
@@ -187,6 +220,16 @@ mod tests {
         assert_eq!(titles("sudvirtel"), vec!["Südviertel"]);
         assert!(titles("nrdstat").is_empty(), "two slips");
         assert!(titles("xy").is_empty());
+    }
+
+    #[test]
+    fn house_numbers_come_in_their_order() {
+        use std::cmp::Ordering::*;
+        assert_eq!(natural("Weg 2", "Weg 10"), Less);
+        assert_eq!(natural("Weg 10", "Weg 10"), Equal);
+        assert_eq!(natural("Weg 10a", "Weg 10"), Greater);
+        assert_eq!(natural("Am Hang", "Weg 1"), Less);
+        assert_eq!(titles("mühlenweg"), vec!["Mühlenweg 12", "Mühlenweg 14"]);
     }
 
     #[test]

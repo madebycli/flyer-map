@@ -53,3 +53,5 @@ button.list-item:active, .list-item[aria-selected="true"], .list-item[aria-curre
 .badge.primary { background: var(--primary); color: var(--on-primary); }
 .avatar { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: none; border-radius: 50%; background: var(--tertiary-container); color: var(--on-tertiary-container); font: var(--type-title-s); }
 .btn > .badge.corner { position: absolute; top: 0.25rem; inset-inline-end: 0.25rem; }
+.list.full .list-support { display: block; -webkit-line-clamp: unset; }
+.list.full .list-item { align-items: flex-start; padding-block: 0.75rem; }
