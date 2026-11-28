@@ -295,5 +295,26 @@ jede Art von Störung oft genug vorkam.
 **Beweise bis hier:** 68 Tests im neuen Arbeitsbereich (einer davon lang und nur von Hand). 63 absichtlich eingebaute Fehler (7 in `apply`,
 23 in den Regeln, 17 im Akteur, 16 im Gerät) machten jeweils einen Test rot; fünf zunächst nicht, die Tests dafür wurden ergänzt.
 
-**Als Nächstes:** die Hüllen (`fm-edge` für Cloudflare, `fm-core` für den Browser), das Verzeichnis (Anmelden, Einladen), die Karte als
-Zellen, die Oberfläche.
+**Schritt 5, Oberfläche: die App läuft, auf einer Probe-Aktion im Gerät.** Vorgezogen vor die Hüllen, damit die Bedienung an echten Abläufen
+geprüft werden kann, bevor sich das Netz dazwischenschiebt.
+
+- `fm-app`: das Design-System nach Material 3 Expressive (Farbrollen hell/dunkel, Formskala mit Formwechsel bei Druck und Auswahl, Bewegung als
+  Federn, alle Bausteine; zu sehen unter `?baukasten`) und die ganze App nach Plan 061 §7: Vollbildkarte, Such- und Befehlsleiste (Umlaute und
+  Groß/Klein egal, ein Tippfehler verziehen, Hausnummern in natürlicher Reihenfolge), Live-Streifen, Kartenleiste, Markierleiste mit Status und
+  Zurücknehmen, Modusknopf als FAB-Menü (Ansehen, Tippen, Wischen, Strecke, Lasso), Blätter am Gegenstand (Gebiet, Haus mit Hinweisen und
+  Notizen, Lauf starten, Gebiet speichern), Gebiet zeichnen, Studio (Gebiete, Läufe, Personen, Zugänge) als Spalte ab 900 px und als Blatt
+  darunter, Einstellungen, Hilfe, Startbildschirm. Die Oberfläche entscheidet nichts: angeboten wird, was `Device::may`/`Device::check` sagen
+  (dieselben Regeln wie der Server), entschieden wird beim Server.
+- `fm-local`: der echte Akteur mit Live-Kanal im Gerät, eingerichtet über seine eigene Eingangstür, mit anderen Personen, die weiterarbeiten;
+  Einladen und Entziehen nach `fm_rights::may_grant`. `fm-field`: Häuser und Straßenstücke, die Fragen der Werkzeuge über ein Raster, eine
+  erfundene Stadt als Kartenquelle des Probe-Modus.
+- Geprüft im Headless-Chromium (Telefon 400 px und breit 1280 px, hell und dunkel): Start, jede Rolle, Antippen/Umschalten/Status/Zurücknehmen
+  an einem echten Haus über `feature-state`, Wischen, Suchen bis zum Haus, Lauf starten, Gebiet zeichnen und speichern, Zuschauer ohne
+  Schreibangebot, Einladung erzeugen. Dabei gefunden und behoben: MapLibres eigenes CSS ließ den Kartencontainer auf Höhe 0 fallen; eine
+  Doppelausleihe in der Fingerzählung brach Wasm ab; der Zeichenhinweis schluckte Taps; die Suche öffnete nach Escape nicht wieder; Treffer
+  nicht in natürlicher Reihenfolge; die zwei alten Fehler aus 6 (Studio-Reiter bei 900 px abgeschnitten, Meldung über der Leiste) neu gelöst.
+
+**Noch nicht da (ehrlich):** die Hüllen (`fm-edge` mit Durable Object und D1, Netz-Wirt im Browser mit IndexedDB), das Verzeichnis mit
+Anmelden, Passkeys und Beitreten über einen echten Server (der Beitreten-Weg der App sagt das), die Karte aus echten Daten als Zellen in R2
+(der Probe-Modus nimmt die erfundene Stadt), Ton, Standort, die Messung auf echten Telefonen. Die Probe-Aktion lebt nur im Speicher und ist
+nach Neuladen frisch.
