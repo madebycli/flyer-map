@@ -17,10 +17,24 @@ export CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-proxy-injected}"
 
 "$ROOT/scripts/fm-web-build.sh" --release > /dev/null
 
+API=https://api.cloudflare.com/client/v4
+cf() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API$1"; }
+field() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);const v=($1);console.log(v??'')}catch{console.log('')}})"; }
+
+# the account: the one the token may use (CLOUDFLARE_ACCOUNT_ID chooses when it may use several); wrangler is told, so it never asks
+if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+  [ "$(cf /user/tokens/verify | field 'j.success')" = true ] || [ "$(cf /accounts | field 'j.success')" = true ] || {
+    echo "Cloudflare does not take the API token: $(cf /accounts | field 'JSON.stringify(j.errors)')"; exit 1; }
+  N="$(cf /accounts | field 'j.result.length')"
+  [ "$N" = 1 ] || { echo "the token reaches $N accounts: set CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+  CLOUDFLARE_ACCOUNT_ID="$(cf /accounts | field 'j.result[0].id')"
+fi
+export CLOUDFLARE_ACCOUNT_ID
+ACCOUNT="$CLOUDFLARE_ACCOUNT_ID"
+
 # the workers.dev host decides where passkeys belong and which origin may call with cookies
-ACCOUNT="$("$W" whoami 2>/dev/null | grep -oE '[0-9a-f]{32}' | head -1)"
-[ -n "$ACCOUNT" ] || { echo "wrangler is not signed in to Cloudflare"; exit 1; }
-SUB="$(curl -sf -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result.subdomain))')"
+SUB="$(cf "/accounts/$ACCOUNT/workers/subdomain" | field 'j.result && j.result.subdomain')"
+[ -n "$SUB" ] || { echo "the account has no workers.dev subdomain yet: open Workers & Pages in the Cloudflare dashboard once and choose one"; exit 1; }
 HOST="$NAME.$SUB.workers.dev"
 
 # D1: made once, then reused (only ever this name)
