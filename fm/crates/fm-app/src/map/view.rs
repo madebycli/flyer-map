@@ -187,8 +187,11 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
         core.rev.track();
         ui.working.get().and_then(|g| core.ground(&g).map(|gr| (g, std::rc::Rc::as_ptr(&gr) as usize)))
     });
+    // "Nur Straßen mit Häusern" (P10): streets without houses are not drawn either
+    let houses_only = Memo::new(move |_| ui.marking.with(|m| m.houses_only));
     Effect::new(move |_| {
         epoch.track();
+        let hide_bare = houses_only.get();
         // read, not only tracked: a memo that is only tracked is never worked out and so never follows `rev`. Houses that arrived after
         // "Hier verteilen" (the background thread a moment slower than the finger) were then never drawn.
         let _ = made.get();
@@ -200,7 +203,8 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             bridge::clear_state(&h.map, layers::HOUSES);
             bridge::clear_state(&h.map, layers::DOTS);
             bridge::clear_state(&h.map, layers::STREETS);
-            bridge::set_data(&h.map, layers::STREETS, &layers::streets(field));
+            let bare = |i: usize| hide_bare && ground.as_ref().is_some_and(|g| g.index.bare(i as u32));
+            bridge::set_data(&h.map, layers::STREETS, &layers::streets(field, bare));
             bridge::set_data(&h.map, layers::HOUSES, &layers::houses(field));
             bridge::set_data(&h.map, layers::DOTS, &layers::dots(field));
             h.sel.forget();
@@ -220,11 +224,18 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
         with(|h| h.painted.paint(&h.map, wanted.into_iter()));
     });
 
-    // the house of the open sheet, and the start of a walk (again after the houses were put on anew)
+    // the house of the open sheet, and what a Strecke or a stroke of Wischen would set (again after the houses were put on anew)
     Effect::new(move |_| {
         epoch.track();
         drawn.track();
-        let (sel, hint) = (ui.selected.get(), ui.walk_from.get());
+        let sel: Vec<_> = ui.selected.get().into_iter().collect();
+        // Wischen shows what the stroke takes while the finger is still on it (as in v5); else the Strecke being put together
+        let line = stroke.get();
+        let hint = if ui.tool.get() == crate::app::state::Tool::Brush && !line.is_empty() {
+            crate::app::actions::stroke_keys(core, ui, &line, view_scale())
+        } else {
+            crate::app::walk::plan(core, ui).shown
+        };
         with(|h| {
             h.sel.set(&h.map, "sel", sel);
             h.hint.set(&h.map, "hint", hint);

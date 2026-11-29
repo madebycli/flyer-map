@@ -38,7 +38,7 @@ pub(super) fn take(ui: Ui, pick: Pick) {
         }
         Pick::Tool(t) => {
             ui.tool.set(t);
-            ui.walk_from.set(None);
+            ui.walk.set(Vec::new());
         }
     }
     ui.picker.set(None);

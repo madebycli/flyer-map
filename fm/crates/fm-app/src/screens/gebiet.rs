@@ -65,7 +65,7 @@ fn seen(core: Core, ui: Ui, g: &GebietId) -> Option<Seen> {
     .flatten()
 }
 
-fn act(core: Core, ui: Ui, body: Body, done: &'static str) {
+pub(crate) fn act(core: Core, ui: Ui, body: Body, done: &'static str) {
     match core.check(&body) {
         Ok(()) => {
             core.act(body);
@@ -169,6 +169,10 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                                 </div>
                                 <p class="headline">{format!("{} in diesem Lauf", words::houses(houses))}</p>
                                 <p class="body">{format!("{persons} Personen gezählt · {} gerade online", s.out_there)}</p>
+                                <Button label="Lauf ansehen" tone=Tone::Text icon=IconName::Chart on_click={
+                                    let id = id.clone();
+                                    move |()| ui.show(Place::Lauf(id.clone()))
+                                } />
                                 <Show when=move || s.may_run>
                                     <div class="row">
                                         <IconButton icon=IconName::Minus label="Eine Person weniger" tone=Tone::Tonal disabled=persons <= 1 on_click={

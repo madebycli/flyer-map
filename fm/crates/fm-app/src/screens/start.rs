@@ -50,6 +50,9 @@ fn look(found: RwSignal<Found>) {
 #[component]
 pub fn Start(core: Core) -> impl IntoView {
     let found = RwSignal::new(Found::Looking);
+    // a link with an invitation (`…#code=…`, from "Link teilen" of a Lauf or an invitation): the code is filled in, joining comes first
+    let linked = crate::platform::linked_code();
+    let (l1, l2) = (linked.clone(), linked.clone());
     look(found);
     view! {
         <main class="start">
@@ -60,8 +63,15 @@ pub fn Start(core: Core) -> impl IntoView {
             </section>
             {move || match found.get() {
                 Found::Looking => view! { <div class="start-card row"><Loading size=LoadingSize::Small /><span class="body muted">"Einen Moment …"</span></div> }.into_any(),
-                Found::SignedIn(me, list) => view! { <Aktionen core=core me=me list=list found=found /> }.into_any(),
-                Found::SignedOut => view! { <SignIn found=found /> <Join found=found /> }.into_any(),
+                Found::SignedIn(me, list) => view! {
+                    {l1.clone().map(|c| view! { <Join found=found code=c /> })}
+                    <Aktionen core=core me=me list=list found=found />
+                }
+                .into_any(),
+                Found::SignedOut => match l2.clone() {
+                    Some(c) => view! { <Join found=found code=c /> <SignIn found=found /> }.into_any(),
+                    None => view! { <SignIn found=found /> <Join found=found /> }.into_any(),
+                },
                 Found::Alone => match directory::last() {
                     // no answer, but this device was in an Aktion: go on there; the edits wait on the device
                     Some((aktion, me)) => {
@@ -195,8 +205,8 @@ fn SignIn(found: RwSignal<Found>) -> impl IntoView {
 }
 
 #[component]
-fn Join(found: RwSignal<Found>) -> impl IntoView {
-    let (code, name, error, busy) = (RwSignal::new(String::new()), RwSignal::new(String::new()), RwSignal::new(None::<String>), RwSignal::new(false));
+fn Join(found: RwSignal<Found>, #[prop(optional, into)] code: String) -> impl IntoView {
+    let (code, name, error, busy) = (RwSignal::new(code.to_uppercase()), RwSignal::new(String::new()), RwSignal::new(None::<String>), RwSignal::new(false));
     let valid = Signal::derive(move || is_code(&code.get()));
     let go = move || {
         if !valid.get_untracked() {

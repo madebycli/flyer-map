@@ -2,6 +2,7 @@
 //! them. Nothing here knows of statuses, rights or the screen: a tool asks "which houses", the device decides what happens to them.
 pub mod geo;
 mod index;
+mod route;
 
 pub use geo::{LngLat, Metres};
 pub use index::Index;
@@ -18,6 +19,18 @@ pub struct Street {
     /// A footway or track: drawn dashed.
     #[serde(default)]
     pub path: bool,
+}
+
+impl Street {
+    /// The street between two crossings this piece is part of, and where in it: the street engine cuts each such street into pieces of
+    /// about ten metres and names them `<street>~<n>` (a street short enough for one piece keeps its own name, `n` 0).
+    pub fn group(&self) -> (&str, u32) {
+        let key = self.key.as_str();
+        match key.rsplit_once('~') {
+            Some((street, n)) => n.parse().map_or((key, 0), |n| (street, n)),
+            None => (key, 0),
+        }
+    }
 }
 
 /// A house with an address.
@@ -44,7 +57,9 @@ pub struct Field {
 }
 
 impl Field {
-    /// The part of the field that belongs to a Gebiet: the houses that stand inside `ring`, and the street pieces they stand on.
+    /// The part of the field that belongs to a Gebiet: the houses that stand inside `ring`, the street pieces they stand on, and the
+    /// pieces whose middle lies inside it (a crossing has no houses, and a Strecke runs over it: without them the way breaks at every
+    /// corner; v5 kept them too).
     pub fn within(&self, ring: &[LngLat]) -> Field {
         let mut kept = vec![u32::MAX; self.streets.len()];
         let mut out = Field::default();
@@ -59,6 +74,17 @@ impl Field {
                 *slot
             });
             out.houses.push(House { street, ..house.clone() });
+        }
+        for (s, street) in self.streets.iter().enumerate() {
+            if kept[s] != u32::MAX {
+                continue;
+            }
+            let (Some(a), Some(b)) = (street.line.first(), street.line.last()) else { continue };
+            let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            if bounds.has(middle) && geo::contains(ring, middle) {
+                kept[s] = out.streets.len() as u32;
+                out.streets.push(street.clone());
+            }
         }
         out
     }

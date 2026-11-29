@@ -20,6 +20,10 @@ pub struct Index {
     house_cells: HashMap<(i32, i32), Vec<u32>>,
     street_cells: HashMap<(i32, i32), Vec<u32>>,
     by_street: Vec<Vec<u32>>,
+    /// The streets between crossings: each piece's street, and the pieces of each street in order.
+    street_of: Vec<u32>,
+    whole: Vec<Vec<u32>>,
+    graph: crate::route::Graph,
 }
 
 fn cell(p: Metres) -> (i32, i32) {
@@ -53,7 +57,32 @@ impl Index {
                 }
             }
         }
-        Index { frame, houses, streets, house_cells, street_cells, by_street }
+        let paths: Vec<bool> = field.streets.iter().map(|s| s.path).collect();
+        let graph = crate::route::Graph::new(&streets, &paths);
+        let mut named: HashMap<&str, u32> = HashMap::new();
+        let mut whole: Vec<Vec<(u32, u32)>> = Vec::new();
+        let street_of: Vec<u32> = field
+            .streets
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let (name, n) = s.group();
+                let g = *named.entry(name).or_insert_with(|| {
+                    whole.push(Vec::new());
+                    (whole.len() - 1) as u32
+                });
+                whole[g as usize].push((n, i as u32));
+                g
+            })
+            .collect();
+        let whole = whole
+            .into_iter()
+            .map(|mut w| {
+                w.sort_unstable();
+                w.into_iter().map(|(_, i)| i).collect()
+            })
+            .collect();
+        Index { frame, houses, streets, house_cells, street_cells, by_street, street_of, whole, graph }
     }
 
     fn around<'a>(cells: &'a HashMap<(i32, i32), Vec<u32>>, p: Metres, reach: f64) -> impl Iterator<Item = u32> + 'a {
@@ -125,6 +154,61 @@ impl Index {
         out
     }
 
+    /// Every piece of the street between two crossings that `piece` is part of, in order (v5: a tap marks the whole street).
+    pub fn whole_street(&self, piece: u32) -> &[u32] {
+        self.street_of.get(piece as usize).and_then(|g| self.whole.get(*g as usize)).map_or(&[], Vec::as_slice)
+    }
+
+    /// No house stands along the street between crossings that `piece` is part of ("Nur Straßen mit Häusern" leaves such streets out).
+    pub fn bare(&self, piece: u32) -> bool {
+        self.whole_street(piece).iter().all(|p| self.houses_of(*p).is_empty())
+    }
+
+    /// The street pieces a stroke passes within `reach` metres, in the order it meets them.
+    pub fn streets_along(&self, stroke: &[LngLat], reach: f64) -> Vec<u32> {
+        let line: Vec<Metres> = stroke.iter().map(|p| self.frame.xy(*p)).collect();
+        let mut out = Vec::new();
+        let mut taken = std::collections::HashSet::new();
+        for (n, at) in line.iter().enumerate() {
+            // between two points of the stroke, every few metres: a fast finger leaves gaps
+            let from = if n == 0 { *at } else { line[n - 1] };
+            let steps = ((at[0] - from[0]).hypot(at[1] - from[1]) / (reach.max(1.0))).ceil().max(1.0) as usize;
+            for s in 1..=steps {
+                let t = s as f64 / steps as f64;
+                let p = [from[0] + (at[0] - from[0]) * t, from[1] + (at[1] - from[1]) * t];
+                let mut near: Vec<(f64, u32)> = Self::around(&self.street_cells, p, reach)
+                    .filter(|i| !taken.contains(i))
+                    .map(|i| (geo::to_line(p, &self.streets[i as usize]), i))
+                    .filter(|(d, _)| *d <= reach)
+                    .collect();
+                near.sort_by(|x, y| x.partial_cmp(y).unwrap());
+                for (_, i) in near {
+                    if taken.insert(i) {
+                        out.push(i);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The street pieces whose middle lies inside a loop.
+    pub fn streets_in(&self, ring: &[LngLat]) -> Vec<u32> {
+        let ring: Vec<Metres> = ring.iter().map(|p| self.frame.xy(*p)).collect();
+        if ring.len() < 3 {
+            return Vec::new();
+        }
+        let b = Bounds::of(&ring);
+        (0..self.streets.len() as u32)
+            .filter(|i| {
+                let l = &self.streets[*i as usize];
+                let (Some(a), Some(z)) = (l.first(), l.last()) else { return false };
+                let mid = [(a[0] + z[0]) / 2.0, (a[1] + z[1]) / 2.0];
+                b.has(mid) && geo::contains(&ring, mid)
+            })
+            .collect()
+    }
+
     /// The houses of a street piece.
     pub fn houses_of(&self, street: u32) -> &[u32] {
         self.by_street.get(street as usize).map(Vec::as_slice).unwrap_or(&[])
@@ -159,5 +243,20 @@ impl Index {
             .collect();
         on.sort_by(|x, y| x.partial_cmp(y).unwrap());
         on.into_iter().map(|(_, i)| i).collect()
+    }
+
+    /// Strecke (as in v5): the street pieces of the way through the tapped pieces, in order, along the streets (each piece once). `None`
+    /// when two following pieces are not connected within the field.
+    pub fn route(&self, anchors: &[u32]) -> Option<Vec<u32>> {
+        self.graph.route(anchors)
+    }
+
+    /// How long these street pieces are together, in metres.
+    pub fn length_m(&self, pieces: &[u32]) -> f64 {
+        pieces
+            .iter()
+            .filter_map(|p| self.streets.get(*p as usize))
+            .map(|l| l.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum::<f64>())
+            .sum()
     }
 }

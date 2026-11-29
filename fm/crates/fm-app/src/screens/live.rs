@@ -14,6 +14,7 @@ use leptos::prelude::*;
 /// A Lauf under way: its Gebiet, the Gebiet's name, how many are out (seen online, at least as many as have marked), how many houses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
+    pub lauf: fm_domain::LaufId,
     pub gebiet: GebietId,
     pub name: String,
     pub out: usize,
@@ -29,7 +30,7 @@ pub fn runs(core: Core) -> Memo<Vec<Run>> {
                 .filter_map(|l| {
                     let g = world.gebiet(&l.gebiet)?;
                     let here = i.device.online().iter().filter(|o| o.lauf.as_ref() == Some(&l.id)).count();
-                    Some(Run { gebiet: l.gebiet.clone(), name: g.name.clone(), out: here.max(usize::from(l.persons)), houses: l.houses })
+                    Some(Run { lauf: l.id.clone(), gebiet: l.gebiet.clone(), name: g.name.clone(), out: here.max(usize::from(l.persons)), houses: l.houses })
                 })
                 .collect::<Vec<_>>()
         })

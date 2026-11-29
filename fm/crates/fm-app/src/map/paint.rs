@@ -39,31 +39,33 @@ impl Painted {
     }
 }
 
-/// One feature-state flag (`sel`, `hint`) on one key at a time.
+/// One feature-state flag (`sel`, `hint`) on a few keys at a time: the house of the open sheet, or the pieces and houses of a Strecke being
+/// put together. Only what changed is sent.
 #[derive(Default)]
 pub struct Marked {
-    on: Option<Key>,
+    on: Vec<Key>,
 }
 
 impl Marked {
-    pub fn set(&mut self, map: &bridge::MlMap, name: &str, key: Option<Key>) {
-        if self.on == key {
+    pub fn set(&mut self, map: &bridge::MlMap, name: &str, keys: Vec<Key>) {
+        if self.on == keys {
             return;
         }
-        if let Some(old) = self.on.take() {
-            for source in [layers::HOUSES, layers::DOTS] {
-                bridge::set_state(map, source, old.as_str(), name, &JsValue::FALSE);
+        let gone: Vec<&str> = self.on.iter().filter(|k| !keys.contains(k)).map(Key::as_str).collect();
+        let new: Vec<&str> = keys.iter().filter(|k| !self.on.contains(k)).map(Key::as_str).collect();
+        for (list, on) in [(gone, false), (new, true)] {
+            if list.is_empty() {
+                continue;
+            }
+            let joined = list.join("\n");
+            for source in [layers::HOUSES, layers::DOTS, layers::STREETS] {
+                bridge::set_state(map, source, &joined, name, &JsValue::from_bool(on));
             }
         }
-        if let Some(new) = &key {
-            for source in [layers::HOUSES, layers::DOTS] {
-                bridge::set_state(map, source, new.as_str(), name, &JsValue::TRUE);
-            }
-        }
-        self.on = key;
+        self.on = keys;
     }
 
     pub fn forget(&mut self) {
-        self.on = None;
+        self.on.clear();
     }
 }

@@ -11,10 +11,7 @@ use crate::{
         overview::{self, Progress},
         search, words,
     },
-    screens::{
-        nav::tab_name,
-        people::{Access, People},
-    },
+    screens::{nav::tab_name, people::People},
     ui::*,
 };
 use fm_domain::{Body, GebietId, GruppeId, GruppeIn, LaufStatus};
@@ -96,7 +93,7 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
                 StudioTab::Gebiete => view! { <Gebiete core=core ui=ui /> }.into_any(),
                 StudioTab::Laeufe => view! { <Laeufe core=core ui=ui /> }.into_any(),
                 StudioTab::Personen => view! { <People core=core ui=ui /> }.into_any(),
-                StudioTab::Zugaenge => view! { <Access core=core ui=ui /> }.into_any(),
+                StudioTab::Zugaenge => view! { <crate::screens::access::Access core=core ui=ui /> }.into_any(),
             }}
         </div>
     }
@@ -262,9 +259,8 @@ fn Laeufe(core: Core, ui: Ui) -> impl IntoView {
                         Some(end) => format!("{} bis {}", overview::clock(l.started_at, offset), overview::clock(end, offset)),
                         None => format!("seit {}", overview::clock(l.started_at, offset)),
                     };
-                    search::fits(&g.name, &q).then(|| {
-                        (l.started_at, active, l.gebiet.clone(), g.name.clone(), format!("{when} · {} · {} Personen", words::houses(l.houses), l.persons))
-                    })
+                    search::fits(&g.name, &q)
+                        .then(|| (l.started_at, active, l.id.clone(), g.name.clone(), format!("{when} · {} · {} Personen", words::houses(l.houses), l.persons)))
                 })
                 .collect();
             v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)));
@@ -281,9 +277,10 @@ fn Laeufe(core: Core, ui: Ui) -> impl IntoView {
         <ul class="list">
             <For each=move || runs.get() key=|r| r.clone() let:run>
                 {
-                    let g = run.2.clone();
+                    // a Lauf opens its page (U12); the map is a button on it
+                    let id = run.2.clone();
                     let lead = if run.1 { Lead::Primary(IconName::Flag) } else { Lead::Icon(IconName::Check) };
-                    view! { <Row headline=run.3.clone() support=run.4.clone() lead=lead on_click=move |()| pick_gebiet(core, ui, &g) /> }
+                    view! { <Row headline=run.3.clone() support=run.4.clone() lead=lead on_click=move |()| ui.show(Place::Lauf(id.clone())) /> }
                 }
             </For>
         </ul>

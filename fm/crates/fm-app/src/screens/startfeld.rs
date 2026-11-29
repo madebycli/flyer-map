@@ -88,13 +88,17 @@ pub fn Startfeld(core: Core, ui: Ui, runs: Memo<Vec<Run>>) -> impl IntoView {
                 <ul class="list" aria-label="Gerade unterwegs">
                     <For each=move || runs.get() key=|r| r.gebiet.clone() let:run>
                         {
-                            let g = run.gebiet.clone();
+                            // the page of the Lauf (U12): numbers, who did how much, join; the map is a button on it
+                            let id = run.lauf.clone();
                             view! {
                                 <Row
                                     headline=run.name.clone()
                                     support=format!("{} unterwegs · {}", run.out, words::houses(run.houses))
                                     lead=Lead::Primary(IconName::Flag)
-                                    on_click=move |()| to_gebiet(core, ui, &g)
+                                    on_click=move |()| {
+                                        leave(ui);
+                                        ui.show(Place::Lauf(id.clone()));
+                                    }
                                 />
                             }
                         }

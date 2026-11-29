@@ -38,6 +38,13 @@ fn title(core: Core, place: &Place) -> String {
         Place::House(g, k) => {
             core.ground(g).and_then(|gr| gr.field.houses.iter().find(|h| &h.key == k).map(|h| gr.field.address(h))).unwrap_or_else(|| "Haus".into())
         }
+        Place::Lauf(id) => core
+            .read(|i| {
+                let w = i.device.world();
+                w.laeufe.get(id).and_then(|l| w.gebiet(&l.gebiet)).map(|g| format!("Lauf in {}", g.name))
+            })
+            .flatten()
+            .unwrap_or_else(|| "Lauf".into()),
         Place::Settings => "Einstellungen".into(),
         Place::Help => "Hilfe".into(),
         Place::SaveDrawing => "Neues Gebiet".into(),
@@ -76,7 +83,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             ui.camera.set(Some(Camera::Fit([b.min[0], b.min[1], b.max[0], b.max[1]])));
         }
     });
-    // the keys of a desktop: Escape closes what is on top; while working, 1 2 3 choose the status, A T W S L the tool, Ctrl+Z goes back
+    // the keys of a desktop: Escape closes what is on top (and lets a Strecke go), Enter sets a Strecke; while working, 1 2 3 choose the status, A T W S L the tool, Ctrl+Z goes back
     let keys = window_event_listener(leptos::ev::keydown, move |e| {
         let typing = e
             .target()
@@ -95,6 +102,8 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 ui.choosing.set(false);
             } else if ui.picker.with_untracked(Option::is_some) {
                 ui.picker.set(None);
+            } else if ui.walk.with_untracked(|w| !w.is_empty()) && ui.place.with_untracked(Option::is_none) {
+                ui.walk.set(Vec::new());
             } else if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
                 ui.drawing.set(None);
             } else if ui.place.with_untracked(Option::is_none) && ui.studio.get_untracked() && ui.form.get_untracked() == Form::Phone {
@@ -115,6 +124,12 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             return;
         }
         if e.ctrl_key() || e.meta_key() {
+            return;
+        }
+        // Enter sets a Strecke being put together
+        if key == "Enter" && ui.walk.with_untracked(|w| !w.is_empty()) && ui.place.with_untracked(Option::is_none) {
+            e.prevent_default();
+            crate::app::walk::apply(core, ui);
             return;
         }
         let status = match key.as_str() {
@@ -142,7 +157,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
         };
         if let Some(t) = tool {
             ui.tool.set(t);
-            ui.walk_from.set(None);
+            ui.walk.set(Vec::new());
             ui.picker.set(None);
         }
     });
@@ -208,6 +223,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             });
             let body = match place.clone() {
                 Place::Gebiet(g) => view! { <GebietSheet core=core ui=ui gebiet=g /> }.into_any(),
+                Place::Lauf(l) => view! { <crate::screens::lauf::LaufSheet core=core ui=ui lauf=l /> }.into_any(),
                 Place::House(g, k) => view! { <HouseSheet core=core ui=ui gebiet=g key=k /> }.into_any(),
                 Place::Settings => view! { <Settings core=core ui=ui /> }.into_any(),
                 Place::Help => view! { <Help /> }.into_any(),

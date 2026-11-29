@@ -164,6 +164,35 @@ braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
 - **P10 Werkbank-Optionen:** Pinselbreite (S/M/L), „Häuser an der Straße mitmarkieren“, „Nur Straßen mit Häusern“.
 - **P11 Vorlagen** (Aktion als Vorlage speichern/laden) – niedrig.
 
+Stand 2026-11-29 (Schritt 4, zum Testen):
+- **Finger auf dem Telefon** (Meldung des Eigentümers: Lasso und Wischen gingen nicht): der Browser beendet den Zeiger eines Fingers nach
+  der ersten Bewegung (`pointercancel`); die Werkzeuge folgen jetzt den Touch-Ereignissen selbst. Wie in v5: ein Finger, der 170 ms ruht
+  (höchstens 6 px), gehört dem Werkzeug (ein Ring zeigt es, kurzes Vibrieren); einer, der sofort zieht, verschiebt die Karte; zwei Finger
+  verschieben immer, ein zweiter Finger während des Zeichnens lässt den Strich los.
+- **B4** Wischen ist ein breiter, durchscheinender Markerstrich in der Farbe des Status, auf einer eigenen Bildschirm-Ebene (wie v5);
+  nach dem Loslassen bleibt er kurz und blendet aus.
+- **Strecke wie v5** (Werkzeug „Strecke“, Taste S): Straßenstücke nacheinander antippen; die App zeigt den Weg dazwischen entlang der
+  Straßen samt Häusern vorab an (kürzester Weg über das Straßennetz, Fußwege zählen 1,6-fach; aus der v5-Engine nach `fm-field` portiert).
+  Über der Werkbank steht „N Häuser · X m“ bzw. „Endpunkt antippen“ oder „Nicht verbunden“; „Setzen“ setzt alles in einem Schritt (ein
+  Rückgängig nimmt alles zurück), dasselbe Stück noch einmal nimmt es zurück, Escape verwirft. Häuser einzeln antippen geht auch. Mit
+  Strecke gewinnt beim Tippen die Straße vor dem Haus daneben (v5: 14 px).
+  Gefunden dabei: ein Gebiet behielt nur Straßenstücke, an denen Häuser stehen; Kreuzungen fehlten, jede Strecke um eine Ecke war „nicht
+  verbunden“. Jetzt gehören auch Stücke dazu, deren Mitte im Gebiet liegt (`Field::within`).
+- **P10** Werkbank-Optionen: beim Aufklappen der Werkzeuge erscheint darüber „Strich Fein/Mittel/Breit“ (26/44/72 px wie v5),
+  „+ Häuser“ (eine Straße nimmt ihre Häuser mit, Standard an) und „Nur mit Häusern“ (Straßen ohne Häuser werden ausgelassen und nicht
+  gezeichnet). Auf dem Gerät gespeichert. Tippen auf eine Straße markiert wie in v5 die ganze Straße zwischen zwei Kreuzungen (nicht nur
+  ein 10-m-Stück); Wischen nimmt auch die Straßen unter dem Strich mit und zeigt, was es nimmt, schon während der Finger zieht.
+  „Nur mit Häusern“ prüft nur Rust (`tools::streets`): das Probedorf hat keine Straße ohne Häuser.
+- **P6/U12** Lauf-Seite: ein Lauf (Läufe-Liste, „Gerade unterwegs“, „Lauf ansehen“ im Gebiet) öffnet seine Seite statt der Karte:
+  Gebiet, seit wann und wie lange, Häuser, gezählte Personen, gerade online, **wer wie viel** (aus den Markierungen des Gebiets im
+  Zeitfenster des Laufs, die Seite lädt sie dafür), Personen zählen, „Wer darf mitmachen“, **Link teilen** (eine Einladung als Mitglied
+  dieses Gebiets; Helfer arbeiten laut `fm-rights` nur beim Abholen), Lauf beenden mit Rückfrage, „Auf der Karte“, „Mitmachen“.
+  Links tragen den Code hinter `#` (`…/#code=ABCDE-FGHJK`), damit er in keinem Server-Log landet; die Startseite füllt ihn ein und zeigt
+  „Mit Einladung beitreten“ zuerst.
+- **P5/U8 (Teil)** Einladen: Rollen als Liste mit dem, was sie dürfen, „Für“ nur dort, wo die Rolle passt, der neue Code groß mit
+  „Link teilen“ und „Code kopieren“, darunter die offenen Einladungen mit Ort (Gebiete und Gruppen mit Namen), bis wann, teilen und
+  zurückziehen. Offen aus P5: Name an einer Einladung und Eigenschaften ändern (braucht eine Spalte im Verzeichnis und eine Regel).
+
 ## S: Später, nicht in 8
 
 - Standorte der anderen im Lauf (nur mit Zustimmung), Statistik mit Verlauf/Diagramm/Kilometern, Standort-Verlauf eines Laufs.

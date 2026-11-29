@@ -15,6 +15,9 @@ use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, CanvasWindingRule, Element, HtmlCanvasElement, HtmlElement};
 
+/// How long a lifted stroke of Wischen takes to fade (its CSS transition, and a little more).
+const FADE_MS: u64 = 700;
+
 /// What the ink shows.
 pub enum Ink<'a> {
     Nothing,
@@ -60,6 +63,31 @@ pub fn draw(map: &MlMap, ink: Ink) {
         Ink::Lasso(p) | Ink::Stroke(p, ..) => p,
     };
     let Some(el) = canvas(&host, !points.is_empty()) else { return };
+    // a stroke of Wischen, lifted: it stays a moment and fades (as in v5), the colours of the houses take over
+    if points.is_empty() && el.get_attribute("data-ink").as_deref() == Some("stroke") {
+        let _ = el.set_attribute("data-ink", "fading");
+        let _ = HtmlElement::style(&el).set_property("opacity", "0");
+        let _ = el.class_list().add_1("fading");
+        let later = el.clone();
+        leptos::prelude::set_timeout(
+            move || {
+                if later.get_attribute("data-ink").as_deref() == Some("fading") {
+                    let _ = later.set_attribute("data-ink", "");
+                    let _ = later.class_list().remove_1("fading");
+                    if let Some(g) = later.get_context("2d").ok().flatten().and_then(|c| c.dyn_into::<CanvasRenderingContext2d>().ok()) {
+                        g.clear_rect(0.0, 0.0, f64::from(later.width()), f64::from(later.height()));
+                    }
+                }
+            },
+            std::time::Duration::from_millis(FADE_MS),
+        );
+        return;
+    }
+    if points.is_empty() && el.get_attribute("data-ink").as_deref() == Some("fading") {
+        return;
+    }
+    let _ = el.class_list().remove_1("fading");
+    let _ = el.set_attribute("data-ink", if matches!(ink, Ink::Stroke(..)) && !points.is_empty() { "stroke" } else { "" });
     let (w, h) = (f64::from(host.client_width()), f64::from(host.client_height()));
     let dpr = web_sys::window().map_or(1.0, |w| w.device_pixel_ratio()).min(3.0);
     let (pw, ph) = ((w * dpr).round() as u32, (h * dpr).round() as u32);
@@ -183,7 +211,7 @@ pub fn follow(ui: Ui, stroke: RwSignal<Vec<LngLat>>, epoch: RwSignal<u32>) {
         with(|h| {
             bridge::set_data(&h.map, layers::INK, &data);
             let ink = if brush {
-                Ink::Stroke(&live, colour, 2.0 * crate::app::tools::BRUSH_REACH_PX)
+                Ink::Stroke(&live, colour, 2.0 * ui.marking.get_untracked().brush.reach_px())
             } else if lasso {
                 Ink::Lasso(&live)
             } else {

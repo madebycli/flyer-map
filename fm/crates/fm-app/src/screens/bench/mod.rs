@@ -3,7 +3,9 @@
 //! A finger can also press the status or the tool, slide onto a choice and let go: one gesture instead of two taps. While a finger works
 //! on the map the bench steps out of the way.
 mod draw;
+mod options;
 mod pick;
+mod walk;
 
 use crate::{
     app::{
@@ -135,6 +137,8 @@ pub fn Bench(core: Core, ui: Ui) -> impl IntoView {
         <div class="bench-dock">
             // outside the bench: it is seen even while the bench has stepped away
             <Flash ui=ui />
+            <walk::WalkPill core=core ui=ui />
+            <options::ToolOptions ui=ui />
             <div
                 class="bench"
                 class:away=move || ui.gesture.get() && ui.picker.get().is_none()
@@ -172,7 +176,7 @@ pub fn Bench(core: Core, ui: Ui) -> impl IntoView {
                             <button
                                 type="button"
                                 class="state bench-btn bench-tool"
-                                class:armed=move || ui.walk_from.with(Option::is_some)
+                                class:armed=move || ui.walk.with(|w| !w.is_empty())
                                 aria-label=move || format!("Werkzeug: {}", tool_name(ui.tool.get()))
                                 aria-haspopup="true"
                                 aria-expanded=move || (ui.picker.get() == Some(Picker::Tool)).to_string()

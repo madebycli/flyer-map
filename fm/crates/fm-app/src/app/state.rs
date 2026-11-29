@@ -66,6 +66,8 @@ pub enum StudioTab {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Place {
     Gebiet(GebietId),
+    /// The page of a Lauf (Plan 064 P6).
+    Lauf(fm_domain::LaufId),
     House(GebietId, Key),
     Settings,
     Help,
@@ -134,11 +136,14 @@ pub struct Ui {
     pub tool: RwSignal<Tool>,
     /// The status the tools set.
     pub paint: RwSignal<Status>,
+    /// How the tools take streets and houses (P10).
+    pub marking: RwSignal<super::marking::Marking>,
     pub place: RwSignal<Option<Place>>,
     /// The points of a Gebiet being drawn.
     pub drawing: RwSignal<Option<Vec<[f64; 2]>>>,
-    /// The first house of a walk.
-    pub walk_from: RwSignal<Option<Key>>,
+    /// Strecke (as in v5): the street pieces tapped, in order, and houses tapped one by one (their keys). The way between the pieces and
+    /// their houses are shown, and set together with "Setzen".
+    pub walk: RwSignal<Vec<Key>>,
     /// The house whose sheet is open.
     pub selected: RwSignal<Option<Key>>,
     pub undo: RwSignal<Vec<Undo>>,
@@ -183,9 +188,10 @@ impl Ui {
             working: RwSignal::new(None),
             tool: RwSignal::new(Tool::Look),
             paint: RwSignal::new(Status::Completed),
+            marking: RwSignal::new(super::marking::Marking::kept()),
             place: RwSignal::new(None),
             drawing: RwSignal::new(None),
-            walk_from: RwSignal::new(None),
+            walk: RwSignal::new(Vec::new()),
             selected: RwSignal::new(None),
             undo: RwSignal::new(Vec::new()),
             snack: RwSignal::new(None),

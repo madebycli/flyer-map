@@ -11,6 +11,34 @@ thread_local! {
 const VIBRATE_KEY: &str = "fm-vibrate";
 const SOUND_KEY: &str = "fm-sound";
 
+#[wasm_bindgen::prelude::wasm_bindgen(module = "/js/share.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = shareLink)]
+    fn share_link(url: &str, title: &str) -> js_sys::Promise;
+    #[wasm_bindgen(js_name = codeFromLink)]
+    fn code_from_link() -> String;
+}
+
+/// Hand a link on (the share sheet of the phone, else the clipboard); `done` hears "shared", "copied" or "" (cancelled, not possible).
+pub fn share(url: String, title: String, done: impl FnOnce(String) + 'static) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let answer = wasm_bindgen_futures::JsFuture::from(share_link(&url, &title)).await.ok().and_then(|v| v.as_string()).unwrap_or_default();
+        done(answer);
+    });
+}
+
+/// The invitation code a link brought along (`…#code=…`), once.
+pub fn linked_code() -> Option<String> {
+    Some(code_from_link()).filter(|c| !c.is_empty())
+}
+
+/// The address of the app with an invitation code: opening it fills in the code (after `#`, so it never reaches a server's log).
+pub fn join_link(code: &str) -> String {
+    let base = web_sys::window().and_then(|w| w.location().href().ok()).unwrap_or_default();
+    let base = base.split(['#', '?']).next().unwrap_or_default().to_string();
+    format!("{base}#code={code}")
+}
+
 #[wasm_bindgen::prelude::wasm_bindgen(module = "/js/sound.js")]
 extern "C" {
     fn play(kind: &str);

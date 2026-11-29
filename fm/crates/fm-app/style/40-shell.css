@@ -181,3 +181,21 @@ body:has(.shell .bench) :is(.snackbar, .note) { --snack-lift: 4.25rem; }
 @keyframes fm-arm { from { opacity: 0.95; scale: 0.45; } to { opacity: 0; scale: 1.2; } }
 @media (prefers-reduced-motion: reduce) { .fm-arm.on { animation: none; } }
 .map canvas.fm-ink { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+.map canvas.fm-ink.fading { transition: opacity 420ms ease-in 180ms; }
+@media (prefers-reduced-motion: reduce) { .map canvas.fm-ink.fading { transition: none; } }
+
+/* the numbers of a Lauf (P6): three side by side, the number large */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.stat { display: grid; gap: 0.125rem; padding: 0.75rem; border-radius: var(--shape-m); background: var(--surface-high); text-align: center; }
+.stat-n { font: var(--type-headline); font-variant-numeric: tabular-nums; color: var(--on-surface); }
+.stat-l { font: var(--type-label-s); color: var(--on-surface-variant); }
+
+/* inviting (P5, U8): roles as a list of choices with what each may do, the place as chips, the fresh code large */
+.invite-roles { gap: 0.25rem; }
+.invite-role { width: 100%; text-align: start; gap: 0.75rem; }
+.invite-role .radio-dot { flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 2px solid var(--outline); display: grid; place-items: center; }
+.invite-role[aria-checked="true"] { background: var(--secondary-container); }
+.invite-role[aria-checked="true"] .radio-dot { border-color: var(--primary); }
+.invite-role[aria-checked="true"] .radio-dot::after { content: ""; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--primary); }
+.stack.tight { gap: 0.375rem; }
+.invite-code { font: var(--type-headline); letter-spacing: 0.08em; user-select: all; -webkit-user-select: all; }

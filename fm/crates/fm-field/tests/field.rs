@@ -9,13 +9,18 @@ fn block_field() -> Field {
 }
 
 #[test]
-fn a_gebiet_holds_the_houses_inside_it_and_only_their_streets() {
+fn a_gebiet_holds_the_houses_inside_it_and_the_streets_inside_it() {
     let field = block_field();
     // 2 x 2 blocks, pulled in: per block 3 houses north of the lower street, 3 south of the upper one, 1 east of the left, 1 west of the right
     assert_eq!(field.houses.len(), 4 * 8);
     assert!(field.houses.iter().all(|h| h.street.is_some_and(|s| (s as usize) < field.streets.len())));
+    // every piece belongs: a house of the Gebiet stands on it, or it lies inside (a crossing, which a Strecke runs over)
     let used: std::collections::BTreeSet<u32> = field.houses.iter().filter_map(|h| h.street).collect();
-    assert_eq!(used.len(), field.streets.len(), "no street piece without a house of this Gebiet");
+    let ring = town::blocks(0, 0, 2, 2);
+    assert!(field.streets.iter().enumerate().all(|(i, s)| {
+        let (a, b) = (s.line[0], s.line[s.line.len() - 1]);
+        used.contains(&(i as u32)) || fm_field::geo::contains(&ring, [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0])
+    }));
     assert!(field.houses.iter().all(|h| h.key.is_wire_valid()));
     assert!(field.streets.iter().all(|s| s.key.is_wire_valid()));
 }
@@ -124,4 +129,97 @@ fn a_house_without_a_street_keeps_its_own_address_and_a_walk_from_it_takes_only_
     let part = field.within(&town::blocks(0, 0, 2, 2));
     assert_eq!(part.houses.len(), field.houses.len(), "it stays in the Gebiet");
     assert_eq!(part.houses[0].street, None);
+}
+
+/// Strecke (Plan 064, as in v5): the pieces between tapped pieces along the streets, through every tapped piece in order, each piece once.
+#[test]
+fn a_strecke_runs_along_the_streets_through_the_tapped_pieces() {
+    let field = town::around(13.0, 51.2, 13.008, 51.204);
+    let index = Index::new(&field);
+    let at = |key: &str| field.streets.iter().position(|s| s.key.as_str() == format!("s:{key}")).unwrap_or_else(|| panic!("no piece {key}")) as u32;
+    let keys = |route: Vec<u32>| route.into_iter().map(|i| field.streets[i as usize].key.as_str().trim_start_matches("s:").to_string()).collect::<Vec<_>>();
+    // along one street: the three pieces in a row
+    assert_eq!(keys(index.route(&[at("t0.0e"), at("t2.0e")]).expect("connected")), ["t0.0e", "t1.0e", "t2.0e"]);
+    // round a corner: east along j = 0, then north along i = 3
+    let corner = keys(index.route(&[at("t0.0e"), at("t3.1n")]).expect("connected"));
+    assert_eq!(corner.first().map(String::as_str), Some("t0.0e"));
+    assert_eq!(corner.last().map(String::as_str), Some("t3.1n"));
+    assert_eq!(corner.len(), 5, "the shortest way: three pieces east, two north ({corner:?})");
+    // through a third tapped piece, and back: no piece twice
+    let back = index.route(&[at("t0.0e"), at("t2.0e"), at("t0.0e")]).expect("connected");
+    assert_eq!(back.len(), 3);
+    // how long the way is: the three pieces of one street together, each as long as its line
+    let three = index.route(&[at("t0.0e"), at("t2.0e")]).expect("connected");
+    let one = index.length_m(&[at("t0.0e")]);
+    assert!(one > 10.0, "a piece has a length ({one})");
+    assert!((index.length_m(&three) - one - index.length_m(&[at("t1.0e")]) - index.length_m(&[at("t2.0e")])).abs() < 1e-6);
+    // one tapped piece is just that piece; a piece that is not there is no way
+    assert_eq!(keys(index.route(&[at("t1.1e")]).expect("one piece")), ["t1.1e"]);
+    assert!(index.route(&[at("t0.0e"), 9999]).is_none());
+}
+
+/// Pieces that do not meet are not a way.
+#[test]
+fn pieces_that_do_not_meet_are_no_strecke() {
+    let mut field = town::around(13.0, 51.2, 13.002, 51.201);
+    let far = fm_field::Street { key: fm_domain::Key::segment("far"), name: "Weit".into(), line: vec![[13.1, 51.3], [13.101, 51.3]], path: false };
+    field.streets.push(far);
+    let index = Index::new(&field);
+    assert!(index.route(&[0, (field.streets.len() - 1) as u32]).is_none());
+}
+
+/// A piece without houses (a crossing) that lies inside the Gebiet belongs to it, one outside does not: a Strecke runs over crossings
+/// (found in the try-out: every Strecke round a corner was "not connected").
+#[test]
+fn a_crossing_inside_the_gebiet_belongs_to_it() {
+    let street = |key: &str, line: Vec<[f64; 2]>| fm_field::Street { key: fm_domain::Key::segment(key), name: "Weg".into(), line, path: false };
+    let all = Field {
+        streets: vec![street("in", vec![[13.0005, 51.2005], [13.0006, 51.2005]]), street("out", vec![[13.01, 51.21], [13.0101, 51.21]])],
+        houses: Vec::new(),
+    };
+    let ring = vec![[13.0, 51.2], [13.001, 51.2], [13.001, 51.201], [13.0, 51.201], [13.0, 51.2]];
+    let part = all.within(&ring);
+    assert_eq!(part.streets.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["s:in"]);
+}
+
+/// Two pieces whose ends are a hair apart, on either side of where 10 cm cells meet, still meet (found in the try-out: a Strecke
+/// was "not connected" along one street).
+#[test]
+fn ends_a_hair_apart_still_meet() {
+    let mut field = fm_field::Field { streets: Vec::new(), houses: Vec::new() };
+    let street = |key: &str, line: Vec<[f64; 2]>| fm_field::Street { key: fm_domain::Key::segment(key), name: "Weg".into(), line, path: false };
+    // 1e-7 degrees of longitude is under a centimetre; 13.0000007 lies close to a cell's edge in most frames: try a few
+    for n in 0..20u32 {
+        let x = 13.0 + 0.0000131 * f64::from(n);
+        field.streets = vec![street("a", vec![[12.999, 51.2], [x, 51.2]]), street("b", vec![[x + 1e-8, 51.2], [13.001, 51.2]])];
+        let index = Index::new(&field);
+        assert_eq!(index.route(&[0, 1]), Some(vec![0, 1]), "ends at {x} and a hair beyond meet");
+    }
+}
+
+/// The street between two crossings comes as pieces of ten metres (`<street>~<n>`); a tap takes all of them, in order (v5), and a street
+/// without a house along it is "bare" (left out with "Nur Straßen mit Häusern").
+#[test]
+fn a_street_is_all_its_pieces_and_bare_without_houses() {
+    let street =
+        |key: &str, x: f64| fm_field::Street { key: fm_domain::Key::segment(key), name: "Weg".into(), line: vec![[x, 51.2], [x + 0.0001, 51.2]], path: false };
+    let house =
+        fm_field::House { key: fm_domain::Key::house("h1"), at: [13.00015, 51.20005], ring: Vec::new(), street: Some(2), number: "1".into(), addr: None };
+    // out of order on purpose: the pieces come in the order of the field, the street is in the order of its pieces
+    let field = Field { streets: vec![street("a~2", 13.0002), street("a~0", 13.0), street("a~1", 13.0001), street("b", 13.001)], houses: vec![house] };
+    let index = Index::new(&field);
+    let keys = |v: &[u32]| v.iter().map(|i| field.streets[*i as usize].key.as_str().to_string()).collect::<Vec<_>>();
+    assert_eq!(keys(index.whole_street(0)), ["s:a~0", "s:a~1", "s:a~2"]);
+    assert_eq!(keys(index.whole_street(1)), keys(index.whole_street(2)));
+    assert_eq!(keys(index.whole_street(3)), ["s:b"]);
+    assert!(!index.bare(0), "a house stands along a~1");
+    assert!(index.bare(3));
+    // a stroke along the first two pieces of a, not near b; a loop round b
+    let along = index.streets_along(&[[13.00002, 51.20001], [13.00012, 51.20001]], 5.0);
+    assert_eq!(keys(&along), ["s:a~0", "s:a~1"]);
+    let ring = vec![[13.0009, 51.1999], [13.0012, 51.1999], [13.0012, 51.2001], [13.0009, 51.2001], [13.0009, 51.1999]];
+    assert_eq!(keys(&index.streets_in(&ring)), ["s:b"]);
+    // a triangle whose box holds the middle of b, but not the triangle itself
+    let slant = vec![[13.0009, 51.1999], [13.0013, 51.2009], [13.0009, 51.2009], [13.0009, 51.1999]];
+    assert!(index.streets_in(&slant).is_empty());
 }

@@ -1,5 +1,5 @@
 //! What a tool does with what the finger hit: which keys change to which status, and what to remember for taking it back. Pure.
-use crate::app::state::Undo;
+use crate::app::{marking::Marking, state::Undo};
 use fm_domain::{GebietId, Key, Status};
 use fm_field::{Field, Index, LngLat};
 
@@ -8,8 +8,8 @@ pub const TAP_REACH_PX: f64 = 22.0;
 /// How near (screen px) a corner being drawn must come to the border of another Gebiet to snap onto it, and to one of its corners.
 pub const SNAP_REACH_PX: f64 = 16.0;
 pub const SNAP_CORNER_PX: f64 = 22.0;
-/// How wide a brush is (each side, pixels).
-pub const BRUSH_REACH_PX: f64 = 22.0;
+/// How close to a street (px) a tap with Strecke takes the street before a house (v5: 14).
+pub const STREET_FIRST_PX: f64 = 14.0;
 
 /// Metres per screen pixel at a latitude and zoom (MapLibre: 512 px tiles).
 pub fn metres_per_px(lat: f64, zoom: f64) -> f64 {
@@ -20,19 +20,39 @@ pub fn metres_per_px(lat: f64, zoom: f64) -> f64 {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Hit {
     House(u32),
-    /// A street piece: its key and the houses on it.
-    Street(Key, Vec<u32>),
+    /// A street piece (its place in the field).
+    Street(u32),
     Nothing,
 }
 
-pub fn hit(index: &Index, field: &Field, at: LngLat, reach_m: f64) -> Hit {
+pub fn hit(index: &Index, at: LngLat, reach_m: f64) -> Hit {
     if let Some(h) = index.house_at(at, reach_m) {
         return Hit::House(h);
     }
     match index.street_at(at, reach_m * 0.7) {
-        Some(s) => Hit::Street(field.streets[s as usize].key.clone(), index.houses_of(s).to_vec()),
+        Some(s) => Hit::Street(s),
         None => Hit::Nothing,
     }
+}
+
+/// What marking these street pieces sets, as v5 did: each piece, and with "Häuser mitmarkieren" its houses; with "Nur Straßen mit
+/// Häusern" a street without houses is left out. Each key once, in order.
+pub fn street_keys(index: &Index, field: &Field, pieces: impl IntoIterator<Item = u32>, m: Marking) -> Vec<Key> {
+    let mut out: Vec<Key> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for piece in pieces {
+        if m.houses_only && index.bare(piece) {
+            continue;
+        }
+        let houses = if m.with_houses { index.houses_of(piece) } else { &[] };
+        let keys = std::iter::once(field.streets[piece as usize].key.clone()).chain(houses.iter().map(|h| field.houses[*h as usize].key.clone()));
+        for k in keys {
+            if seen.insert(k.clone()) {
+                out.push(k);
+            }
+        }
+    }
+    out
 }
 
 /// A change to make: these keys to that status, and what they were.
@@ -115,17 +135,14 @@ mod tests {
         let piece = fm_maps::derive(&fm_maps::made_up::for_cell(cell), cell).unwrap();
         let field = fm_maps::assemble(&[piece], &ring);
         let index = Index::new(&field);
-        assert_eq!(hit(&index, &field, field.houses[3].at, 8.0), Hit::House(3));
+        assert_eq!(hit(&index, field.houses[3].at, 8.0), Hit::House(3));
         let street = &field.streets[0];
         let mid = [(street.line[0][0] + street.line[1][0]) / 2.0, (street.line[0][1] + street.line[1][1]) / 2.0];
-        match hit(&index, &field, mid, 8.0) {
-            Hit::Street(key, houses) => {
-                assert!(!houses.is_empty());
-                assert!(field.streets.iter().any(|s| s.key == key));
-            }
+        match hit(&index, mid, 8.0) {
+            Hit::Street(s) => assert!(!index.houses_of(s).is_empty()),
             other => panic!("{other:?}"),
         }
-        assert_eq!(hit(&index, &field, [14.0, 52.0], 8.0), Hit::Nothing);
+        assert_eq!(hit(&index, [14.0, 52.0], 8.0), Hit::Nothing);
     }
 
     #[test]
@@ -134,5 +151,45 @@ mod tests {
         let m = metres_per_px(51.2, 16.5);
         assert!((0.52..0.54).contains(&m), "{m}");
         assert!((metres_per_px(51.2, 15.5) / m - 2.0).abs() < 1e-9);
+    }
+}
+#[cfg(test)]
+mod streets {
+    use super::street_keys;
+    use crate::app::marking::Marking;
+    use fm_domain::Key;
+    use fm_field::{Field, House, Index, Street};
+
+    /// Street a in three pieces with a house on a~1; street b in one piece without a house.
+    fn field() -> Field {
+        let street = |key: &str, x: f64| Street { key: Key::segment(key), name: "Weg".into(), line: vec![[x, 51.2], [x + 0.0001, 51.2]], path: false };
+        let house = House { key: Key::house("h"), at: [13.00015, 51.20005], ring: Vec::new(), street: Some(1), number: "1".into(), addr: None };
+        Field { streets: vec![street("a~0", 13.0), street("a~1", 13.0001), street("a~2", 13.0002), street("b", 13.001)], houses: vec![house] }
+    }
+
+    fn keys(v: Vec<Key>) -> Vec<String> {
+        v.into_iter().map(|k| k.as_str().to_string()).collect()
+    }
+
+    #[test]
+    fn a_street_takes_its_houses_unless_asked_not_to_and_bare_streets_are_left_out_on_request() {
+        let f = field();
+        let index = Index::new(&f);
+        let all = [0, 1, 2, 3];
+        let m = Marking::default();
+        assert_eq!(keys(street_keys(&index, &f, all, m)), ["s:a~0", "s:a~1", "h:h", "s:a~2", "s:b"]);
+        assert_eq!(keys(street_keys(&index, &f, all, Marking { with_houses: false, ..m })), ["s:a~0", "s:a~1", "s:a~2", "s:b"]);
+        assert_eq!(keys(street_keys(&index, &f, all, Marking { houses_only: true, ..m })), ["s:a~0", "s:a~1", "h:h", "s:a~2"]);
+        // each key once, however often a piece comes
+        assert_eq!(street_keys(&index, &f, [1, 1, 1], m).len(), 2);
+    }
+
+    #[test]
+    fn the_map_leaves_out_what_it_is_told() {
+        let f = field();
+        let index = Index::new(&f);
+        let json = crate::map::layers::streets(&f, |i| index.bare(i as u32));
+        assert!(json.contains("a~2") && !json.contains("\"s:b\""), "{json}");
+        assert!(crate::map::layers::streets(&f, |_| false).contains("\"s:b\""));
     }
 }

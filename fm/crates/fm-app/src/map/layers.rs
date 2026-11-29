@@ -119,9 +119,12 @@ pub fn layers(c: &Colors) -> Vec<Value> {
         json!({"id": "streets-line", "type": "line", "source": STREETS, "minzoom": 14, "layout": {"line-cap": "round", "line-join": "round"},
             "paint": {"line-color": by_status(c), "line-opacity": ["case", ["==", ["coalesce", ["feature-state", "s"], 0], 0], 0.35, 0.8],
                 "line-width": width(1.0, 8.0)}}),
+        // the pieces of a Strecke being put together, wide in ink under nothing else
+        json!({"id": "streets-hint", "type": "line", "source": STREETS, "minzoom": 13, "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": c.ink, "line-opacity": ["case", flag("hint"), 0.5, 0], "line-width": width(3.0, 16.0)}}),
         json!({"id": "dots", "type": "circle", "source": DOTS, "maxzoom": 16,
             "paint": {"circle-color": by_status(c), "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 16, 5],
-                "circle-stroke-width": ["case", flag("sel"), 2.5, 0], "circle-stroke-color": c.ink}}),
+                "circle-stroke-width": ["case", flag("sel"), 2.5, flag("hint"), 1.5, 0], "circle-stroke-color": c.ink}}),
         json!({"id": "houses-fill", "type": "fill", "source": HOUSES, "minzoom": 16,
             "paint": {"fill-color": by_status(c), "fill-opacity": ["case", ["==", ["coalesce", ["feature-state", "s"], 0], 0], 0.45, 0.92]}}),
         json!({"id": "houses-line", "type": "line", "source": HOUSES, "minzoom": 16,
@@ -175,12 +178,15 @@ pub fn areas(world: &World, on: Option<&GebietId>) -> String {
 }
 
 /// The streets of the field (for the base: every street in view; for the opened Gebiet: its pieces, by key).
-pub fn streets(field: &Field) -> String {
+/// The street pieces of a field, but those `left_out` says.
+pub fn streets(field: &Field, left_out: impl Fn(usize) -> bool) -> String {
     collection(
         field
             .streets
             .iter()
-            .map(|s| json!({"type": "Feature", "properties": {"key": s.key.as_str()}, "geometry": {"type": "LineString", "coordinates": s.line}}))
+            .enumerate()
+            .filter(|(i, _)| !left_out(*i))
+            .map(|(_, s)| json!({"type": "Feature", "properties": {"key": s.key.as_str()}, "geometry": {"type": "LineString", "coordinates": s.line}}))
             .collect(),
     )
 }

@@ -46,7 +46,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     ui.searching.set(false);
     ui.choosing.set(false);
     ui.bare.set(false);
-    ui.walk_from.set(None);
+    ui.walk.set(Vec::new());
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
     ui.picker.set(None);
@@ -60,13 +60,13 @@ pub fn stop_working(core: Core, ui: Ui) {
     // done here: no longer out with a Lauf
     core.join_lauf(None);
     ui.working.set(None);
-    ui.walk_from.set(None);
+    ui.walk.set(Vec::new());
     ui.picker.set(None);
     ui.tool.set(Tool::Look);
 }
 
 /// Set keys of the Gebiet being worked in, remember the step, and say it.
-fn apply(core: Core, ui: Ui, gebiet: &GebietId, keys: &[Key], toggle: bool) {
+pub(crate) fn apply(core: Core, ui: Ui, gebiet: &GebietId, keys: &[Key], toggle: bool) {
     let paint = ui.paint.get_untracked();
     let Some(change) = core.peek(|i| tools::change(gebiet, keys, paint, toggle, |k| i.device.status(gebiet, k))).flatten() else { return };
     match core.mark(gebiet, &change.keys, change.status) {
@@ -121,8 +121,10 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
     let reach = tools::TAP_REACH_PX * m_per_px;
     if let Some(gebiet) = ui.working.get_untracked() {
         if let Some(ground) = core.ground(&gebiet) {
-            let hit = tools::hit(&ground.index, &ground.field, at, reach);
             let tool = ui.tool.get_untracked();
+            // Strecke only cares for streets: a tap close to one takes the street, not a house beside it (as in v5)
+            let street_first = (tool == Tool::Walk).then(|| ground.index.street_at(at, tools::STREET_FIRST_PX * m_per_px)).flatten().map(Hit::Street);
+            let hit = street_first.unwrap_or_else(|| tools::hit(&ground.index, at, reach));
             match (&hit, tool) {
                 (Hit::House(h), Tool::Look) => {
                     let key = ground.field.houses[*h as usize].key.clone();
@@ -131,30 +133,31 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
                     return;
                 }
                 (Hit::House(h), Tool::Tap) => return apply(core, ui, &gebiet, &[ground.field.houses[*h as usize].key.clone()], true),
-                (Hit::Street(key, houses), Tool::Tap) => {
-                    let mut keys: Vec<Key> = houses.iter().map(|h| ground.field.houses[*h as usize].key.clone()).collect();
-                    keys.push(key.clone());
+                // the whole street between two crossings, as in v5 (with its houses unless the person chose otherwise)
+                (Hit::Street(s), Tool::Tap) => {
+                    let keys = tools::street_keys(&ground.index, &ground.field, ground.index.whole_street(*s).iter().copied(), ui.marking.get_untracked());
                     return apply(core, ui, &gebiet, &keys, true);
+                }
+                // Strecke (as in v5): a street piece joins the way (the same piece again takes it back); a house joins or leaves by itself
+                (Hit::Street(s), Tool::Walk) => {
+                    let key = &ground.field.streets[*s as usize].key;
+                    ui.walk.update(|w| {
+                        if w.last() == Some(key) {
+                            w.pop();
+                        } else {
+                            w.push(key.clone());
+                        }
+                    });
+                    return;
                 }
                 (Hit::House(h), Tool::Walk) => {
                     let key = ground.field.houses[*h as usize].key.clone();
-                    match ui.walk_from.get_untracked() {
-                        // the first house is shown on the map and on the tool; the second ends the walk
-                        None => ui.walk_from.set(Some(key)),
-                        Some(from) => {
-                            ui.walk_from.set(None);
-                            let a = ground.field.houses.iter().position(|x| x.key == from);
-                            if let Some(a) = a {
-                                let keys: Vec<Key> = ground
-                                    .index
-                                    .between(&ground.field, a as u32, *h)
-                                    .into_iter()
-                                    .map(|i| ground.field.houses[i as usize].key.clone())
-                                    .collect();
-                                apply(core, ui, &gebiet, &keys, false);
-                            }
+                    ui.walk.update(|w| match w.iter().position(|k| k == &key) {
+                        Some(at) => {
+                            w.remove(at);
                         }
-                    }
+                        None => w.push(key),
+                    });
                     return;
                 }
                 (Hit::Nothing, _) | (_, Tool::Brush | Tool::Lasso) | (Hit::Street(..), _) => {}
@@ -193,16 +196,37 @@ fn draw_corner(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
     });
 }
 
-/// A stroke of a finger: Wischen sets what it passes, Lasso what it holds.
+/// What a stroke of a finger takes: Wischen what it passes (the houses and, as in v5, the streets under it with their houses), Lasso what
+/// it holds. Also shown while the finger draws.
+pub fn stroke_keys(core: Core, ui: Ui, line: &[LngLat], m_per_px: f64) -> Vec<Key> {
+    let Some(gebiet) = ui.working.get_untracked() else { return Vec::new() };
+    let Some(ground) = core.ground(&gebiet) else { return Vec::new() };
+    let m = ui.marking.get_untracked();
+    let tool = ui.tool.get_untracked();
+    let (houses, streets) = match tool {
+        Tool::Brush => {
+            let reach = m.brush.reach_px() * m_per_px;
+            (ground.index.houses_along(line, reach), ground.index.streets_along(line, reach))
+        }
+        Tool::Lasso if tools::is_loop(line) => (ground.index.houses_in(line), ground.index.streets_in(line)),
+        _ => return Vec::new(),
+    };
+    // a loop takes the streets inside, not their houses outside it
+    let along =
+        tools::street_keys(&ground.index, &ground.field, streets, crate::app::marking::Marking { with_houses: m.with_houses && tool != Tool::Lasso, ..m });
+    let mut keys: Vec<Key> = houses.into_iter().map(|i| ground.field.houses[i as usize].key.clone()).collect();
+    let mut seen: std::collections::HashSet<Key> = keys.iter().cloned().collect();
+    keys.extend(along.into_iter().filter(|k| seen.insert(k.clone())));
+    keys
+}
+
+/// A stroke of a finger, ended: what it takes is set.
 pub fn stroke(core: Core, ui: Ui, line: Vec<LngLat>, m_per_px: f64) {
     let Some(gebiet) = ui.working.get_untracked() else { return };
-    let Some(ground) = core.ground(&gebiet) else { return };
-    let found = match ui.tool.get_untracked() {
-        Tool::Brush => ground.index.houses_along(&line, tools::BRUSH_REACH_PX * m_per_px),
-        Tool::Lasso if tools::is_loop(&line) => ground.index.houses_in(&line),
-        _ => return,
-    };
-    let keys: Vec<Key> = found.into_iter().map(|i| ground.field.houses[i as usize].key.clone()).collect();
+    if !matches!(ui.tool.get_untracked(), Tool::Brush | Tool::Lasso) {
+        return;
+    }
+    let keys = stroke_keys(core, ui, &line, m_per_px);
     if keys.is_empty() {
         ui.flash("0", None);
         return;

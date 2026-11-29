@@ -104,3 +104,36 @@
   .fold.open .bench-opt, .bench-tool.armed::after { animation: none; }
   .bench-flash { animation-duration: 1.7s; animation-timing-function: steps(1, end); }
 }
+
+/* Strecke: how many houses the way holds, with "Setzen" and "Verwerfen", over the bench (the flash rises above it) */
+.walk-pill {
+  position: absolute; bottom: calc(100% + 0.625rem); left: 50%; translate: -50% 0; z-index: 1; --c: var(--primary);
+  display: inline-flex; align-items: center; gap: 0.25rem; height: 3rem; padding: 0 0.25rem 0 0.5rem; border-radius: var(--shape-full);
+  background: var(--surface-high); color: var(--on-surface); box-shadow: var(--elev-2); white-space: nowrap; pointer-events: auto;
+  animation: walk-in 220ms var(--spring-fast-spatial) both;
+}
+.walk-count { display: inline-flex; align-items: center; gap: 0.375rem; padding-inline: 0.25rem 0.5rem; font: var(--type-title-s); font-variant-numeric: tabular-nums; }
+.walk-count .icon { width: 1.5rem; height: 1.5rem; padding: 0.1875rem; border-radius: 50%; background: var(--c); color: var(--on-c, var(--on-primary)); }
+.walk-btn { display: inline-grid; place-items: center; min-width: 2.5rem; height: 2.5rem; padding: 0 0.5rem; border-radius: var(--shape-full); font: var(--type-label-l); color: var(--on-surface-variant); }
+.walk-btn.walk-set { padding: 0 1rem; background: var(--primary); color: var(--on-primary); }
+.walk-btn:disabled { opacity: 0.38; }
+.bench-dock:has(.walk-pill) .bench-flash { bottom: calc(100% + 4rem); }
+.walk-pill:not(.taps) { padding-inline-end: 0.5rem; height: 2.5rem; background: var(--inverse-surface); color: var(--inverse-on-surface); }
+.walk-pill.warn .walk-count .icon { background: var(--error); color: var(--on-error); }
+@keyframes walk-in { from { opacity: 0; transform: translateY(0.5rem) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .walk-pill { animation: none; } }
+
+/* the choices of the tools (P10), over the unfolded tools: small toggles, pressed ones filled */
+.tool-options {
+  position: absolute; bottom: calc(100% + 0.625rem); inset-inline-end: 0; z-index: 1; pointer-events: auto;
+  display: flex; gap: 0.375rem; padding: 0.25rem; border-radius: var(--shape-full); background: var(--surface-high); box-shadow: var(--elev-2);
+  animation: walk-in 200ms var(--spring-fast-spatial) both;
+}
+.tool-opt {
+  display: inline-flex; align-items: center; gap: 0.375rem; height: 2.5rem; padding: 0 0.875rem 0 0.625rem; border-radius: var(--shape-full);
+  font: var(--type-label-l); color: var(--on-surface-variant); white-space: nowrap;
+}
+.tool-opt .icon { width: 1.125rem; height: 1.125rem; }
+.tool-opt[aria-pressed="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+@media (max-width: 420px) { .tool-opt { padding: 0 0.625rem 0 0.5rem; font-size: 0.8125rem; } .tool-opt .icon { display: none; } }
+@media (prefers-reduced-motion: reduce) { .tool-options { animation: none; } }

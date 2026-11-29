@@ -51,12 +51,13 @@ export function dragPan(map, on) {
 }
 
 /**
- * Does one finger move the map? Off only while a finger draws (taken by a stroke tool after resting); two fingers always do. MapLibre's touch
- * pan asks `_shouldBePrevented(fingers)` (its rule for cooperative gestures); while a finger draws it gets the rule "fewer than two".
+ * Do fingers move the map? Off only while a finger draws (taken by a stroke tool after resting); a second finger ends the drawing and turns
+ * it back on (`strokes.rs`), so two fingers always move the map. MapLibre's touch pan asks `_shouldBePrevented` (its rule for cooperative
+ * gestures) on every move.
  */
 export function fingerPan(map, on) {
   const touch = map.dragPan._touchPan;
-  if (on) delete touch._shouldBePrevented; else touch._shouldBePrevented = (fingers) => fingers < 2;
+  if (on) delete touch._shouldBePrevented; else touch._shouldBePrevented = () => true;
 }
 
 export function zoomBy(map, delta) { map.zoomTo(map.getZoom() + delta, { duration: 200 }); }
