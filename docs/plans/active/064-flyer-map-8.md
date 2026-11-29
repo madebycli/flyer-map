@@ -59,15 +59,41 @@ fehlende Andocken an Nachbarn.
 - **B13 Schließen-X in Blättern zu nah am rechten Rand.**
 - **B14 Rechenzeit über 10 ms** auf einigen Anfragen (siehe Plan 063 A5) – gehört zur Infrastruktur, hier nur erwähnt.
 
+## N: Navigation auf Telefon und Tablet (ersetzt U1, U2, U4; Entwurf vom 2026-11-29, Eigentümer: keine Leiste unten, kein schwebendes
+Dock, keine Knöpfe in jeder Ecke)
+
+Leitidee: **die Suchleiste ist die Navigation.** Oben genau eine Leiste, unten genau ein Knopf (der Marker), sonst nichts Festes. Was man
+antippt, verwandelt sich (Leiste → Startfeld → Seite; Marker → Wahl → Werkbank); nur `transform`/`opacity` bewegen sich, mit Federn.
+
+- **N1 Startfeld.** Antippen der leeren Suchleiste klappt sie nach unten zu einem Panel gleicher Breite auf: eine Zeile Orte (Gebiete,
+  Läufe, Team, Einladen), „Gerade unterwegs“ (laufende Läufe, antippen = folgen), die eigenen Gebiete mit Fortschritt (antippen = hin).
+  Tippen macht daraus die Suche (Straßen, Häuser, Gebiete, Befehle wie „zeichnen“, „alles zeigen“). Ersetzt den Menüknopf.
+- **N2 Seite aus der Leiste.** Ein Ort öffnet sich als Vollbild-Seite, deren Kopf die verwandelte Suchleiste ist: Zurück, Titel, und das
+  Feld filtert die Liste (U11 damit erledigt). Die Hauptaktion der Seite (Neue Gruppe, Gebiet zeichnen) rechts im Kopf.
+- **N3 Avatar** in der Leiste: Konto, Einstellungen, Hilfe.
+- **N4 Live-Punkt.** „X unterwegs“ als pulsierender Punkt mit Zahl in der Leiste statt einer eigenen Zeile darunter; die Kartenknöpfe
+  sitzen so immer direkt unter der Suche.
+- **N5 Ein Knopf unten: der Marker** (v5-Form, unten rechts, Linkshänder links). Tippen → kleine Karte darüber: Gebiet (nur bei mehreren),
+  dann „Mitmachen“ / „Lauf starten“ / „Ohne Lauf“ (U5). Danach wird der Knopf zur Werkbank; „Fertig“ faltet sie in den Knopf zurück.
+  „Gebiet zeichnen“ liegt auf der Gebiete-Seite und in den Befehlen, nicht als zweiter Knopf.
+- **N6 Kartenknöpfe schmal:** Standort, Plus, Minus als Säule unter der Suche; der Kompass nur, wenn die Karte gedreht ist; „Alles zeigen“
+  als Befehl.
+- **N7 Platz auf Zuruf:** Tipp auf eine leere Kartenstelle blendet alles Schwebende aus, ein zweiter holt es zurück; beim Verschieben der
+  Karte treten die Elemente zurück und kommen nach dem Loslassen wieder.
+- **N8 Desktop** bleibt: Seitenleiste, Liste, Details rechts.
+
+Nachtragen in einen beendeten Lauf (Wunsch zu U5) gibt das Modell nicht her (ein Lauf zählt nur Markierungen in seinem Zeitfenster); das
+braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
+
 ## U: Oberfläche und Bedienung
 
-- **U1 Globales Menü statt Tab-Leiste (Telefon, Tablet).** Die untere Tab-Leiste (Karte/Gebiete/Läufe/Team) fällt weg. Ein runder
+- **U1 (ersetzt durch N1–N3)** Globales Menü statt Tab-Leiste (Telefon, Tablet). Die untere Tab-Leiste (Karte/Gebiete/Läufe/Team) fällt weg. Ein runder
   Menü-Knopf (Morph wie der Markierknopf in v5) öffnet ein Kachel-Raster: Gebiete, Läufe, Team, Zugänge, Einstellungen, Hilfe. Eine Kachel
   öffnet die Sicht als Vollbild-Seite. Desktop behält Rail und Liste.
-- **U2 Kartenknöpfe als eine Leiste direkt unter der Suche**, ohne Lücke: Standort, Plus, Minus (auch auf dem Telefon), Norden, Alles
+- **U2 (ersetzt durch N4, N6)** Kartenknöpfe als eine Leiste direkt unter der Suche, ohne Lücke: Standort, Plus, Minus (auch auf dem Telefon), Norden, Alles
   zeigen. Der Live-Streifen (wer unterwegs ist) nimmt nur Platz, wenn ein Lauf läuft.
 - **U3 Suchleiste bleibt im Markiermodus.** Markieren und Zeichnen zeigen dieselbe Oberfläche oben (Suche ein, Live-Streifen nach U2).
-- **U4 Markiermodus als fester Knopf.** Statt „Gebiet antippen → Hier verteilen“: ein immer sichtbarer Marker-Knopf. Er wählt das Gebiet der
+- **U4 (ersetzt durch N5)** Markiermodus als fester Knopf. Statt „Gebiet antippen → Hier verteilen“: ein immer sichtbarer Marker-Knopf. Er wählt das Gebiet der
   eigenen Gruppe; hat die Gruppe mehrere, eine kurze Auswahl. Vorher fragt er nach dem Lauf (U5).
 - **U5 Lauf beim Markieren.** Markiert wird in einem Lauf: Marker-Knopf → „Neuer Lauf“ oder einer der letzten Läufe dieser Gruppe zum
   Weitermachen/Nachtragen. Der Beitrittslink eines Laufs ist ein Gruppenlink (mehrere Personen mit demselben Link).
@@ -106,7 +132,7 @@ fehlende Andocken an Nachbarn.
 Geändert am 2026-11-29 auf Wunsch des Eigentümers: das Bedienkonzept kommt vor den übrigen Fehlern. Erledigt vorher: B7, B10, U3, U6, B13
 und (Zeichnen/Lasso) B1 zum Teil (Einrasten an Nachbargrenzen), B2 (Lasso als Linie), B3 (kreuzende Ecke wird nicht gesetzt).
 
-1. Bedienkonzept: U1 (globales Menü, Tab-Leiste raus), U2 (Kartenknöpfe unter der Suche), U4/U5 (Marker-Knopf mit Lauf), U9.
+1. Navigation N1–N7 (Stand 2026-11-29: der Menüknopf von U1 war eine Zwischenstufe und wird durch N1 ersetzt), dann U9.
 2. Fehler: B8, B9, B11; B1 vollständig (verbundenes Zeichnen mit `fm_area::connect`).
 3. Ports: P1, P2, P3, P4, P5, P6, P10, dann P7, P8, P9, P11.
 4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U11, U12.
