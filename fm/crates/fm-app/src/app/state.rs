@@ -153,6 +153,10 @@ pub struct Ui {
     pub search: RwSignal<String>,
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
+    /// The map is turned away from north: only then is there a compass (Plan 064 N6).
+    pub rotated: RwSignal<bool>,
+    /// Everything floating is put away: a tap on an empty spot of the map gives the screen to the map, the next one brings it back (N7).
+    pub bare: RwSignal<bool>,
     /// The card of the marker button is open (which Gebiet, which Lauf; Plan 064 N5).
     pub choosing: RwSignal<bool>,
     /// The words that filter the list on show (Plan 064 U11); empty: all of it.
@@ -193,6 +197,8 @@ impl Ui {
             picker: RwSignal::new(None),
             filter: RwSignal::new(String::new()),
             choosing: RwSignal::new(false),
+            rotated: RwSignal::new(false),
+            bare: RwSignal::new(false),
             gesture: RwSignal::new(false),
             flash: RwSignal::new(None),
             studio: RwSignal::new(false),

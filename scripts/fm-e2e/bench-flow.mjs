@@ -83,6 +83,21 @@ async function work(page) {
   await page.waitForTimeout(800);
 }
 
+/** A spot of the map on the screen that is in no Gebiet and under no control (for a tap on "nothing"). */
+async function emptySpot(page) {
+  return page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const boxes = m.querySourceFeatures('fm-areas').map((f) => {
+      const xs = f.geometry.coordinates[0].map((p) => m.project(p));
+      return [Math.min(...xs.map((p) => p.x)), Math.min(...xs.map((p) => p.y)), Math.max(...xs.map((p) => p.x)), Math.max(...xs.map((p) => p.y))];
+    });
+    for (let y = c.height * 0.3; y < c.height * 0.75; y += 10) for (let x = 30; x < c.width - 100; x += 10) {
+      if (boxes.every(([a, b, cc, d]) => x < a - 20 || x > cc + 20 || y < b - 20 || y > d + 20)) return [c.x + x, c.y + y];
+    }
+    return null;
+  });
+}
+
 /** A new Gebiet from the map: the last line of the marker's card (Plan 064 N5: there is no second button for it). */
 async function drawNew(page) {
   await page.getByRole('button', { name: 'Markieren' }).click();
@@ -117,7 +132,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   // the owner, 2026-11-29: the search stays while marking (a street may need finding)
   ok(await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).isVisible(), `${w}: the search stays while working`);
   ok(w - (bench.x + bench.w) <= 32, `${w}: the bench sits at the right, under the thumb (${Math.round(w - bench.x - bench.w)} px from the edge)`);
-  ok(await page.getByRole('button', { name: 'Norden oben' }).isVisible(), `${w}: the compass stays`);
+  ok(await page.getByRole('button', { name: 'Norden oben' }).count() === 0, `${w}: no compass while the map points north`);
   ok((await page.locator('.snackbar.open').count()) === 0, `${w}: nothing explains itself on arrival`);
   await shot(page, `bench-${w}-folded`);
 
@@ -391,7 +406,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   const before = await online();
   ok(await marker.isVisible() && await page.getByRole('button', { name: 'Gebiet zeichnen' }).count() === 0, 'marker: one button at the bottom, no pen');
   const btn = await rect(page, '.marker-btn');
-  ok(390 - (btn.x + btn.w) <= 24 && 844 - btn.b <= 24 && btn.w >= 56, `marker: at the bottom right, under the thumb (${Math.round(btn.w)} px)`);
+  ok(390 - (btn.x + btn.w) <= 24 && 844 - btn.b <= 24 && btn.w >= 56, `marker: at the bottom right, under the thumb (${Math.round(btn.w)} px wide, ${Math.round(390 - btn.x - btn.w)} px from the right, ${Math.round(844 - btn.b)} px from the bottom)`);
   await marker.click();
   await page.waitForTimeout(500);
   const rows = await page.locator('.marker-card .list-item .list-headline').allTextContents();
@@ -450,6 +465,65 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   const out = await page.locator('.startfeld ul[aria-label="Gerade unterwegs"] .list-headline').allTextContents();
   ok(out.includes('Am Hang'), `marker: the new Lauf is under way (${out.join(', ')})`);
   ok(errors.length === 0, `marker: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 12. the map's buttons and the map on request (Plan 064 N6, N7): closer, farther, where I am; the compass only while the map is turned.
+//     A tap on an empty spot puts everything floating away and the next one brings it back; a finger dragging the map lets the buttons step
+//     back until it lets go.
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied');
+  const names = await page.locator('.rail button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+  ok(names.join('|') === 'Näher|Weiter weg|Mein Standort', `buttons: closer, farther, where I am (${names.join('|')})`);
+  await page.evaluate(() => window.__fmMap.setBearing(40));
+  await page.waitForTimeout(500);
+  const compass = page.getByRole('button', { name: 'Norden oben' });
+  ok(await compass.isVisible(), 'buttons: the compass comes when the map is turned');
+  await compass.click();
+  await page.waitForTimeout(1000);
+  ok(await compass.count() === 0 && Math.abs(await page.evaluate(() => window.__fmMap.getBearing())) < 0.5, 'buttons: north again, and the compass goes');
+  const shown = async () => Promise.all(['.top .searchbar', '.rail', '.marker-btn'].map((sel) => page.locator(sel).isVisible()));
+  const spot = await emptySpot(page);
+  ok(spot, 'bare: an empty spot on the screen');
+  await page.mouse.click(spot[0], spot[1]);
+  await page.waitForTimeout(500);
+  ok((await shown()).every((v) => !v) && await page.locator('.sheet.open').count() === 0, `bare: a tap on an empty spot gives the screen to the map, and opens nothing (${await shown()})`);
+  await shot(page, 'bare');
+  await page.mouse.click(spot[0], spot[1]);
+  await page.waitForTimeout(500);
+  ok((await shown()).every((v) => v), `bare: the next tap brings it all back (${await shown()})`);
+  await page.mouse.click(spot[0], spot[1]);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  ok((await shown()).every((v) => v), 'bare: so does Escape');
+  // put away, a tap on a Gebiet opens it, and everything is back
+  await page.mouse.click(spot[0], spot[1]);
+  await page.waitForTimeout(500);
+  const [nx, ny] = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const ring = m.querySourceFeatures('fm-areas').find((f) => f.properties.key === 'nordstadt').geometry.coordinates[0];
+    const xs = ring.map((p) => m.project(p));
+    return [c.x + xs.reduce((a, p) => a + p.x, 0) / xs.length, c.y + xs.reduce((a, p) => a + p.y, 0) / xs.length];
+  });
+  await page.mouse.click(nx, ny);
+  await page.waitForSelector('.sheet.open');
+  ok(await page.locator('.top .searchbar').isVisible(), 'bare: a tap on a Gebiet opens it and brings the rest back');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  // a drag: the buttons step back while the finger moves, and come back when it lets go
+  const opacity = () => page.evaluate(() => ['.rail', '.workbar.idle'].map((sel) => Number(getComputedStyle(document.querySelector(sel)).opacity)));
+  await page.mouse.move(spot[0], spot[1]);
+  await page.mouse.down();
+  await page.mouse.move(spot[0] + 60, spot[1] + 40, { steps: 8 });
+  await page.waitForTimeout(400);
+  const during = await opacity();
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const after = await opacity();
+  ok(during.every((o) => o < 0.2), `drag: the buttons step back while the map moves (${during})`);
+  ok(after.every((o) => o > 0.9), `drag: and come back when the finger lets go (${after})`);
+  ok(errors.length === 0, `map: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 

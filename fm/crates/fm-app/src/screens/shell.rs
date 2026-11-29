@@ -95,6 +95,8 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 ui.drawing.set(None);
             } else if ui.place.with_untracked(Option::is_none) && ui.studio.get_untracked() && ui.form.get_untracked() == Form::Phone {
                 ui.studio.set(false);
+            } else if ui.bare.get_untracked() && ui.place.with_untracked(Option::is_none) {
+                ui.bare.set(false);
             } else {
                 ui.close();
             }
@@ -158,6 +160,8 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             class:with-sheet=move || open.get() && !phone.get()
             class:working=move || ui.working.with(Option::is_some)
             class:left-hand=move || ui.left_hand.get()
+            class:bare=move || ui.bare.get()
+            class:moving=move || ui.gesture.get() && ui.working.with(Option::is_none)
         >
             <MapView core=core ui=ui on_tap=on_tap on_stroke=on_stroke />
             <Show when=move || !phone.get()>
@@ -169,7 +173,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 </Show>
             </Show>
             <TopBar core=core ui=ui />
-            <Rail core=core ui=ui />
+            <Rail ui=ui />
             {move || {
                 if ui.drawing.with(Option::is_some) {
                     view! { <DrawBench ui=ui /> }.into_any()

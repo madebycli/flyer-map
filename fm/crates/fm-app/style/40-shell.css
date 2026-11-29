@@ -134,6 +134,18 @@
 .workbar > * { pointer-events: auto; }
 .workbar > .grow { pointer-events: none; }
 
+/* ---- the map on request (Plan 064 N7): a tap on an empty spot puts the floating things away, each to its nearest edge, and the next tap
+   brings them back; while a finger drags the map, its buttons and the marker step back. Only opacity and transform move; what is put away
+   takes no taps (it turns invisible once it has faded). ---- */
+.shell .top { transition: inset-inline-start var(--move), width var(--move), opacity var(--fade-fast), transform var(--move-fast), visibility 0s; }
+.shell .rail { transition: inset-inline-end var(--move), top var(--move), opacity var(--fade-fast), transform var(--move-fast), visibility 0s; }
+.shell .workbar.idle { transition: inset-inline var(--move), opacity var(--fade-fast), transform var(--move-fast), visibility 0s; }
+.shell.bare .top { opacity: 0; transform: translateY(-1.5rem); visibility: hidden; transition: inset-inline-start var(--move), width var(--move), opacity var(--fade-fast), transform var(--move-fast), visibility 0s linear 200ms; }
+.shell.bare .rail { opacity: 0; transform: translateX(1.5rem); visibility: hidden; transition: inset-inline-end var(--move), top var(--move), opacity var(--fade-fast), transform var(--move-fast), visibility 0s linear 200ms; }
+.shell.bare .workbar.idle { opacity: 0; transform: translateY(1.5rem); visibility: hidden; transition: inset-inline var(--move), opacity var(--fade-fast), transform var(--move-fast), visibility 0s linear 200ms; }
+.shell.moving .rail { opacity: 0; transform: translateX(0.75rem); }
+.shell.moving .workbar.idle { opacity: 0; transform: translateY(0.75rem); }
+
 /* ---- lists ---- */
 .studio-actions { flex-wrap: wrap; }
 .studio-group { display: flex; flex-direction: column; }

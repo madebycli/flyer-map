@@ -1,22 +1,15 @@
-//! The controls over the map: the rail at the side (zoom, where I am, north, everything). The bottom has the marker button (`marker.rs`)
+//! The controls over the map: the rail at the side (zoom, where I am, north when turned). The bottom has the marker button (`marker.rs`)
 //! or, while working or drawing, the bench (`bench/`).
 use crate::{
     app::state::{Camera, Locate, Ui},
-    core::Core,
     ui::*,
 };
 use leptos::prelude::*;
 
+/// The buttons of the map, right under the search: closer, farther, where I am; the compass only while the map is turned (Plan 064 N6).
+/// Showing every Gebiet is a command of the search ("Alle Gebiete zeigen").
 #[component]
-pub fn Rail(core: Core, ui: Ui) -> impl IntoView {
-    let all = move |()| {
-        let rings: Vec<[f64; 2]> =
-            core.peek(|i| i.device.world().gebiete.values().filter(|h| !h.deleted).flat_map(|h| h.value.ring.clone()).collect()).unwrap_or_default();
-        let b = fm_field::geo::Bounds::of(&rings);
-        if !b.is_empty() {
-            ui.camera.set(Some(Camera::Fit([b.min[0], b.min[1], b.max[0], b.max[1]])));
-        }
-    };
+pub fn Rail(ui: Ui) -> impl IntoView {
     view! {
         <div class="rail">
             <Toolbar kind=ToolbarKind::Upright label="Karte">
@@ -38,8 +31,9 @@ pub fn Rail(core: Core, ui: Ui) -> impl IntoView {
                     pressed=Signal::derive(move || matches!(ui.locate.get(), Locate::Following | Locate::Seeking))
                     on_click=move |()| crate::app::locate::tap(ui)
                 />
-                <IconButton icon=IconName::Compass label="Norden oben" on_click=move |()| ui.camera.set(Some(Camera::North)) />
-                <IconButton icon=IconName::Fit label="Alle Gebiete zeigen" on_click=all />
+                <Show when=move || ui.rotated.get()>
+                    <IconButton icon=IconName::Compass label="Norden oben" on_click=move |()| ui.camera.set(Some(Camera::North)) />
+                </Show>
             </Toolbar>
         </div>
     }

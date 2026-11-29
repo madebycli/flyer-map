@@ -45,6 +45,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     ui.working.set(Some(gebiet.clone()));
     ui.searching.set(false);
     ui.choosing.set(false);
+    ui.bare.set(false);
     ui.walk_from.set(None);
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
@@ -161,9 +162,15 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
         }
     }
     match gebiet_at(core, at) {
-        Some(g) if ui.working.get_untracked().as_ref() != Some(&g) => ui.show(Place::Gebiet(g)),
+        Some(g) if ui.working.get_untracked().as_ref() != Some(&g) => {
+            ui.bare.set(false);
+            ui.show(Place::Gebiet(g));
+        }
         Some(_) => {}
-        None => ui.close(),
+        // an empty spot: an open sheet closes; with nothing open and nothing being worked on, the floating things go away or come back
+        // (Plan 064 N7: the map has the whole screen on request)
+        None if ui.place.with_untracked(Option::is_some) || ui.working.with_untracked(Option::is_some) => ui.close(),
+        None => ui.bare.update(|b| *b = !*b),
     }
 }
 

@@ -135,6 +135,15 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
                 crate::app::locate::moved(ui);
             });
             listen(&map, "dragend", move || ui.gesture.set(false));
+            // turned away from north (two fingers, or a right drag): the compass comes; back north it goes
+            listen(&map, "rotate", move || {
+                if let Some(b) = with(|h| bridge::view(&h.map).get_index(3)) {
+                    let turned = b.abs() > 0.5;
+                    if ui.rotated.get_untracked() != turned {
+                        ui.rotated.set(turned);
+                    }
+                }
+            });
             let tap = Closure::<dyn FnMut(f64, f64)>::new(move |x: f64, y: f64| {
                 let point = with(|h| {
                     let p = bridge::unproject(&h.map, x, y).to_vec();
