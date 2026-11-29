@@ -103,6 +103,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             "1" => Some(Status::Completed),
             "2" => Some(Status::Later),
             "3" => Some(Status::NotDeliverable),
+            "4" => Some(Status::Open),
             _ => None,
         };
         if let Some(s) = status {

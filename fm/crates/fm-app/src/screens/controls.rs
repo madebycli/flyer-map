@@ -60,7 +60,6 @@ pub fn IdleBar(core: Core, ui: Ui) -> impl IntoView {
                     icon=IconName::Pen
                     label="Gebiet zeichnen"
                     tone=FabTone::Primary
-                    extended=true
                     on_click=move |()| {
                         ui.close();
                         ui.drawing.set(Some(Vec::new()));

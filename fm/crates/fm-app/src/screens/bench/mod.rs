@@ -20,7 +20,8 @@ use leptos::prelude::*;
 use pick::{pick_code, take, trigger, Pick, Slide};
 
 pub const TOOLS: [Tool; 5] = [Tool::Tap, Tool::Brush, Tool::Walk, Tool::Lasso, Tool::Look];
-pub const PAINTS: [Status; 3] = [Status::Completed, Status::Later, Status::NotDeliverable];
+/// What the tools set; "Offen" takes a mark back (a house marked by mistake).
+pub const PAINTS: [Status; 4] = [Status::Completed, Status::Later, Status::NotDeliverable, Status::Open];
 
 pub fn tool_icon(tool: Tool) -> IconName {
     match tool {
@@ -77,7 +78,7 @@ pub(crate) fn status_key(status: Status) -> &'static str {
         Status::Completed => "1",
         Status::Later => "2",
         Status::NotDeliverable => "3",
-        Status::Open => "",
+        Status::Open => "4",
     }
 }
 

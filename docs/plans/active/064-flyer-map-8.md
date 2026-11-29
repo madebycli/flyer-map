@@ -26,6 +26,11 @@ Leitlinien des Eigentümers für die Oberfläche:
 
 ## B: Fehler
 
+Befund 2026-11-29 (nachgestellt im Browser): gespeicherte Gebiete überlappen nicht, 7 lehnt das ab („Geht so nicht: es überdeckt ein
+anderes Gebiet“). Das „mehrlagige“ Bild entsteht beim Zeichnen und beim Lasso: ein Umriss oder eine Schlinge, die sich selbst kreuzt, wird
+als Fläche mit wechselnden Löchern gefüllt. B1–B3 haben damit eine gemeinsame Wurzel (Selbstkreuzung zulassen und so zeichnen) plus das
+fehlende Andocken an Nachbarn.
+
 - **B1 Gebiete überlappen und „wackeln“.** Zeichnet man ein Gebiet über ein anderes, liegen sie übereinander statt sauber aneinander, die
   Ränder flackern beim Bewegen. v5 (5.6) hatte das gelöst: ein neues Gebiet übernimmt die Grenze des Nachbarn (`fm-area`: `snap`,
   `connect`). Fertig, wenn ein neues Gebiet an ein bestehendes andockt (gemeinsame Kante, kein Überlappen) und nichts flackert.

@@ -68,7 +68,8 @@ impl Role {
             Role::Owner => &[Read, Mark, Annotate, DrawArea, ManageGroup, StartRun, Collect, ManageAktion, ManagePeople, ManageSecurity],
             Role::Admin => &[Read, Mark, Annotate, DrawArea, ManageGroup, StartRun, Collect, ManageAktion, ManagePeople],
             Role::Lead => &[Read, Mark, Annotate, DrawArea, ManageGroup, StartRun, ManagePeople],
-            Role::Member => &[Read, Mark, Annotate],
+            // members start their own Läufe (owner, 2026-11-29): a Lauf is the work of the group, not of its lead
+            Role::Member => &[Read, Mark, Annotate, StartRun],
             Role::Helper => &[Read, Mark, Annotate, Collect],
             Role::Viewer => &[Read],
         }

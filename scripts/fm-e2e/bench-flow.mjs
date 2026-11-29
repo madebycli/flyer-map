@@ -91,7 +91,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(h - bench.y <= 72, `${w}: it takes at most 72 px of the height (${Math.round(h - bench.y)})`);
   ok(bench.w <= w - 24, `${w}: it fits the width with room at the sides (${Math.round(bench.w)} of ${w})`);
   ok(!(await page.locator('.live').isVisible()), `${w}: no live strip while working`);
-  ok((await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).isVisible()) === (w >= 600), `${w}: the search only where there is room (not on a phone)`);
+  // the owner, 2026-11-29: the search stays while marking (a street may need finding)
+  ok(await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).isVisible(), `${w}: the search stays while working`);
   ok(w - (bench.x + bench.w) <= 32, `${w}: the bench sits at the right, under the thumb (${Math.round(w - bench.x - bench.w)} px from the edge)`);
   ok(await page.getByRole('button', { name: 'Norden oben' }).isVisible(), `${w}: the compass stays`);
   ok((await page.locator('.snackbar.open').count()) === 0, `${w}: nothing explains itself on arrival`);
@@ -361,6 +362,13 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.mouse.click(house.x, house.y);
   await page.waitForFunction(({ source, key }) => window.__fmMap.getFeatureState({ source, id: key }).s, house);
   ok(await page.evaluate(() => window.__fmSounds) === 1, 'feel: a mark is heard once');
+  // "Offen" takes a mark back: the same house, set with Offen, has no status again (B7)
+  await page.locator('.bench-paint').click();
+  await page.getByRole('radio', { name: 'Offen' }).click();
+  ok((await page.locator('.bench-paint').getAttribute('aria-label')) === 'Status: Offen', 'open: "Offen" can be chosen');
+  await page.mouse.click(house.x, house.y);
+  const back = await page.waitForFunction(({ source, key }) => !window.__fmMap.getFeatureState({ source, id: key }).s, house, { timeout: 5000 }).then(() => true, () => false);
+  ok(back, 'open: the marked house is open again');
   ok(errors.length === 0, `feel: no errors: ${errors.join(' | ')}`);
   await context.close();
 }

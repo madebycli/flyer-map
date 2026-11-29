@@ -9,8 +9,7 @@
 /* under the thumb: right by default, left for a left hand (Einstellungen) */
 .left-hand .bench-dock { justify-content: flex-start; }
 .left-hand .workbar.idle { flex-direction: row-reverse; }
-/* while working the map has the screen: on a phone no search and no live strip on top; elsewhere no live strip */
-.phone.working .top { display: none; }
+/* while working the map has the screen: no live strip on top (the search stays: a street may need finding while marking) */
 .working .live { display: none; }
 .bench {
   --bench-h: 3.5rem; --slot: 3rem;
@@ -42,6 +41,7 @@
 /* the colour of a status, wherever it is shown on the bench (and over it) */
 .bench-dock .done { --c: var(--done); --on-c: var(--on-done); --c-soft: var(--done-container); --on-c-soft: var(--on-done-container); }
 .bench-dock .later { --c: var(--later); --on-c: var(--on-later); --c-soft: var(--later-container); --on-c-soft: var(--on-later-container); }
+.bench-dock .open { --c: var(--surface-highest); --on-c: var(--on-surface); --c-soft: var(--surface-high); --on-c-soft: var(--on-surface-variant); }
 .bench-dock .nope { --c: var(--nope); --on-c: var(--on-nope); --c-soft: var(--nope-container); --on-c-soft: var(--on-nope-container); }
 
 /* the status the tools set: a disc of its colour */
@@ -64,8 +64,8 @@
 }
 .bench-opt .icon { width: 1.25rem; height: 1.25rem; }
 .bench-opt[aria-checked="true"] { border-radius: calc(var(--slot) / 2); background: var(--primary); color: var(--on-primary); --ink: var(--on-primary); }
-.bench-opt.done, .bench-opt.later, .bench-opt.nope { width: 5.25rem; background: var(--c-soft); color: var(--on-c-soft); --ink: var(--on-c-soft); }
-.bench-opt.done[aria-checked="true"], .bench-opt.later[aria-checked="true"], .bench-opt.nope[aria-checked="true"] { background: var(--c); color: var(--on-c); --ink: var(--on-c); }
+.bench-opt.done, .bench-opt.later, .bench-opt.nope, .bench-opt.open { width: 4.5rem; background: var(--c-soft); color: var(--on-c-soft); --ink: var(--on-c-soft); }
+.bench-opt.done[aria-checked="true"], .bench-opt.later[aria-checked="true"], .bench-opt.nope[aria-checked="true"], .bench-opt.open[aria-checked="true"] { background: var(--c); color: var(--on-c); --ink: var(--on-c); }
 .bench-opt:active, .bench-opt.hover { transform: translateY(-0.25rem) scale(1.06); box-shadow: var(--elev-2); border-radius: var(--shape-md); }
 .fold.open .bench-opt { animation: bench-opt-in var(--move-fast) both; }
 .fold-in > .bench-opt:nth-child(2) { animation-delay: 22ms; }

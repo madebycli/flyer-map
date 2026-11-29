@@ -108,7 +108,7 @@ fn whoever_took_a_gebiet_over_works_in_it_until_it_is_given_back() {
 fn a_lauf_counts_the_houses_done_in_its_window_from_the_marks() {
     let mut b = Bench::furnished();
     let lauf = |b: &Bench| b.world.laeufe[&LaufId::new("l1")].clone();
-    assert_eq!(b.no(&anna(), run_start("l1", "a1")), forbidden(Why::MissingCapability));
+    assert_eq!(b.no(&viewer(), run_start("l1", "a1")), forbidden(Why::MissingCapability));
     assert_eq!(b.ok(&lead(), run_start("l1", "a1")), (1, 0));
     assert_eq!(b.no(&lead(), run_start("l2", "a1")), Reason::RunActive);
     assert_eq!(b.no(&admin(), run_start("l1", "a2")), Reason::Exists);
@@ -196,4 +196,13 @@ fn marks_handed_to_another_gebiet_keep_their_stamp_and_author() {
     assert_eq!(b.sheet("a1").counts(), Counts::default());
     assert_eq!(b.world.laeufe[&LaufId::new("l1")].houses, 1, "the Lauf of the new Gebiet counts what arrived (it was done within its window)");
     assert_eq!(b.ok(&admin(), hand("a1", "a3")), (0, 2), "again: nothing left to hand over");
+}
+
+/// A Lauf is the work of the group: its members start one in their own Gebiet, not in another Gruppe's (owner, 2026-11-29).
+#[test]
+fn a_member_starts_a_lauf_in_the_own_gruppe_only() {
+    let mut b = Bench::furnished();
+    assert_eq!(b.ok(&anna(), run_start("l1", "a1")), (1, 0));
+    assert_eq!(b.no(&anna(), run_start("l2", "a2")), forbidden(Why::OutOfScope));
+    assert_eq!(b.ok(&ben(), run_start("l2", "a2")), (1, 0));
 }

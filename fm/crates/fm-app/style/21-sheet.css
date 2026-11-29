@@ -12,7 +12,7 @@
 .sheet.dragging { transition: none; }
 .sheet-handle { flex: none; display: grid; place-items: center; height: 1.5rem; cursor: grab; touch-action: none; }
 .sheet-handle::before { content: ""; width: 2rem; height: 0.25rem; border-radius: 0.125rem; background: var(--outline); opacity: 0.6; }
-.sheet-head { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem 0.5rem 1.5rem; }
+.sheet-head { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem 0.5rem 1.5rem; }
 .sheet-head h2 { flex: 1 1 auto; min-width: 0; font: var(--type-headline); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1rem calc(1rem + var(--safe-bottom)); display: flex; flex-direction: column; gap: 1rem; }
 .sheet-foot { flex: none; display: flex; gap: 0.5rem; padding: 0.75rem 1rem calc(0.75rem + var(--safe-bottom)); background: var(--surface-low); }
