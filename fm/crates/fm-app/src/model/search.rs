@@ -172,6 +172,14 @@ pub fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
+/// The query fits the text the way the search finds things: every word of the query fits some word of the text. A list filtered by a field
+/// (Plan 064 U11) keeps what fits; an empty query keeps everything.
+pub fn fits(text: &str, query: &str) -> bool {
+    let have = fold(text);
+    let have: Vec<&str> = have.split_whitespace().collect();
+    fold(query).split_whitespace().all(|w| have.iter().any(|h| fit(w, h) > 0))
+}
+
 /// The best entries for the query, best first.
 pub fn find<'a>(entries: &'a [Entry], query: &str, limit: usize) -> Vec<&'a Entry> {
     let mut hits: Vec<(u32, &Entry)> = entries.iter().map(|e| (score(e, query), e)).filter(|(s, _)| *s > 0).collect();
@@ -238,5 +246,15 @@ mod tests {
         // the start of a title beats a word inside a line
         assert_eq!(titles("nord")[0], "Nordstadt");
         assert!(titles("").is_empty());
+    }
+
+    #[test]
+    fn a_list_keeps_what_fits_its_filter() {
+        assert!(fits("Gruppe Nord · Nordstadt", ""), "an empty filter keeps everything");
+        assert!(fits("Gruppe Nord · Nordstadt", "nord"));
+        assert!(fits("Gruppe Süd · Südviertel", "sud vier"), "every word, umlauts folded");
+        assert!(fits("Anna Schmidt", "schmitd"), "one slip");
+        assert!(!fits("Anna Schmidt", "anna meier"), "every word must fit");
+        assert!(!fits("Nordstadt", "süd"));
     }
 }

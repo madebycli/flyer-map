@@ -1,5 +1,10 @@
 //! People and access in the Studio: who is in the Aktion (and online), their rights where the person may see them, and invitations.
-use crate::{app::state::Ui, core::Core, model::words, ui::*};
+use crate::{
+    app::state::Ui,
+    core::Core,
+    model::{search::fits, words},
+    ui::*,
+};
 use fm_domain::GruppeId;
 use fm_protocol::{PeopleAsk, Person};
 use fm_rights::{may_grant, Grant, Role, Scope};
@@ -42,9 +47,20 @@ pub fn People(core: Core, ui: Ui) -> impl IntoView {
     let me = core.peek(|i| i.device.me().principal.clone()).unwrap_or_default();
     let taking = RwSignal::new(None::<(String, String, Grant)>);
     let namer = StoredValue::new_local(gruppe_namer(core));
+    // the field over the list filters it by name and role (Plan 064 U11)
+    let shown = move || {
+        let q = ui.filter.get();
+        list.get()
+            .into_iter()
+            .filter(|p| fits(&format!("{} {}", p.name, p.grants.iter().map(|g| words::role(g.role)).collect::<Vec<_>>().join(" ")), &q))
+            .collect::<Vec<_>>()
+    };
     view! {
+        <Show when=move || shown().is_empty() && !ui.filter.with(String::is_empty)>
+            <crate::screens::studio::NoneFits />
+        </Show>
         <ul class="list">
-            <For each=move || list.get() key=|p| (p.principal.clone(), p.grants.len()) let:person>
+            <For each=shown key=|p| (p.principal.clone(), p.grants.len()) let:person>
                 {
                     let principal = person.principal.clone();
                     let is_me = principal == me;
@@ -146,7 +162,14 @@ pub fn Access(core: Core, ui: Ui) -> impl IntoView {
                     {labels
                         .clone()
                         .into_iter()
-                        .map(|(n, label, _)| view! { <Chip label=label selected=Signal::derive(move || chosen.get() == n) on_click=move |()| chosen.set(n) /> })
+                        .map(|(n, label, _)| {
+                            let fit = label.clone();
+                            view! {
+                                <Show when=move || fits(&fit, &ui.filter.get()) || chosen.get() == n>
+                                    <Chip label=label.clone() selected=Signal::derive(move || chosen.get() == n) on_click=move |()| chosen.set(n) />
+                                </Show>
+                            }
+                        })
                         .collect_view()}
                 </div>
                 <Button label="Code erzeugen" tone=Tone::Filled icon=IconName::Plus on_click=move |()| {
@@ -157,7 +180,14 @@ pub fn Access(core: Core, ui: Ui) -> impl IntoView {
             </div>
         </Show>
         <ul class="list">
-            <For each=move || invites.get() key=|i| i.id.clone() let:invite>
+            <For
+                each=move || {
+                    let q = ui.filter.get();
+                    invites.get().into_iter().filter(|i| fits(&format!("{} {}", words::role(i.role), namer.with_value(|f| scope_words(&i.scope, f))), &q)).collect::<Vec<_>>()
+                }
+                key=|i| i.id.clone()
+                let:invite
+            >
                 {
                     let id = invite.id.clone();
                     let what = format!("{} · {} · bis {}", words::role(invite.role), namer.with_value(|f| scope_words(&invite.scope, f)), crate::model::overview::date(invite.not_after, -(js_sys::Date::new_0().get_timezone_offset() as i64)));

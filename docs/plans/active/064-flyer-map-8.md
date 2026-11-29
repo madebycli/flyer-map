@@ -17,7 +17,7 @@ was `decide` erlaubt.
 Leitlinien des Eigentümers für die Oberfläche:
 - Google-Maps-Gefühl: die Karte ist alles, Bedienelemente schwimmen darüber, wenig und klar. Kein Erklärtext in der Oberfläche.
 - Symbole statt Beschriftung, wo das Symbol eindeutig ist (z. B. Gebiet zeichnen: Stift-Symbol wie in v5, nicht „Gebiet zeichnen“).
-- Die Werkbank (Markierleiste von 7, eine Zeile, die sich auffaltet) bleibt; die Morph-Idee von v5 wandert in das globale Menü.
+- Die Werkbank (Markierleiste von 7, eine Zeile, die sich auffaltet) bleibt; die Morph-Idee von v5 wandert in den Marker-Knopf (N5).
 - Telefon und Tablet (bis iPad-Größe) haben dieselbe, mobile Bedienung. Nur der Desktop darf eine feste Seitenleiste haben.
 - Große Sichten (Gebiete, Läufe, Team, Zugänge, Einstellungen) öffnen als Vollbild-Seite (wie in 7 bei Gebiete/Läufe/Team), kleine Dinge
   (ein Haus, eine Bestätigung) als Blatt.
@@ -58,6 +58,10 @@ fehlende Andocken an Nachbarn.
 - **B12 Fortschrittsleiste: die Endpunkte sitzen schief** (links unter, rechts über der Linie).
 - **B13 Schließen-X in Blättern zu nah am rechten Rand.**
 - **B14 Rechenzeit über 10 ms** auf einigen Anfragen (siehe Plan 063 A5) – gehört zur Infrastruktur, hier nur erwähnt.
+- **B15 Listen zeigen späte Zahlen nicht** (gefunden 2026-11-29 beim Bau von N1): die Zeilen der Gebiete- und Läufe-Liste waren nach Name
+  bzw. Anzahl verschlüsselt (`For key`), nicht nach dem, was sie zeigen. Kamen die Häuser eines Gebiets später (Hintergrund-Thread), blieb
+  „0 Häuser · 0 %“ stehen, bis die Liste neu geöffnet wurde (Desktop: sofort sichtbar). Behoben: der Schlüssel enthält, was die Zeile zeigt;
+  der Bench-Flow wartet auf dem Desktop, bis die Zahl kommt. Kann ein Teil von B11 sein (Zahlen eines Laufs blieben stehen).
 
 ## N: Navigation auf Telefon und Tablet (ersetzt U1, U2, U4; Entwurf vom 2026-11-29, Eigentümer: keine Leiste unten, kein schwebendes
 Dock, keine Knöpfe in jeder Ecke)
@@ -81,6 +85,17 @@ antippt, verwandelt sich (Leiste → Startfeld → Seite; Marker → Wahl → We
 - **N7 Platz auf Zuruf:** Tipp auf eine leere Kartenstelle blendet alles Schwebende aus, ein zweiter holt es zurück; beim Verschieben der
   Karte treten die Elemente zurück und kommen nach dem Loslassen wieder.
 - **N8 Desktop** bleibt: Seitenleiste, Liste, Details rechts.
+
+Stand 2026-11-29 (Schritt 1 gebaut, zum Testen):
+- N1 erledigt: das Startfeld (Orte Gebiete, Läufe, Team, Einladen – Einladen nur, wer einladen darf; „Gerade unterwegs“; bis zu vier
+  Gebiete, in denen man markieren darf, mit Fortschritt). Der Menüknopf ist weg. Tipp auf die Karte oder Escape faltet es zurück.
+- N2 erledigt bis auf einen Punkt: der Kopf der Seite ist die Leiste an derselben Stelle (Zurück, Feld filtert die Liste). Die Hauptaktion
+  steht vorerst als Knopf oben in der Liste (Gebiete: „Gebiet zeichnen“, „Neue Gruppe“), nicht im Kopf; der Kopf bleibt so ruhig. Escape
+  im Feld leert es zuerst, ein zweites geht zurück zur Karte.
+- N3: der Avatar öffnet die Einstellungen, die schon Konto (Name, Rolle, Aktion wechseln, Passkey) und Hilfe enthalten; kein eigenes Menü.
+- N4 erledigt: Punkt mit Zahl in der Leiste (Telefon, Tablet); ein Tipp öffnet das Startfeld bei den Läufen. Desktop behält die Chips.
+- U11 erledigt für Gebiete, Läufe, Personen, Einladungen und die Rollen beim Einladen (gleiche Suche wie die Leiste: jedes Wort, Umlaute
+  egal, ein Tippfehler verziehen).
 
 Nachtragen in einen beendeten Lauf (Wunsch zu U5) gibt das Modell nicht her (ein Lauf zählt nur Markierungen in seinem Zeitfenster); das
 braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
@@ -132,10 +147,10 @@ braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
 Geändert am 2026-11-29 auf Wunsch des Eigentümers: das Bedienkonzept kommt vor den übrigen Fehlern. Erledigt vorher: B7, B10, U3, U6, B13
 und (Zeichnen/Lasso) B1 zum Teil (Einrasten an Nachbargrenzen), B2 (Lasso als Linie), B3 (kreuzende Ecke wird nicht gesetzt).
 
-1. Navigation N1–N7 (Stand 2026-11-29: der Menüknopf von U1 war eine Zwischenstufe und wird durch N1 ersetzt), dann U9.
+1. Navigation N1–N7 (Stand 2026-11-29: N1–N4 gebaut, der Menüknopf von U1 war eine Zwischenstufe), dann U9.
 2. Fehler: B8, B9, B11; B1 vollständig (verbundenes Zeichnen mit `fm_area::connect`).
 3. Ports: P1, P2, P3, P4, P5, P6, P10, dann P7, P8, P9, P11.
-4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U11, U12.
+4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U12.
 
 Jeder Schritt endet mit Prüfungen (AGENTS.md) und einem Deploy auf `flyer-map-7`, damit der Eigentümer testen kann; im Issue wird der Punkt
 auf „zum Testen“ gesetzt, der Eigentümer hakt „abgenommen“ ab.

@@ -43,7 +43,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     }
     core.open(gebiet);
     ui.working.set(Some(gebiet.clone()));
-    ui.menu.set(false);
+    ui.searching.set(false);
     ui.walk_from.set(None);
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
@@ -97,9 +97,10 @@ pub fn undo(core: Core, ui: Ui) {
 
 /// A tap on the map.
 pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
-    // an open menu or an unfolded bar folds back first; the tap that does it marks nothing
-    if ui.menu.get_untracked() {
-        ui.menu.set(false);
+    // an open search (or the start panel under it) or an unfolded bar folds back first; the tap that does it marks nothing
+    if ui.searching.get_untracked() {
+        ui.searching.set(false);
+        ui.search.set(String::new());
         return;
     }
     if ui.picker.get_untracked().is_some() {

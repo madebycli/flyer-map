@@ -27,8 +27,8 @@ impl Tool {
     }
 }
 
-/// What kind of screen. A phone and a tablet (up to iPad size) share the mobile layout: the map, the search on top, a menu button that opens
-/// the places as pages of their own (owner, 2026-11-29: a tablet is used like a phone). A desktop has a rail, a list beside the map and
+/// What kind of screen. A phone and a tablet (up to iPad size) share the mobile layout: the map, the search on top, which is also the way to
+/// the places, each a page of its own (owner, 2026-11-29: a tablet is used like a phone; Plan 064 N). A desktop has a rail, a list beside the map and
 /// details in a column at the end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Form {
@@ -150,9 +150,9 @@ pub struct Ui {
     pub search: RwSignal<String>,
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
+    /// The words that filter the list on show (Plan 064 U11); empty: all of it.
+    pub filter: RwSignal<String>,
     /// The marking bar is unfolded into the statuses or the tools.
-    /// The global menu (phone, tablet) is open.
-    pub menu: RwSignal<bool>,
     pub picker: RwSignal<Option<Picker>>,
     /// A finger works on the map (a stroke, a drag): the bars step back.
     pub gesture: RwSignal<bool>,
@@ -186,7 +186,7 @@ impl Ui {
             searching: RwSignal::new(false),
             camera: RwSignal::new(None),
             picker: RwSignal::new(None),
-            menu: RwSignal::new(false),
+            filter: RwSignal::new(String::new()),
             gesture: RwSignal::new(false),
             flash: RwSignal::new(None),
             studio: RwSignal::new(false),

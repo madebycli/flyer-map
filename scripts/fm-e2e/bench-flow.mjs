@@ -2,6 +2,8 @@
 // using it does what it says. Needs dist-fm (scripts/fm-web-build.sh) and serves it itself.
 //   node scripts/fm-e2e/bench-flow.mjs            phone 360 and 390, tablet 820, desktop 1280; light and dark
 //   SHOTS=/some/dir node scripts/fm-e2e/bench-flow.mjs   also keeps screenshots
+//   KEEP_GOING=1 node scripts/fm-e2e/bench-flow.mjs      names every check that fails instead of stopping at the first (for Gegenproben
+//                                                       with several independent faults built in at once); exits 1 if any failed
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +26,12 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 
 let checks = 0;
-const ok = (c, what) => { checks++; assert.ok(c, what); };
+const failed = [];
+const ok = (c, what) => {
+  checks++;
+  if (!process.env.KEEP_GOING) return assert.ok(c, what);
+  if (!c) { failed.push(what); console.log(`NOT OK: ${what}`); }
+};
 const browser = await chromium.launch();
 
 async function open(width, height, persona, dark = false, { noVibrate = false, slowGround = 0 } = {}) {
@@ -85,6 +92,15 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
 // 1. a member on phones: the room the bench takes, and every way of using it
 for (const [w, h] of [[360, 740], [390, 844]]) {
   const { context, page, errors } = await open(w, h, 'Mitglied');
+  if (w === 360) {
+    // the start panel offers what the rights allow (the server decides; this is the hint): a member does not invite
+    await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+    await page.locator('.startfeld').waitFor();
+    const places = await page.locator('.start-place').allTextContents();
+    ok(places.join('|') === 'Gebiete|Läufe|Team', `member: the start panel offers no inviting (${places.join('|')})`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
   await work(page);
   const bench = await rect(page, '.bench');
   ok(bench.h <= 56.5, `${w}: the bench is one row (${bench.h} px)`);
@@ -183,7 +199,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   // done: the bench goes, the bar of the map comes back
   await page.getByRole('button', { name: 'Fertig' }).click();
   await page.waitForTimeout(400);
-  ok(await page.locator('.bench').count() === 0 && await page.getByRole('button', { name: 'Menü' }).isVisible(), `${w}: done leaves the Gebiet`);
+  ok(await page.locator('.bench').count() === 0 && await page.locator('.workbar.idle').count() === 1, `${w}: done leaves the Gebiet`);
   ok(errors.length === 0, `${w}: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
@@ -191,6 +207,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 // 2. keys on a desktop: 1 2 3 and T W S L A, Escape folds
 {
   const { context, page, errors } = await open(1280, 800, 'Mitglied', true);
+  // the list beside the map follows what arrives later: the houses of a Gebiet come from the background thread after the list is drawn
+  const counted = await page.waitForFunction(() => [...document.querySelectorAll('.panel .list-item')].some((r) => r.textContent.includes('Nordstadt') && /[1-9]\d* Häuser/.test(r.textContent)), null, { timeout: 15000 }).then(() => true, () => false);
+  ok(counted, 'desktop: the list shows the houses once they are there');
   await work(page);
   await page.keyboard.press('2');
   ok((await paint(page)) === 'Status: Später', 'desktop: 2 is "Später"');
@@ -209,69 +228,124 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await context.close();
 }
 
-// 2b. a tablet is used like a phone (owner, 2026-11-29): no rail and no tab bar, the global menu; the bench at the right edge
+// 2b. a tablet is used like a phone (owner, 2026-11-29): no rail, no tab bar, no menu button: the search bar is the way; the bench at the
+//     right edge
 {
   const { context, page, errors } = await open(820, 1180, 'Gruppenleitung');
-  ok(await page.locator('.rail-nav').count() === 0 && await page.locator('.bar-nav').count() === 0, 'tablet: no rail, no tab bar');
-  ok(await page.getByRole('button', { name: 'Menü' }).isVisible(), 'tablet: the menu button');
+  ok(await page.locator('.rail-nav, .bar-nav, .gmenu').count() === 0, 'tablet: no rail, no tab bar, no menu button');
+  await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+  ok(await page.locator('.startfeld').isVisible(), 'tablet: the search bar unfolds into the start panel');
+  await page.keyboard.press('Escape');
   await work(page);
   const bench = await rect(page, '.bench');
   ok(bench.h <= 56.5 && 820 - (bench.x + bench.w) <= 32, 'tablet: one row, at the right edge, under the thumb');
-  ok(await page.getByRole('button', { name: 'Menü' }).count() === 0, 'tablet: no menu while working (the map has the screen)');
+  ok(await page.locator('.workbar.idle').count() === 0, 'tablet: while working only the bench at the bottom');
   await shot(page, 'bench-820');
   ok(errors.length === 0, `tablet: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 
-// 10. the global menu of a phone (Plan 064 U1, U2): a button that opens the places as tiles; a tile opens its page, back to the map from
-//     there; a tap on the map closes the menu without doing anything else; zoom buttons right under the search
+// 10. the way around on a phone (Plan 064 N1-N4): no bar and no button at the bottom for it. The search bar unfolds into the start panel
+//     (the places, who is out, the Gebiete); a place opens as a page whose head is the bar, and its field filters the list; who is out is
+//     a dot in the bar, so the map buttons sit right under it; nothing floats over a page
 {
   const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
-  ok(await page.locator('.bar-nav').count() === 0, 'menu: no tab bar at the bottom');
-  const menu = page.getByRole('button', { name: 'Menü' });
-  const tiles = page.locator('.gmenu-card [role="menuitem"]');
-  ok(!(await page.locator('.gmenu.open').count()), 'menu: closed at first');
-  await menu.click();
-  await page.waitForTimeout(450);
-  ok(await page.locator('.gmenu.open').count() === 1 && await tiles.count() === 6, 'menu: six places');
-  ok((await tiles.allTextContents()).join('|') === 'Gebiete|Läufe|Team|Einladen|Einstellungen|Hilfe', `menu: ${(await tiles.allTextContents()).join('|')}`);
-  const card = await rect(page, '.gmenu-card');
-  ok(card.x >= 0 && card.x + card.w <= 390 && card.y >= 0, 'menu: the card stays on the screen');
-  await shot(page, 'menu-open');
-  // a tap on the map: the menu closes, nothing opens
-  await page.mouse.click(250, 400);
+  const search = page.getByRole('searchbox', { name: 'Suchen oder Befehl' });
+  ok(await page.locator('.bar-nav, .gmenu').count() === 0 && await page.getByRole('button', { name: 'Menü' }).count() === 0, 'way: no tab bar, no menu button');
+  // who is out: a beating dot with the number in the bar, no row under it
+  const dot = page.locator('.top .searchbar .live-pill');
+  ok(await dot.isVisible() && /^\d+ unterwegs$/.test(await dot.getAttribute('aria-label')), `way: who is out is a dot in the bar (${await dot.getAttribute('aria-label')})`);
+  ok(await page.locator('.live').count() === 0, 'way: no live strip under the bar');
+  const bar = await rect(page, '.top .searchbar');
+  const rail = await rect(page, '.rail');
+  ok(rail.y - bar.b <= 24, `way: the map buttons right under the search (${Math.round(rail.y - bar.b)} px)`);
+  // the dot opens the start panel at the Läufe under way
+  await dot.click();
+  await page.locator('.startfeld').waitFor();
+  ok(await page.locator('.startfeld ul[aria-label="Gerade unterwegs"] .list-item').count() >= 1, 'way: the dot opens the panel at the Läufe under way');
+  // a tap on the map (below the panel) folds it, and nothing else happens
+  await page.mouse.click(150, 780);
   await page.waitForTimeout(400);
-  ok(!(await page.locator('.gmenu.open').count()) && !(await page.locator('.sheet.open').count()), 'menu: a tap on the map only closes it');
-  await menu.click();
+  ok(await page.locator('.startfeld').count() === 0 && !(await page.locator('.sheet.open').count()), 'way: a tap on the map only folds the panel');
+  // the empty bar: the places, right under it
+  await search.click();
+  await page.locator('.startfeld').waitFor();
+  await page.waitForTimeout(500);
+  const places = await page.locator('.start-place').allTextContents();
+  ok(places.join('|') === 'Gebiete|Läufe|Team|Einladen', `way: the places (${places.join('|')})`);
+  const panel = await rect(page, '.startfeld');
+  ok(panel.y - bar.b <= 12 && panel.x >= 0 && panel.x + panel.w <= 390, `way: the panel unfolds right under the bar (${Math.round(panel.y - bar.b)} px), on the screen`);
+  await shot(page, 'way-start');
+  // typing makes it the search; Escape folds it
+  await page.keyboard.type('hilfe');
   await page.waitForTimeout(300);
-  await page.getByRole('menuitem', { name: 'Gebiete' }).click();
-  await page.waitForSelector('.page');
-  ok(await page.locator('.page .section-head h2').textContent() === 'Gebiete' && !(await page.locator('.gmenu.open').count()), 'menu: Gebiete opens as a page, the menu closes');
-  await page.waitForTimeout(600);
-  await shot(page, 'menu-page');
-  // nothing floating covers what one needs (owner, 2026-11-29): scrolled to the end, the last entry of the page lies clear of the menu button
-  await page.evaluate(() => { const b = document.querySelector('.page .studio-body'); b.scrollTop = b.scrollHeight; });
-  await page.waitForTimeout(200);
-  const meets = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-  const last = await page.evaluate(() => { const r = [...document.querySelectorAll('.page .list-item')].pop().getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-  ok(!meets(last, await rect(page, '.gmenu-btn')), 'menu: the last entry of a page can be scrolled clear of the menu button');
-  await page.getByRole('button', { name: 'Zur Karte' }).click();
-  await page.waitForTimeout(300);
-  ok(await page.locator('.page').count() === 0, 'menu: back to the map');
-  await menu.click();
-  await page.waitForTimeout(300);
+  ok(await page.locator('.startfeld').count() === 0 && (await page.locator('.search-results .list-item').allTextContents()).some((t) => t.includes('Hilfe')), 'way: typing turns the panel into the search');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  ok(!(await page.locator('.gmenu.open').count()), 'menu: Escape closes it');
-  // the map buttons: zoom on a phone too, right under the search (no gap when nobody is out)
+  ok(await page.locator('.search-results').count() === 0, 'way: Escape folds it');
+  // a place opens as a page; its head is the bar where the bar was: back, and a field that filters the list
+  await search.click();
+  await page.getByRole('button', { name: 'Gebiete', exact: true }).click();
+  await page.waitForSelector('.page');
+  ok(await page.locator('.page .page-title').textContent() === 'Gebiete' && await page.locator('.startfeld').count() === 0, 'way: Gebiete opens as a page, the panel folds');
+  const head = await rect(page, '.page .page-bar');
+  ok(Math.abs(head.y - bar.y) <= 1 && Math.abs(head.w - bar.w) <= 1, 'way: the head of the page stands where the bar stood');
+  await page.waitForTimeout(600);
+  const filter = page.getByRole('searchbox', { name: 'Gebiete durchsuchen' });
+  const all = await page.locator('.page .list-item .list-headline').allTextContents();
+  await filter.fill('nord');
+  await page.waitForTimeout(300);
+  const some = await page.locator('.page .list-item .list-headline').allTextContents();
+  ok(some.length > 0 && some.length < all.length && !some.includes('Südviertel'), `way: the field filters the list (${some.join(', ')} of ${all.length})`);
+  await filter.fill('xyzzy');
+  await page.waitForTimeout(300);
+  ok(await page.locator('.page .list-item').count() === 0 && await page.locator('.page .search-none').isVisible(), 'way: nothing fits, and it says so');
+  await filter.fill('');
+  await page.waitForTimeout(300);
+  await shot(page, 'way-page');
+  // the first Escape empties the field, the next one goes back to the map
+  await filter.fill('nord');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  ok(await filter.inputValue() === '' && await page.locator('.page').count() === 1, 'way: Escape empties the field first');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(await page.locator('.page').count() === 0, 'way: then back to the map');
+  // Team holds people and inviting; its field finds a person
+  await search.click();
+  await page.getByRole('button', { name: 'Team', exact: true }).click();
+  await page.waitForSelector('.page');
+  ok(await page.locator('.page .page-title').textContent() === 'Team', 'way: Team opens as a page');
+  await page.waitForTimeout(300);
+  await page.getByRole('searchbox', { name: 'Team durchsuchen' }).fill('anna');
+  await page.waitForTimeout(300);
+  const people = await page.locator('.page .list-item .list-headline').allTextContents();
+  ok(people.length === 1 && people[0].startsWith('Anna'), `way: the field finds a person (${people.join(', ')})`);
+  await page.getByRole('searchbox', { name: 'Team durchsuchen' }).fill('');
+  await page.waitForTimeout(300);
+  // nothing floats over a page: scrolled to the end, a finger anywhere on the last entry meets the entry, also at its end and its lower
+  // edge (where the button at the bottom of the map stands; this page has more entries than fit, and the map shows that button here)
+  ok(await page.locator('.workbar .fab, .marker-btn').count() >= 1, 'way: the map has its button at the bottom while the page is open');
+  await page.evaluate(() => { const b = document.querySelector('.page .studio-body'); b.scrollTop = b.scrollHeight; });
+  await page.waitForTimeout(200);
+  ok(await page.evaluate(() => {
+    const r = [...document.querySelectorAll('.page .list-item')].pop().getBoundingClientRect();
+    const xs = [r.x + r.width / 2, r.right - 24], ys = [r.y + 8, r.y + r.height / 2, r.bottom - 8];
+    return r.bottom > innerHeight - 100 && xs.every((x) => ys.every((y) => document.elementFromPoint(x, y)?.closest('.page .list-item') != null));
+  }), 'way: nothing covers the last entry of a page');
+  await page.getByRole('button', { name: 'Zur Karte' }).click();
+  await page.waitForTimeout(300);
+  ok(await page.locator('.page').count() === 0, 'way: back to the map');
+  // the map buttons: zoom on a phone too
   ok(await page.getByRole('button', { name: 'Näher' }).isVisible() && await page.getByRole('button', { name: 'Weiter weg' }).isVisible(), 'map buttons: zoom on a phone');
-  // a message stands above the buttons at the bottom, not on them
+  // a message stands above the button at the bottom, not on it
+  const meets = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   await page.evaluate(() => { const s = document.querySelector('.snackbar'); s.classList.add('open'); s.querySelector('.grow').textContent = 'Eine Meldung'; });
   await page.waitForTimeout(500);
   const snack = await rect(page, '.snackbar');
-  ok(!meets(snack, await rect(page, '.gmenu-btn')) && !meets(snack, await rect(page, '.workbar.idle .fab')), `menu: a message covers neither the menu nor the pen (${Math.round(snack.b)} px)`);
+  ok(!meets(snack, await rect(page, '.workbar.idle .fab')), `way: a message does not cover the button at the bottom (${Math.round(snack.b)} px)`);
   await page.evaluate(() => document.querySelector('.snackbar').classList.remove('open'));
-  ok(errors.length === 0, `menu: no errors: ${errors.join(' | ')}`);
+  ok(errors.length === 0, `way: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 
@@ -520,4 +594,8 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 
 await browser.close();
 server.close();
+if (failed.length) {
+  console.log(`bench flow: ${failed.length} of ${checks} checks failed`);
+  process.exit(1);
+}
 console.log(`bench flow: ${checks} checks passed`);

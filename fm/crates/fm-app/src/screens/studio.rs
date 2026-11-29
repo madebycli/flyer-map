@@ -1,5 +1,5 @@
 //! The Studio: the Aktion at a glance and its management. Gebiete (by Gruppe, how far each is), Läufe (under way and just ended), people and
-//! their access. On a wide screen it is a column beside the map; on a phone a sheet.
+//! their access. On a desktop it is a column beside the map; on a phone or tablet a page of its own.
 use crate::{
     app::{
         actions,
@@ -9,7 +9,7 @@ use crate::{
     map::layers::{gruppe_color, GRUPPE_COLORS},
     model::{
         overview::{self, Progress},
-        words,
+        search, words,
     },
     screens::{
         nav::tab_name,
@@ -20,22 +20,66 @@ use crate::{
 use fm_domain::{Body, GebietId, GruppeId, GruppeIn, LaufStatus};
 use leptos::prelude::*;
 
-/// The list of the chosen section under its title: beside the map on a tablet or desktop, a page of its own on a phone (where the team page
-/// holds people and access, with a choice between the two).
+/// The list of the chosen section under its title: beside the map on a desktop, a page of its own on a phone or tablet (where the team page
+/// holds people and access, with a choice between the two). The page's head is the search bar turned into it (Plan 064 N2): back to the
+/// map, and the field filters the list (U11). The panel of a desktop has the same field under its title.
 #[component]
 pub fn Section(core: Core, ui: Ui) -> impl IntoView {
     let phone = Signal::derive(move || ui.form.get() == Form::Phone);
     let team = Signal::derive(move || matches!(ui.studio_tab.get(), StudioTab::Personen | StudioTab::Zugaenge));
-    view! {
-        <header class="section-head">
-            <h2 class="headline grow">{move || if phone.get() && team.get() { "Team" } else { tab_name(ui.studio_tab.get()) }}</h2>
-            // a page on a phone goes back to the map; the list beside the map on a desktop closes
-            <IconButton
-                icon=IconName::Close
-                label=Signal::derive(move || if phone.get() { "Zur Karte".to_string() } else { "Liste schließen".to_string() })
-                on_click=move |()| ui.studio.set(false)
+    let title = Signal::derive(move || if phone.get() && team.get() { "Team" } else { tab_name(ui.studio_tab.get()) });
+    let back = move || {
+        ui.filter.set(String::new());
+        ui.studio.set(false);
+    };
+    let field = move || {
+        view! {
+            <input
+                type="search"
+                placeholder=move || format!("{} durchsuchen", title.get())
+                aria-label=move || format!("{} durchsuchen", title.get())
+                prop:value=move || ui.filter.get()
+                on:input=move |e| ui.filter.set(event_target_value(&e))
+                on:keydown=move |e: leptos::ev::KeyboardEvent| {
+                    if e.key() == "Escape" {
+                        // the first Escape empties the field, the next one goes back to the map
+                        if ui.filter.with_untracked(String::is_empty) && phone.get_untracked() {
+                            back();
+                        } else {
+                            ui.filter.set(String::new());
+                        }
+                    }
+                }
             />
-        </header>
+            <Show when=move || !ui.filter.with(String::is_empty)>
+                <IconButton icon=IconName::Close label="Filter leeren" on_click=move |()| ui.filter.set(String::new()) />
+            </Show>
+        }
+    };
+    view! {
+        <Show
+            when=move || phone.get()
+            fallback=move || {
+                view! {
+                    <header class="section-head">
+                        <h2 class="headline grow">{move || title.get()}</h2>
+                        <IconButton icon=IconName::Close label="Liste schließen" on_click=move |()| back() />
+                    </header>
+                    <div class="section-filter">
+                        <div class="searchbar small">
+                            <Icon name=IconName::Search />
+                            {field()}
+                        </div>
+                    </div>
+                }
+            }
+        >
+            <div class="page-bar searchbar">
+                <IconButton icon=IconName::Back label="Zur Karte" on_click=move |()| back() />
+                {field()}
+            </div>
+            <h2 class="headline page-title">{move || title.get()}</h2>
+        </Show>
         <Show when=move || phone.get() && team.get()>
             <div class="section-choice">
                 <Choice
@@ -58,6 +102,12 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
     }
 }
 
+/// Nothing in the list fits the words in its field.
+#[component]
+pub fn NoneFits() -> impl IntoView {
+    view! { <p class="body muted search-none">"Nichts gefunden."</p> }
+}
+
 fn pick_gebiet(core: Core, ui: Ui, g: &GebietId) {
     // on a phone the list was a page: back to the map, where the sheet opens
     if ui.form.get_untracked() == Form::Phone {
@@ -78,6 +128,7 @@ struct Line {
 #[component]
 fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
     let groups = Memo::new(move |_| {
+        let q = ui.filter.get();
         let world = core.read(|i| i.device.world().clone()).unwrap_or_default();
         let mut heads: Vec<(Option<GruppeId>, String, u8)> =
             world.gruppen.values().filter(|h| !h.deleted).map(|h| (Some(h.value.id.clone()), format!("Gruppe {}", h.value.name), h.value.color)).collect();
@@ -89,7 +140,7 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
                 let mut lines: Vec<Line> = world
                     .gebiete
                     .values()
-                    .filter(|h| !h.deleted && h.value.gruppe == gid)
+                    .filter(|h| !h.deleted && h.value.gruppe == gid && search::fits(&format!("{} {title}", h.value.name), &q))
                     .map(|h| {
                         let houses = core.ground(&h.value.id).map_or(0, |g| g.field.houses.len() as u32);
                         let tally = core.peek(|i| i.device.tally(&h.value.id)).unwrap_or_default();
@@ -134,9 +185,12 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
             </Show>
         </div>
         <Show when=move || groups.with(Vec::is_empty)>
-            <Empty icon=IconName::MapPin title="Noch kein Gebiet" text="Gebiete werden auf der Karte gezeichnet. Danach kommen Häuser und Straßen von selbst dazu." />
+            <Show when=move || ui.filter.with(String::is_empty) fallback=NoneFits>
+                <Empty icon=IconName::MapPin title="Noch kein Gebiet" text="Gebiete werden auf der Karte gezeichnet. Danach kommen Häuser und Straßen von selbst dazu." />
+            </Show>
         </Show>
-        <For each=move || groups.get() key=|g| (g.0.clone(), g.2.len()) let:group>
+        // keyed by all it shows: a Gebiet whose houses arrive later (its ground is put together on the background thread) is drawn again
+        <For each=move || groups.get() key=|g| (g.0.clone(), g.2.iter().map(|l| (l.id.clone(), l.name.clone(), l.houses, l.progress.percent())).collect::<Vec<_>>()) let:group>
             <div class="studio-group">
                 <h3 class="list-heading row">
                     <span class="swatch" style=format!("background:{}", if group.1 == 255 { "var(--outline)" } else { gruppe_color(group.1) })></span>
@@ -186,6 +240,7 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
 #[component]
 fn Laeufe(core: Core, ui: Ui) -> impl IntoView {
     let runs = Memo::new(move |_| {
+        let q = ui.filter.get();
         core.read(|i| {
             let world = i.device.world();
             let offset = -(js_sys::Date::new_0().get_timezone_offset() as i64);
@@ -199,7 +254,9 @@ fn Laeufe(core: Core, ui: Ui) -> impl IntoView {
                         Some(end) => format!("{} bis {}", overview::clock(l.started_at, offset), overview::clock(end, offset)),
                         None => format!("seit {}", overview::clock(l.started_at, offset)),
                     };
-                    Some((l.started_at, active, l.gebiet.clone(), g.name.clone(), format!("{when} · {} · {} Personen", words::houses(l.houses), l.persons)))
+                    search::fits(&g.name, &q).then(|| {
+                        (l.started_at, active, l.gebiet.clone(), g.name.clone(), format!("{when} · {} · {} Personen", words::houses(l.houses), l.persons))
+                    })
                 })
                 .collect();
             v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)));
@@ -209,10 +266,12 @@ fn Laeufe(core: Core, ui: Ui) -> impl IntoView {
     });
     view! {
         <Show when=move || runs.with(Vec::is_empty)>
-            <Empty icon=IconName::Flag title="Kein Lauf" text="Einen Lauf startest du im Blatt eines Gebiets. Dann sehen alle, wer unterwegs ist." />
+            <Show when=move || ui.filter.with(String::is_empty) fallback=NoneFits>
+                <Empty icon=IconName::Flag title="Kein Lauf" text="Einen Lauf startest du im Blatt eines Gebiets. Dann sehen alle, wer unterwegs ist." />
+            </Show>
         </Show>
         <ul class="list">
-            <For each=move || runs.get() key=|r| (r.0, r.2.clone(), r.1) let:run>
+            <For each=move || runs.get() key=|r| r.clone() let:run>
                 {
                     let g = run.2.clone();
                     let lead = if run.1 { Lead::Primary(IconName::Flag) } else { Lead::Icon(IconName::Check) };

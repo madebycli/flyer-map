@@ -101,7 +101,7 @@ await mio.page.getByLabel('Dein Name').fill('Mio');
 await mio.page.locator('.start-card .btn.filled:has-text("Beitreten")').click();
 await mio.page.locator('.start .list-item:has-text("Frühjahr")').click();
 await mio.page.waitForSelector('.shell.phone');
-await mio.page.getByRole('button', { name: 'Menü' }).click(); await mio.page.getByRole('menuitem', { name: 'Gebiete' }).click();
+await mio.page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click(); await mio.page.getByRole('button', { name: 'Gebiete', exact: true }).click();
 await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
 await mio.page.getByText('Hier verteilen').click();
 await mio.page.waitForFunction((k) => window.__fmMap?.getFeatureState({ source: 'fm-houses', id: k }).s === 1, target.key, { timeout: 15000 }).catch(async (e) => {
@@ -151,7 +151,7 @@ ok(where2.idb === 1 && where2.local === 0, `the copy of the Aktion is kept in In
 await mio.page.locator('.start .list-item:has-text("Frühjahr")').waitFor();
 await mio.context.setOffline(true);
 await mio.page.locator('.start .list-item:has-text("Frühjahr")').click();
-await mio.page.getByRole('button', { name: 'Menü' }).click(); await mio.page.getByRole('menuitem', { name: 'Gebiete' }).click();
+await mio.page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click(); await mio.page.getByRole('button', { name: 'Gebiete', exact: true }).click();
 await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
 await mio.page.getByText('Hier verteilen').click();
 await mio.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 15000 });
@@ -216,7 +216,7 @@ await mio.page.reload();
 await mio.page.waitForSelector('#splash', { state: 'detached', timeout: 20000 });
 await mio.page.getByRole('button', { name: /Weiter in Frühjahr/ }).click({ timeout: 20000 });
 ok(true, 'without a server the app starts from the device and offers to go on in the last Aktion');
-await mio.page.getByRole('button', { name: 'Menü' }).click(); await mio.page.getByRole('menuitem', { name: 'Gebiete' }).click();
+await mio.page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click(); await mio.page.getByRole('button', { name: 'Gebiete', exact: true }).click();
 await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
 await mio.page.getByText('Hier verteilen').click();
 await mio.page.waitForFunction(() => window.__fmMap?.querySourceFeatures('fm-houses').length > 20, null, { timeout: 20000 });

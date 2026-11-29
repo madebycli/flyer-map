@@ -1,13 +1,18 @@
-//! The top of the screen: the search bar, which is also where commands are given, and the live strip of the Läufe under way.
+//! The top of the screen: the search bar, which is also where commands are given and, on a phone or tablet, the way to every place (the
+//! start panel under it, Plan 064 N1), with who is out now.
 use crate::{
     app::{
         actions,
-        state::{Camera, Place, StudioTab, Ui},
+        state::{Camera, Form, Place, StudioTab, Ui},
     },
     core::Core,
     model::{
         overview,
         search::{self, Cmd, Entry, Kind, Target},
+    },
+    screens::{
+        live::{self, LiveDot, LiveStrip},
+        startfeld::Startfeld,
     },
     ui::*,
 };
@@ -106,6 +111,7 @@ pub fn run_cmd(core: Core, ui: Ui, cmd: Cmd) {
 }
 
 pub fn open_studio(ui: Ui, tab: StudioTab) {
+    ui.filter.set(String::new());
     ui.studio_tab.set(tab);
     ui.studio.set(true);
 }
@@ -136,6 +142,7 @@ fn pick(core: Core, ui: Ui, target: Target) {
 
 #[component]
 pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
+    let phone = Signal::derive(move || ui.form.get() == Form::Phone);
     let all = Memo::new(move |_| if ui.searching.get() { entries(core) } else { Vec::new() });
     let found = Memo::new(move |_| {
         let q = ui.search.get();
@@ -147,13 +154,20 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
             }
         })
     });
+    // a phone or tablet shows the start panel under the empty bar (Plan 064 N1); typing makes it the search
+    let start = Signal::derive(move || phone.get() && ui.search.with(|q| q.trim().is_empty()));
+    let runs = live::runs(core);
     let me = Memo::new(move |_| core.read(|i| i.device.me().principal.clone()).unwrap_or_default());
     let my_name = Memo::new(move |_| {
         let me = me.get();
         core.people(PeopleAsk::List).ok().and_then(|p| p.people.into_iter().find(|x| x.principal == me).map(|x| x.name)).unwrap_or_default()
     });
+    let shut = move || {
+        ui.searching.set(false);
+        ui.search.set(String::new());
+    };
     view! {
-        <div class="top">
+        <div class="top" class:unfolded=move || ui.searching.get() && start.get()>
             <div class="searchbar" class:open=move || ui.searching.get()>
                 <Icon name=IconName::Search />
                 <input
@@ -173,10 +187,7 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
                                 pick(core, ui, first.target)
                             }
                         }
-                        "Escape" => {
-                            ui.searching.set(false);
-                            ui.search.set(String::new());
-                        }
+                        "Escape" => shut(),
                         _ => {}
                     }
                 />
@@ -184,88 +195,45 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
                     when=move || ui.searching.get()
                     fallback=move || {
                         view! {
+                            <Show when=move || phone.get()>
+                                <LiveDot ui=ui runs=runs />
+                            </Show>
                             <button type="button" class="avatar-btn state" aria-label="Konto und Einstellungen" title="Konto und Einstellungen" on:click=move |_| ui.show(Place::Settings)>
                                 <Avatar name=my_name />
                             </button>
                         }
                     }
                 >
-                    <IconButton
-                        icon=IconName::Close
-                        label="Suche schließen"
-                        on_click=move |()| {
-                            ui.searching.set(false);
-                            ui.search.set(String::new());
-                        }
-                    />
+                    <IconButton icon=IconName::Close label="Suche schließen" on_click=move |()| shut() />
                 </Show>
             </div>
             <Show when=move || ui.searching.get()>
-                <div class="search-results">
-                    <Show when=move || found.with(Vec::is_empty) && !ui.search.with(String::is_empty)>
-                        <p class="body muted search-none">"Nichts gefunden. Versuch es mit einem Straßennamen oder einem Gebiet."</p>
-                    </Show>
-                    <ul class="list">
-                        <For each=move || found.get() key=|e| format!("{:?}{}", e.target, e.title) let:entry>
-                            {
-                                let target = entry.target.clone();
-                                view! {
-                                    <Row headline=entry.title.clone() support=entry.sub.clone() lead=Lead::Icon(kind_icon(entry.kind)) on_click=move |()| pick(core, ui, target.clone()) />
-                                }
-                            }
-                        </For>
-                    </ul>
-                </div>
-            </Show>
-            <LiveStrip core=core ui=ui />
-        </div>
-    }
-}
-
-/// Who is out now: one chip per Lauf under way. A tap shows its Gebiet.
-#[component]
-fn LiveStrip(core: Core, ui: Ui) -> impl IntoView {
-    let runs = Memo::new(move |_| {
-        core.read(|i| {
-            let world = i.device.world();
-            overview::running(world)
-                .into_iter()
-                .filter_map(|l| {
-                    let g = world.gebiet(&l.gebiet)?;
-                    let here = i.device.online().iter().filter(|o| o.lauf.as_ref() == Some(&l.id)).count();
-                    Some((l.gebiet.clone(), g.name.clone(), here.max(usize::from(l.persons)), l.houses))
-                })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default()
-    });
-    // working or drawing on a phone the map has the room: who else is out is in the Gebiet's sheet
-    let working_phone = move || (ui.working.with(Option::is_some) || ui.drawing.with(Option::is_some)) && ui.form.get() == crate::app::state::Form::Phone;
-    let may_see = move || !runs.with(Vec::is_empty) && !ui.searching.get() && !working_phone();
-    view! {
-        <Show when=may_see>
-            <div class="live" role="list" aria-label="Läufe gerade">
-                <For each=move || runs.get() key=|r| r.0.clone() let:run>
-                    {
-                        let g = run.0.clone();
+                <Show
+                    when=move || start.get()
+                    fallback=move || {
                         view! {
-                            <button
-                                type="button"
-                                role="listitem"
-                                class="live-chip state"
-                                on:click=move |_| {
-                                    actions::show_gebiet(core, ui, &g);
-                                    ui.show(Place::Gebiet(g.clone()));
-                                }
-                            >
-                                <span class="live-dot" aria-hidden="true"></span>
-                                <span class="live-name">{run.1.clone()}</span>
-                                <span class="live-meta">{format!("{} unterwegs", run.2)}</span>
-                            </button>
+                            <div class="search-results">
+                                <Show when=move || found.with(Vec::is_empty) && !ui.search.with(String::is_empty)>
+                                    <p class="body muted search-none">"Nichts gefunden."</p>
+                                </Show>
+                                <ul class="list">
+                                    <For each=move || found.get() key=|e| format!("{:?}{}", e.target, e.title) let:entry>
+                                        {
+                                            let target = entry.target.clone();
+                                            view! {
+                                                <Row headline=entry.title.clone() support=entry.sub.clone() lead=Lead::Icon(kind_icon(entry.kind)) on_click=move |()| pick(core, ui, target.clone()) />
+                                            }
+                                        }
+                                    </For>
+                                </ul>
+                            </div>
                         }
                     }
-                </For>
-            </div>
-        </Show>
+                >
+                    <Startfeld core=core ui=ui runs=runs />
+                </Show>
+            </Show>
+            <LiveStrip core=core ui=ui runs=runs />
+        </div>
     }
 }

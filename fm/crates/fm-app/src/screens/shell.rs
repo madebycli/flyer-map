@@ -1,13 +1,13 @@
-//! The app once it runs, in the layout of its screen (`Form`): a phone has the map with a navigation bar at the bottom and the lists as pages;
-//! a tablet a navigation rail and lists that open beside the map; a desktop the rail, a list panel that stays, the map, and details in a
-//! column at the end. One sheet at a time, at the object it is about.
+//! The app once it runs, in the layout of its screen (`Form`): a phone or tablet has the map, the search bar on top as the way to every
+//! place (each a page of its own, Plan 064 N) and one button at the bottom; a desktop a navigation rail, a list panel that stays, the map,
+//! and details in a column at the end. One sheet at a time, at the object it is about.
 use super::{
     bench::{Bench, DrawBench},
     controls::{IdleBar, Rail},
     forms::{SaveDrawing, StartLauf},
     gebiet::GebietSheet,
     house::HouseSheet,
-    nav::{GlobalMenu, NavRail},
+    nav::NavRail,
     settings::{Help, Settings},
     studio::Section,
     topbar::TopBar,
@@ -79,12 +79,19 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             .is_some_and(|el| matches!(el.tag_name().as_str(), "INPUT" | "TEXTAREA"));
         let key = e.key();
         if key == "Escape" {
-            if ui.menu.get_untracked() {
-                ui.menu.set(false);
+            // a field handles its own Escape (the search folds, a filter empties)
+            if typing {
+                return;
+            }
+            if ui.searching.get_untracked() {
+                ui.searching.set(false);
+                ui.search.set(String::new());
             } else if ui.picker.with_untracked(Option::is_some) {
                 ui.picker.set(None);
             } else if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
                 ui.drawing.set(None);
+            } else if ui.place.with_untracked(Option::is_none) && ui.studio.get_untracked() && ui.form.get_untracked() == Form::Phone {
+                ui.studio.set(false);
             } else {
                 ui.close();
             }
@@ -173,9 +180,6 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 <div class="page">
                     <Section core=core ui=ui />
                 </div>
-            </Show>
-            <Show when=move || phone.get() && !busy.get()>
-                <GlobalMenu ui=ui />
             </Show>
         </div>
         <Show when=move || !sheet_side.get()>
