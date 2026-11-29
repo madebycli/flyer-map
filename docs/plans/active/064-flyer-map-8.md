@@ -52,7 +52,11 @@ fehlende Andocken an Nachbarn.
 - **B7 Zurücksetzen auf „offen“ fehlt.** Ein falsch markiertes Haus lässt sich nicht wieder auf „nicht erledigt“ setzen (außer erneutes
   Tippen im Tippen-Werkzeug). Gemeint: ein vierter Status „Offen“ in der Werkbank (Radierer), wie in v5.
 - **B8 Neue Gruppen erscheinen nicht.** Eine angelegte Gruppe ist da, wird aber nirgends angezeigt (keine Gruppenübersicht).
+  Ursache (2026-11-29): die Gebiete-Liste ließ Gruppen ohne Gebiet weg. Behoben: sie stehen mit „Noch kein Gebiet“ darin.
 - **B9 Wer per Einladung beitritt, fehlt in der Personenliste** (Team), obwohl er einen Namen angegeben hat.
+  Ursache (2026-11-29): auf der echten Instanz lud die App die Personen nur beim Betreten der Aktion, und die Team-Seite übernahm eine
+  später eintreffende Antwort nicht. Behoben: die Seite folgt der Liste, fragt beim Öffnen neu und wenn jemand online kommt, der nicht
+  darin steht (höchstens alle 10 s, eine zu frühe Frage wird nachgeholt). App-Flow prüft es in workerd.
 - **B10 Mitglieder können keinen Lauf starten.** Läufe gehören zu den Mitgliedern (Helfern), nicht nur zur Gruppenleitung (`fm-rights`).
 - **B11 Läufe erscheinen erst nach Neuladen** bzw. sehr spät (Live-Streifen, Läufe-Liste).
 - **B12 Fortschrittsleiste: die Endpunkte sitzen schief** (links unter, rechts über der Linie).

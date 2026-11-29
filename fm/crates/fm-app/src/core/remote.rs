@@ -26,6 +26,10 @@ pub struct Remote {
     pub loading: HashSet<String>,
     /// What the directory last said about the people, and the codes made on this device (the directory shows a code once).
     pub people: Option<fm_protocol::People>,
+    /// When the people were last asked for (a page that shows them asks again, at most every ten seconds).
+    pub people_at: u64,
+    /// A later ask is waiting for the ten seconds to pass.
+    pub people_later: bool,
     /// Who holds which grant, and the directory's id of it (to end it).
     pub grant_ids: Vec<(String, fm_rights::Grant, String)>,
     pub codes: HashMap<String, String>,
@@ -57,6 +61,8 @@ impl Remote {
             pieces: HashMap::new(),
             loading: HashSet::new(),
             people: None,
+            people_at: 0,
+            people_later: false,
             grant_ids: Vec::new(),
             codes: HashMap::new(),
             stored_cursor: 0,

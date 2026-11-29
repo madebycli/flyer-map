@@ -150,6 +150,7 @@
 .studio-actions { flex-wrap: wrap; }
 .studio-group { display: flex; flex-direction: column; }
 .studio-group .list-heading { padding-inline: 0.25rem; }
+.studio-empty { padding: 0 0.25rem 0.5rem 1.5rem; }
 .swatch { width: 0.75rem; height: 0.75rem; border-radius: 0.25rem; flex: none; }
 .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; }
 .swatch-pick { aspect-ratio: 1; border-radius: var(--shape-md); background: var(--c); transition: border-radius var(--move-fast); }

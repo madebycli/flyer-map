@@ -25,6 +25,31 @@ fn gruppe_namer(core: Core) -> impl Fn(&GruppeId) -> Option<String> {
     move |id| names.iter().find(|(g, _)| g == id).map(|(_, n)| n.clone())
 }
 
+/// The people and invitations as the core has them, kept up to date: on the real Aktion the directory answers later, and someone may join
+/// while the list is open (Plan 064 B9: a person who joined by invitation was missing until the app was loaded again). Opening the list asks
+/// the directory again; so does somebody coming online who is not in it.
+fn follow(core: Core, list: RwSignal<Vec<Person>>, invites: RwSignal<Vec<fm_protocol::Invite>>) {
+    core.refresh_people();
+    Effect::new(move |_| {
+        core.rev.track();
+        if let Ok(p) = core.people(PeopleAsk::List) {
+            if list.with_untracked(|l| l != &p.people) {
+                list.set(p.people);
+            }
+            if invites.with_untracked(|i| i != &p.invites) {
+                invites.set(p.invites);
+            }
+        }
+    });
+    let online = Memo::new(move |_| core.read(|i| i.device.online().iter().map(|o| o.principal.clone()).collect::<Vec<_>>()).unwrap_or_default());
+    Effect::new(move |_| {
+        let stranger = online.with(|o| o.iter().any(|p| list.with_untracked(|l| !l.iter().any(|x| &x.principal == p))));
+        if stranger {
+            core.refresh_people();
+        }
+    });
+}
+
 fn ask(core: Core, ui: Ui, list: RwSignal<Vec<Person>>, invites: RwSignal<Vec<fm_protocol::Invite>>, what: PeopleAsk, done: &'static str) {
     match core.people(what) {
         Ok(p) => {
@@ -42,7 +67,7 @@ fn ask(core: Core, ui: Ui, list: RwSignal<Vec<Person>>, invites: RwSignal<Vec<fm
 pub fn People(core: Core, ui: Ui) -> impl IntoView {
     let list = RwSignal::new(Vec::<Person>::new());
     let invites = RwSignal::new(Vec::new());
-    ask(core, ui, list, invites, PeopleAsk::List, "");
+    follow(core, list, invites);
     let online = Memo::new(move |_| core.read(|i| i.device.online().iter().map(|o| o.principal.clone()).collect::<Vec<_>>()).unwrap_or_default());
     let me = core.peek(|i| i.device.me().principal.clone()).unwrap_or_default();
     let taking = RwSignal::new(None::<(String, String, Grant)>);
@@ -142,7 +167,7 @@ fn offers(core: Core) -> Vec<(Role, Scope)> {
 pub fn Access(core: Core, ui: Ui) -> impl IntoView {
     let list = RwSignal::new(Vec::<Person>::new());
     let invites = RwSignal::new(Vec::new());
-    ask(core, ui, list, invites, PeopleAsk::List, "");
+    follow(core, list, invites);
     let offers = offers(core);
     let namer = StoredValue::new_local(gruppe_namer(core));
     let chosen = RwSignal::new(0usize);

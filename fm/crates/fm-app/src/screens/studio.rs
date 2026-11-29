@@ -148,9 +148,11 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
                     })
                     .collect();
                 lines.sort_by(|a, b| a.name.cmp(&b.name));
-                (title, color, lines)
+                (gid, title, color, lines)
             })
-            .filter(|(_, _, lines)| !lines.is_empty())
+            // a Gruppe shows also before it has a Gebiet (B8: a new one was nowhere to be seen); "Ohne Gruppe" only when it holds some
+            .filter(|(gid, title, _, lines)| !lines.is_empty() || (gid.is_some() && search::fits(title, &q)))
+            .map(|(_, title, color, lines)| (title, color, lines))
             .collect::<Vec<_>>()
     });
     let may = Memo::new(move |_| {
@@ -196,6 +198,12 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
                     <span class="swatch" style=format!("background:{}", if group.1 == 255 { "var(--outline)" } else { gruppe_color(group.1) })></span>
                     {group.0.clone()}
                 </h3>
+                <Show when={
+                    let empty = group.2.is_empty();
+                    move || empty
+                }>
+                    <p class="body muted studio-empty">"Noch kein Gebiet"</p>
+                </Show>
                 <ul class="list">
                     {group
                         .2

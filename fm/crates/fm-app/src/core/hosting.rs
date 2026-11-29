@@ -63,6 +63,28 @@ impl Core {
     }
 
     /// Change what the network host keeps (pieces, people), and let the screens look again.
+    /// Ask the directory again for the people of the real Aktion, at most every ten seconds (the try-out answers at once): someone may have
+    /// joined since the list was loaded (Plan 064 B9).
+    pub fn refresh_people(self) {
+        const EVERY: u64 = 10_000;
+        let now = super::now();
+        let Some((since, later)) = self.peek_remote(|r| (now.saturating_sub(r.people_at), r.people_later)) else { return };
+        if since >= EVERY {
+            self.with_remote(|r| r.people_at = now);
+            directory::refresh(self);
+        } else if !later {
+            // asked too soon after the last time: asked once more when the time has passed, not dropped
+            self.with_remote(|r| r.people_later = true);
+            leptos::prelude::set_timeout(
+                move || {
+                    self.with_remote(|r| r.people_later = false);
+                    self.refresh_people();
+                },
+                std::time::Duration::from_millis(EVERY - since),
+            );
+        }
+    }
+
     pub fn with_remote(self, f: impl FnOnce(&mut remote::Remote)) {
         INNER.with(|i| {
             if let Some(Inner { server: Server::Remote(r), .. }) = i.borrow_mut().as_mut() {

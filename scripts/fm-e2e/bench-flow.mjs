@@ -340,6 +340,13 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await filter.fill('');
   await page.waitForTimeout(300);
   await shot(page, 'way-page');
+  // a new Gruppe shows at once, also before it has a Gebiet (Plan 064 B8)
+  await page.getByRole('button', { name: 'Neue Gruppe' }).click();
+  await page.getByLabel('Name').fill('Westend');
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await page.waitForTimeout(500);
+  const heads = await page.locator('.page .studio-group .list-heading').allTextContents();
+  ok(heads.some((h) => h.includes('Gruppe Westend')), `way: a new Gruppe shows at once, before it has a Gebiet (${heads.join(', ')})`);
   // the first Escape empties the field, the next one goes back to the map
   await filter.fill('nord');
   await page.keyboard.press('Escape');
@@ -387,6 +394,11 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.waitForTimeout(500);
   const note = await rect(page, '.note');
   ok(note.w < 300 && !meets(note, await rect(page, '.marker-btn')), `way: a note is small and does not cover the button at the bottom (${Math.round(note.w)} px wide, ${Math.round(note.b)} px)`);
+  // a long one is as wide as the screen allows, and still stands above the button
+  await page.evaluate(() => { document.querySelector('.note').textContent = 'Passkey angelegt. Ab jetzt geht die Anmeldung ohne Passwort.'; });
+  await page.waitForTimeout(300);
+  const long = await rect(page, '.note');
+  ok(!meets(long, await rect(page, '.marker-btn')), `way: a long note does not cover the button either (${Math.round(long.w)} px wide, ${Math.round(long.b)} px)`);
   await page.evaluate(() => document.querySelector('.note').classList.remove('open'));
   ok(errors.length === 0, `way: no errors: ${errors.join(' | ')}`);
   await context.close();

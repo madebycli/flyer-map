@@ -93,6 +93,10 @@ ok(target, 'an open house on screen');
 await lea.page.mouse.click(target.x, target.y);
 await lea.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, target.key);
 ok(true, 'marked at once on her device');
+// her list of people stays open beside the map while somebody joins (Plan 064 B9)
+await lea.page.getByRole('button', { name: 'Personen', exact: true }).click();
+await lea.page.waitForSelector('.panel .list-item');
+ok(!(await lea.page.locator('.panel .list-headline').allTextContents()).some((h) => h.startsWith('Mio')), 'Mio is not in the list yet');
 
 // 2. Mio on a phone: joins with the code, sees what Lea marked
 const mio = await device(390, 844);
@@ -101,6 +105,9 @@ await mio.page.getByLabel('Dein Name').fill('Mio');
 await mio.page.locator('.start-card .btn.filled:has-text("Beitreten")').click();
 await mio.page.locator('.start .list-item:has-text("Frühjahr")').click();
 await mio.page.waitForSelector('.shell.phone');
+// once Mio is in the Aktion, Lea's open list shows him without a reload (B9: someone who joined by invitation was missing)
+const joined = await lea.page.waitForFunction(() => [...document.querySelectorAll('.panel .list-headline')].some((h) => h.textContent.startsWith('Mio')), null, { timeout: 30000 }).then(() => true, () => false);
+ok(joined, `who joins by invitation shows in the open list of people (${(await lea.page.locator('.panel .list-headline').allTextContents()).join(', ')})`);
 await mio.page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click(); await mio.page.getByRole('button', { name: 'Gebiete', exact: true }).click();
 await mio.page.locator('.page .list-item:has-text("Nordstadt")').click();
 await mio.page.getByText('Hier verteilen').click();
@@ -176,7 +183,7 @@ await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
 await lea.page.getByRole('button', { name: 'Konto und Einstellungen' }).click();
 await lea.page.getByText('Passkey für dieses Gerät anlegen').click();
-await lea.page.waitForFunction(() => document.querySelector('.note.open')?.textContent.includes('Passkey angelegt'), null, { timeout: 15000 });
+await lea.page.waitForFunction(() => document.querySelector('.note.open, .bench-flash.quiet')?.textContent.includes('Passkey angelegt'), null, { timeout: 15000 });
 ok(true, 'a passkey is added');
 await lea.page.getByText('Andere Aktion wählen').click();
 // signing out on a shared device: an edit that is not at the server yet is asked about, then everything of hers leaves the device
