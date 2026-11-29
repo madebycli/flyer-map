@@ -61,7 +61,18 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
   await page.mouse.click(x, y);
   await page.getByRole('button', { name: /Hier verteilen|Häuser ansehen/ }).first().click();
   await page.waitForSelector('.bench');
-  await page.evaluate(() => window.__fmMap.jumpTo({ zoom: 17.2, center: window.__fmMap.getCenter() }));
+  // close up where the open houses are (the try-out Aktion marks at random from the clock, so the middle of the Gebiet may be done)
+  await page.waitForFunction(() => window.__fmMap.querySourceFeatures('fm-houses').length + window.__fmMap.querySourceFeatures('fm-dots').length > 0, null, { timeout: 15000 });
+  await page.evaluate(() => {
+    const m = window.__fmMap; const open = [];
+    for (const source of ['fm-houses', 'fm-dots']) for (const f of m.querySourceFeatures(source)) {
+      if (m.getFeatureState({ source, id: f.properties.key }).s) continue;
+      const g = f.geometry; open.push(g.type === 'Point' ? g.coordinates : [(g.coordinates[0][0][0] + g.coordinates[0][2][0]) / 2, (g.coordinates[0][0][1] + g.coordinates[0][2][1]) / 2]);
+    }
+    open.sort((a, b) => a[0] - b[0]); const lng = open[Math.floor(open.length / 2)]?.[0];
+    open.sort((a, b) => a[1] - b[1]); const lat = open[Math.floor(open.length / 2)]?.[1];
+    m.jumpTo({ zoom: 16.7, center: lng === undefined ? m.getCenter() : [lng, lat] });
+  });
   await page.waitForTimeout(1500);
   const houses = await page.evaluate(() => {
     const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect(); const out = [];

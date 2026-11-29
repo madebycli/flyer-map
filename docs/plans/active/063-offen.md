@@ -43,6 +43,9 @@ kommt und woran er erledigt ist. Erledigtes wird gestrichen, nicht gelöscht, bi
 
 14. **`measure.mjs`, Blockade ≤ 150 ms**, in dieser Umgebung nicht stabil (alter und neuer Stand reißen sie in 1–2 von 4 Läufen; das Profil
     legt die Zeit in Software-WebGL). Eine Messung finden, die App-Arbeit von Zeichenarbeit trennt, oder auf echten Geräten messen.
+    Nachtrag 2026-11-29 (N5–U9): 2 von 6 Läufen über 150 ms (155, 196), die anderen 80–99 ms. Gleicher Ablauf über den Suchbefehl, alter
+    gegen neuen Stand je 4 Läufe: 86–96 gegen 79–96 ms. CPU-Profile beider Wege gleich (über 1,1 s „(program)“). Behoben: die Messung fand
+    manchmal zu wenige offene Häuser (die Probe-Aktion würfelt nach der Uhr); sie zoomt jetzt auf die offenen Häuser.
 15. Zwei einmalige, nicht wiederholte Hänger: Bench-Flow (eine Zeitüberschreitung in einem Mutantenlauf), `measure.mjs` Zeile 91
     (angetipptes Haus ohne Farbe). Beobachten; beim nächsten Auftreten Ort und Zustand festhalten.
 16. GitHub Actions: zwei Läufe starteten ohne Runner (sofort „failure“), ein Neustart lief. Beobachten.
