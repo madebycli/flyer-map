@@ -126,9 +126,9 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
   if (process.env.PROFILE) { await prof.send('Profiler.enable'); await prof.send('Profiler.start'); }
   const t0 = await page.evaluate(() => performance.now());
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await page.waitForFunction(() => /Gebiet angelegt( ·|,)/.test(document.querySelector('.snackbar.open')?.textContent ?? ''), null, { timeout: 60000 });
+  // said quietly: a note, or a word over the bench once the new Gebiet is worked in (Plan 064 U9)
+  const said = (await (await page.waitForFunction(() => { const t = document.querySelector('.note.open, .bench-flash.quiet')?.textContent ?? ''; return /Gebiet angelegt( ·|,)/.test(t) ? t : null; }, null, { timeout: 60000 })).jsonValue()).trim();
   const t1 = await page.evaluate(() => performance.now());
-  const said = (await page.locator('.snackbar.open').textContent()).trim();
   if (process.env.PROFILE) {
     const { profile } = await prof.send('Profiler.stop');
     const self = new Map(); const dt = profile.timeDeltas; const byId = new Map(profile.nodes.map((n) => [n.id, n]));

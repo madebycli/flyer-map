@@ -55,6 +55,14 @@
 }
 .snackbar.open { opacity: 1; transform: none; pointer-events: auto; }
 .snackbar .btn { --bg: transparent; --ink: var(--inverse-primary); }
+/* The note: a quiet word about something that went well (Plan 064 U9). Small and light, it takes no taps and leaves by itself. */
+.note {
+  position: fixed; z-index: 69; left: 50%; bottom: calc(1rem + var(--safe-bottom) + var(--snack-lift, 0px)); max-width: min(24rem, calc(100vw - 2rem));
+  width: max-content; padding: 0.5rem 1rem; border-radius: var(--shape-full); background: var(--secondary-container); color: var(--on-secondary-container);
+  font: var(--type-label-l); text-align: center; box-shadow: var(--elev-2); pointer-events: none;
+  opacity: 0; transform: translate(-50%, 0.75rem) scale(0.96); transition: opacity var(--fade), transform var(--move-fast), bottom var(--move);
+}
+.note.open { opacity: 1; transform: translate(-50%, 0); }
 .snackbar .btn.icon-only { --ink: var(--inverse-on-surface) !important; }
 .menu-scrim { position: fixed; inset: 0; z-index: 54; }
 .menu-host { position: relative; display: inline-flex; }

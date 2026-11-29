@@ -18,7 +18,7 @@ use crate::{
         actions,
         state::{Camera, Form, Place, Tool, Ui},
     },
-    core::{snack_of, Core},
+    core::{snack_of, Core, Heard},
     map::MapView,
     ui::*,
 };
@@ -55,7 +55,11 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
     });
     Effect::new(move |_| {
         if let Some((_, heard)) = core.heard.get() {
-            ui.snack.set(Some(snack_of(&heard)));
+            // what went well is said quietly; a message is for what went wrong (Plan 064 U9)
+            match heard {
+                Heard::Done(text) => ui.note(text),
+                other => ui.snack.set(Some(snack_of(&other))),
+            }
         }
     });
     // the first time the world is there: show all of it
@@ -221,5 +225,6 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             }
         }}
         <Snackbar snack=ui.snack />
+        <Note noted=ui.noted />
     }
 }

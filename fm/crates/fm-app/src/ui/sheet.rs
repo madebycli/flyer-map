@@ -236,6 +236,33 @@ pub fn Snackbar(snack: RwSignal<Option<Snack>>) -> impl IntoView {
     }
 }
 
+/// A quiet word about something that went well: a small light bubble that leaves by itself after a moment. Nothing to close, nothing to
+/// press; what went wrong is a [`Snackbar`].
+#[component]
+pub fn Note(noted: RwSignal<Option<(u32, String)>>) -> impl IntoView {
+    let shown = RwSignal::new(String::new());
+    let open = RwSignal::new(false);
+    Effect::new(move |_| {
+        let Some((seq, text)) = noted.get() else { return };
+        // no words: taken back, gone at once
+        if text.is_empty() {
+            open.set(false);
+            return;
+        }
+        shown.set(text);
+        open.set(true);
+        set_timeout(
+            move || {
+                if noted.try_with_untracked(|n| n.as_ref().map(|n| n.0)) == Some(Some(seq)) {
+                    open.try_set(false);
+                }
+            },
+            std::time::Duration::from_millis(2600),
+        );
+    });
+    view! { <div class="note" class:open=move || open.get() role="status" aria-live="polite">{move || shown.get()}</div> }
+}
+
 #[cfg(test)]
 mod tests {
     use super::drag_closes;

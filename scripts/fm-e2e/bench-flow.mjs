@@ -382,6 +382,12 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   const snack = await rect(page, '.snackbar');
   ok(!meets(snack, await rect(page, '.marker-btn')), `way: a message does not cover the button at the bottom (${Math.round(snack.b)} px)`);
   await page.evaluate(() => document.querySelector('.snackbar').classList.remove('open'));
+  // and so does a note (what went well, Plan 064 U9): small, light, above the button
+  await page.evaluate(() => { const n = document.querySelector('.note'); n.classList.add('open'); n.textContent = 'Einladung erstellt'; });
+  await page.waitForTimeout(500);
+  const note = await rect(page, '.note');
+  ok(note.w < 300 && !meets(note, await rect(page, '.marker-btn')), `way: a note is small and does not cover the button at the bottom (${Math.round(note.w)} px wide, ${Math.round(note.b)} px)`);
+  await page.evaluate(() => document.querySelector('.note').classList.remove('open'));
   ok(errors.length === 0, `way: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
@@ -575,8 +581,13 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.getByRole('button', { name: 'Fertig' }).click();
   await page.getByLabel('Name des Gebiets').fill('Probeviertel');
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await page.waitForFunction(() => /Gebiet angelegt( ·|,)/.test(document.querySelector('.snackbar.open')?.textContent ?? ''), null, { timeout: 30000 });
-  const said = await page.locator('.snackbar.open').textContent();
+  // what went well is said quietly (Plan 064 U9): working in the new Gebiet, a light word over the bench, never as a message (that is
+  // for what went wrong); and no note stands on it
+  const said = await page.waitForFunction(() => {
+    const t = document.querySelector('.note.open, .bench-flash.quiet')?.textContent ?? '';
+    return /Gebiet angelegt( ·|,)/.test(t) ? t : null;
+  }, null, { timeout: 30000 }).then((h) => h.jsonValue(), () => '');
+  ok(said && await page.locator('.snackbar.open').count() === 0 && await page.locator('.note.open').count() === 0, `draw: it is said quietly, not as a message (${said.trim()})`);
   ok(/Gebiet angelegt · [1-9][\d.]* Häuser/.test(said), `draw: the houses are found (${said.trim()})`);
   ok(asked.includes('/derive-worker.js') && asked.includes('/fm_derive_bg.wasm'), 'draw: derived on the background thread');
   ok(errors.length === 0, `draw: no errors: ${errors.join(' | ')}`);
@@ -746,7 +757,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   const save = page.getByRole('button', { name: 'Speichern' });
   ok(await save.isEnabled(), `draw: snapped onto the neighbour's border it overlaps nothing (${(await page.locator('.sheet.open').textContent()).replace(/\s+/g, ' ').slice(0, 120)})`);
   await save.click();
-  const made = await page.waitForFunction(() => /Gebiet angelegt/.test(document.querySelector('.snackbar.open')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+  const made = await page.waitForFunction(() => /Gebiet angelegt/.test(document.querySelector('.note.open, .bench-flash.quiet')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
   ok(made, 'draw: the Gebiet beside the other is saved');
   await shot(page, 'bench-draw-beside');
   ok(errors.length === 0, `draw beside: no errors: ${errors.join(' | ')}`);

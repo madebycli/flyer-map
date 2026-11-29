@@ -176,7 +176,7 @@ await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
 await lea.page.getByRole('button', { name: 'Konto und Einstellungen' }).click();
 await lea.page.getByText('Passkey für dieses Gerät anlegen').click();
-await lea.page.waitForFunction(() => document.querySelector('.snackbar.open')?.textContent.includes('Passkey angelegt'), null, { timeout: 15000 });
+await lea.page.waitForFunction(() => document.querySelector('.note.open')?.textContent.includes('Passkey angelegt'), null, { timeout: 15000 });
 ok(true, 'a passkey is added');
 await lea.page.getByText('Andere Aktion wählen').click();
 // signing out on a shared device: an edit that is not at the server yet is asked about, then everything of hers leaves the device

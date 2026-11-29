@@ -75,10 +75,10 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
         core.act(b);
         ui.drawing.set(None);
         ui.close();
-        // this device makes the map once; every other one loads it
-        ui.say("Gebiet angelegt. Die Häuser werden ermittelt …");
+        // this device makes the map once; every other one loads it. The houses show on the map as they come; when all are there it is said
+        // quietly over the bench (Plan 064 U9)
         core.prepare_map(&id, move |done: Result<u32, fm_domain::Reason>| match done {
-            Ok(houses) => ui.say(format!("Gebiet angelegt · {}", words::houses(houses))),
+            Ok(houses) => ui.note(format!("Gebiet angelegt · {}", words::houses(houses))),
             Err(reason) => ui.say(format!("Gebiet angelegt, die Häuser noch nicht: {}", words::reason(&reason))),
         });
         actions::work_in(core, ui, &id);
@@ -137,7 +137,6 @@ pub fn StartLauf(core: Core, ui: Ui, gebiet: GebietId, then_mark: bool) -> impl 
                 actions::work_in(core, ui, &g);
                 core.join_lauf(id);
             } else {
-                ui.say("Lauf gestartet");
                 ui.show(Place::Gebiet(g.clone()));
             }
         }

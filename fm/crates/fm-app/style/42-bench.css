@@ -85,6 +85,8 @@
 .bench-flash .icon { width: 1.5rem; height: 1.5rem; padding: 0.1875rem; border-radius: 50%; background: var(--c); color: var(--on-c, var(--inverse-on-surface)); }
 .bench-flash.plain { padding-inline-start: 0.625rem; }
 .bench-flash.plain .icon { padding: 0; width: 1.125rem; height: 1.125rem; }
+/* something that went well (a note while working): light like the note, and it stays a little longer to be read */
+.bench-flash.quiet { background: var(--secondary-container); color: var(--on-secondary-container); --ink: var(--on-secondary-container); --on-c: var(--on-secondary-container); font: var(--type-label-l); animation-duration: 2.6s; }
 @keyframes bench-flash {
   0% { opacity: 0; transform: translateY(0.5rem) scale(0.7); animation-timing-function: var(--spring-fast-spatial); }
   18% { opacity: 1; transform: none; }

@@ -219,8 +219,8 @@ pub fn Bench(core: Core, ui: Ui) -> impl IntoView {
 pub(super) fn Flash(ui: Ui) -> impl IntoView {
     move || {
         ui.flash.get().map(|f| {
-            let class = format!("bench-flash {}", f.status.map_or("plain", status_class));
-            let icon = f.status.map_or(IconName::Undo, status_icon);
+            let class = format!("bench-flash {}", if f.quiet { "plain quiet" } else { f.status.map_or("plain", status_class) });
+            let icon = if f.quiet { IconName::Check } else { f.status.map_or(IconName::Undo, status_icon) };
             view! {
                 <span class=class aria-live="polite" data-seq=f.seq>
                     <Icon name=icon />

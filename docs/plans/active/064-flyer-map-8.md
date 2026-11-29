@@ -111,6 +111,9 @@ Stand 2026-11-29 (Schritt 1 gebaut, zum Testen):
 - N7 gebaut: ein Tipp auf eine leere Kartenstelle (kein Gebiet, kein Blatt offen, es wird nicht gearbeitet) blendet Leiste, Kartenknöpfe
   und Marker aus, der nächste Tipp oder Escape holt sie zurück, ein Tipp auf ein Gebiet ebenso. Beim Ziehen der Karte treten Kartenknöpfe
   und Marker zurück und kommen beim Loslassen wieder. Beim Arbeiten bleibt es, wie es ist (die Werkbank tritt beim Wischen selbst zurück).
+- U9 gebaut: die dunkle Meldung (Snackbar) nur noch für Fehler (und künftig Rückgängig). Was gut ging, ist eine kleine helle Notiz über
+  dem Knopf unten, die nach gut 2,5 s geht und keine Tipps annimmt; beim Arbeiten dieselben Worte hell über der Werkbank. Wo das Ergebnis
+  ohnehin zu sehen ist, wird nichts gesagt (Personen gezählt, Lauf gestartet, „Häuser werden ermittelt“).
 
 Nachtragen in einen beendeten Lauf (Wunsch zu U5) gibt das Modell nicht her (ein Lauf zählt nur Markierungen in seinem Zeitfenster); das
 braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
@@ -162,7 +165,7 @@ braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
 Geändert am 2026-11-29 auf Wunsch des Eigentümers: das Bedienkonzept kommt vor den übrigen Fehlern. Erledigt vorher: B7, B10, U3, U6, B13
 und (Zeichnen/Lasso) B1 zum Teil (Einrasten an Nachbargrenzen), B2 (Lasso als Linie), B3 (kreuzende Ecke wird nicht gesetzt).
 
-1. Navigation N1–N7 (Stand 2026-11-29: N1–N7 gebaut, der Menüknopf von U1 war eine Zwischenstufe), dann U9.
+1. Navigation N1–N7 und U9 (Stand 2026-11-29: gebaut; der Menüknopf von U1 war eine Zwischenstufe).
 2. Fehler: B8, B9, B11; B1 vollständig (verbundenes Zeichnen mit `fm_area::connect`).
 3. Ports: P1, P2, P3, P4, P5, P6, P10, dann P7, P8, P9, P11.
 4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U12.

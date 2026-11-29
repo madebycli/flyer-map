@@ -169,7 +169,7 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
             Ok(()) => {
                 core.act(body);
                 naming.set(false);
-                ui.say("Gruppe angelegt");
+                ui.note("Gruppe angelegt");
             }
             Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
         }

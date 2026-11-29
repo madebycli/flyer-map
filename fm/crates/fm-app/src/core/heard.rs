@@ -15,6 +15,8 @@ pub enum Heard {
     Update,
     /// Words of the app itself.
     Said(String),
+    /// Something done that went well: said quietly (Plan 064 U9), not as a message.
+    Done(String),
 }
 
 /// The words for what was heard.
@@ -24,6 +26,6 @@ pub fn snack_of(heard: &Heard) -> Snack {
         Heard::Later => "Der Server ist für heute voll. Deine Änderungen warten auf dem Gerät.".into(),
         Heard::Shut => "Du hast keinen Zugang mehr zu dieser Aktion.".into(),
         Heard::Update => "Es gibt eine neue Version der App. Bitte neu laden.".into(),
-        Heard::Said(text) => text.clone(),
+        Heard::Said(text) | Heard::Done(text) => text.clone(),
     })
 }

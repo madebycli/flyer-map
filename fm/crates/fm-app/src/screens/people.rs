@@ -31,7 +31,7 @@ fn ask(core: Core, ui: Ui, list: RwSignal<Vec<Person>>, invites: RwSignal<Vec<fm
             list.set(p.people);
             invites.set(p.invites);
             if !done.is_empty() {
-                ui.say(done);
+                ui.note(done);
             }
         }
         Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),

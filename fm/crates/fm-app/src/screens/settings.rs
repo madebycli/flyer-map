@@ -44,7 +44,7 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                     on_click=move |()| {
                         leptos::task::spawn_local(async move {
                             match crate::core::passkey::add().await {
-                                Ok(()) => ui.say("Passkey angelegt. Ab jetzt geht die Anmeldung ohne Passwort."),
+                                Ok(()) => ui.note("Passkey angelegt. Ab jetzt geht die Anmeldung ohne Passwort."),
                                 Err(e) => ui.say(e),
                             }
                         })

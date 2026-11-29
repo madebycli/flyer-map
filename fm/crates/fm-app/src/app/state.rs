@@ -116,6 +116,8 @@ pub struct Flash {
     pub seq: u32,
     pub text: String,
     pub status: Option<Status>,
+    /// Something that went well (a note while working, Plan 064 U9): light, with a check.
+    pub quiet: bool,
 }
 
 /// One step that can be taken back: the statuses the keys had before.
@@ -166,6 +168,8 @@ pub struct Ui {
     /// A finger works on the map (a stroke, a drag): the bars step back.
     pub gesture: RwSignal<bool>,
     pub flash: RwSignal<Option<Flash>>,
+    /// The quiet word about something that went well (`note`), with a counter so that the same words twice show twice.
+    pub noted: RwSignal<Option<(u32, String)>>,
     /// A list is shown: on a phone as a page over the map, on a tablet or desktop as a panel beside it.
     pub studio: RwSignal<bool>,
     pub locate: RwSignal<Locate>,
@@ -201,20 +205,37 @@ impl Ui {
             bare: RwSignal::new(false),
             gesture: RwSignal::new(false),
             flash: RwSignal::new(None),
+            noted: RwSignal::new(None),
             studio: RwSignal::new(false),
             locate: RwSignal::new(Locate::Off),
             me: RwSignal::new(None),
         }
     }
 
+    /// A message: for what went wrong (and what can be taken back). It stays a few seconds and can be closed.
     pub fn say(self, text: impl Into<String>) {
         self.snack.set(Some(Snack::say(text)));
+    }
+
+    /// Something went well: a small light bubble that leaves by itself, or, while working, a word over the bench (Plan 064 U9: messages
+    /// only for errors and what can be taken back).
+    pub fn note(self, text: impl Into<String>) {
+        let text = text.into();
+        if self.working.with_untracked(Option::is_some) {
+            let seq = self.flash.with_untracked(|f| f.as_ref().map_or(0, |f| f.seq.wrapping_add(1)));
+            self.flash.set(Some(Flash { seq, text, status: None, quiet: true }));
+            // a note still standing goes at once (the two would stand on each other)
+            self.noted.update(|n| *n = n.take().map(|(seq, _)| (seq.wrapping_add(1), String::new())));
+        } else {
+            let seq = self.noted.with_untracked(|n| n.as_ref().map_or(0, |n| n.0.wrapping_add(1)));
+            self.noted.set(Some((seq, text)));
+        }
     }
 
     /// Say over the marking bar what just happened, briefly.
     pub fn flash(self, text: impl Into<String>, status: Option<Status>) {
         let seq = self.flash.with_untracked(|f| f.as_ref().map_or(0, |f| f.seq.wrapping_add(1)));
-        self.flash.set(Some(Flash { seq, text: text.into(), status }));
+        self.flash.set(Some(Flash { seq, text: text.into(), status, quiet: false }));
     }
 
     pub fn show(self, place: Place) {

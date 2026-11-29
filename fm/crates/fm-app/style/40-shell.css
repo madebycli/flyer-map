@@ -169,6 +169,6 @@
   .sheet.side .sheet-head { padding-top: 1rem; }
 }
 
-/* the snackbar stands above whatever is at the bottom */
-body:has(.shell .marker-btn) .snackbar { --snack-lift: 5rem; }
-body:has(.shell .bench) .snackbar { --snack-lift: 4.25rem; }
+/* a message and a note stand above whatever is at the bottom */
+body:has(.shell .marker-btn) :is(.snackbar, .note) { --snack-lift: 5rem; }
+body:has(.shell .bench) :is(.snackbar, .note) { --snack-lift: 4.25rem; }

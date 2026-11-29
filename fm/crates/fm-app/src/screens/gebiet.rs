@@ -69,7 +69,10 @@ fn act(core: Core, ui: Ui, body: Body, done: &'static str) {
     match core.check(&body) {
         Ok(()) => {
             core.act(body);
-            ui.say(done);
+            // quietly, and not at all where the sheet shows it already
+            if !done.is_empty() {
+                ui.note(done);
+            }
         }
         Err(reason) => ui.say(format!("Geht nicht: {}", words::reason(&reason))),
     }
@@ -133,11 +136,11 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
             let name = s.name.clone();
             let (mapped, may_draw) = (s.mapped, s.may_draw);
             let prepare = move |()| {
-                ui.say("Die Häuser werden ermittelt …");
+                ui.note("Die Häuser werden ermittelt …");
                 core.prepare_map(
                     &g5,
                     move |done: Result<u32, fm_domain::Reason>| match done {
-                        Ok(n) => ui.say(format!("Karte bereit · {}", words::houses(n))),
+                        Ok(n) => ui.note(format!("Karte bereit · {}", words::houses(n))),
                         Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
                     },
                 )
@@ -170,11 +173,11 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                                     <div class="row">
                                         <IconButton icon=IconName::Minus label="Eine Person weniger" tone=Tone::Tonal disabled=persons <= 1 on_click={
                                             let id = id.clone();
-                                            move |()| act(core, ui, Body::RunUpdate { id: id.clone(), persons: Some(persons - 1), join: None }, "Gezählt")
+                                            move |()| act(core, ui, Body::RunUpdate { id: id.clone(), persons: Some(persons - 1), join: None }, "")
                                         } />
                                         <IconButton icon=IconName::Plus label="Eine Person mehr" tone=Tone::Tonal on_click={
                                             let id = id.clone();
-                                            move |()| act(core, ui, Body::RunUpdate { id: id.clone(), persons: Some(persons + 1), join: None }, "Gezählt")
+                                            move |()| act(core, ui, Body::RunUpdate { id: id.clone(), persons: Some(persons + 1), join: None }, "")
                                         } />
                                         <span class="grow"></span>
                                         <Button label="Lauf beenden" tone=Tone::Danger on_click={

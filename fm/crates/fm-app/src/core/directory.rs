@@ -161,7 +161,7 @@ pub fn ask(core: Core, ask: PeopleAsk) {
                         r.codes.insert(id, code);
                     });
                 }
-                core.say("Erledigt");
+                core.say_done("Erledigt");
             }
             Ok((_, v)) => core.say(&words(&v)),
             Err(_) => core.say("Der Server antwortet gerade nicht."),
