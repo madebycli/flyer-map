@@ -5,6 +5,9 @@ use fm_field::{Field, Index, LngLat};
 
 /// How far (in screen pixels) a tap may miss a house or a street.
 pub const TAP_REACH_PX: f64 = 22.0;
+/// How near (screen px) a corner being drawn must come to the border of another Gebiet to snap onto it, and to one of its corners.
+pub const SNAP_REACH_PX: f64 = 16.0;
+pub const SNAP_CORNER_PX: f64 = 22.0;
 /// How wide a brush is (each side, pixels).
 pub const BRUSH_REACH_PX: f64 = 18.0;
 

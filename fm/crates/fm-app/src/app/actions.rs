@@ -106,12 +106,7 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
         return;
     }
     if ui.drawing.with_untracked(Option::is_some) {
-        ui.drawing.update(|d| {
-            if let Some(points) = d {
-                points.push(at);
-            }
-        });
-        return;
+        return draw_corner(core, ui, at, m_per_px);
     }
     let reach = tools::TAP_REACH_PX * m_per_px;
     if let Some(gebiet) = ui.working.get_untracked() {
@@ -161,6 +156,25 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
         Some(_) => {}
         None => ui.close(),
     }
+}
+
+/// A corner of a Gebiet being drawn. Near the border of another Gebiet it snaps onto it (a corner there first), so neighbours share their
+/// border instead of overlapping; a corner that would make the outline cross itself is not set (Plan 064 B1, B3).
+fn draw_corner(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
+    let others: Vec<Vec<[f64; 2]>> =
+        core.peek(|i| i.device.world().gebiete.values().filter(|h| !h.deleted).map(|h| h.value.ring.clone()).collect()).unwrap_or_default();
+    let snapped = fm_area::snap(at, &others, tools::SNAP_REACH_PX * m_per_px, tools::SNAP_CORNER_PX * m_per_px).point;
+    let path = ui.drawing.get_untracked().unwrap_or_default();
+    if fm_area::next_crosses(&path, snapped) {
+        ui.flash("Kreuzt sich", None);
+        crate::platform::tick();
+        return;
+    }
+    ui.drawing.update(|d| {
+        if let Some(points) = d {
+            points.push(snapped);
+        }
+    });
 }
 
 /// A stroke of a finger: Wischen sets what it passes, Lasso what it holds.

@@ -216,7 +216,7 @@ pub fn Bench(core: Core, ui: Ui) -> impl IntoView {
 
 /// What just happened, as a word that rises over the bench and fades.
 #[component]
-fn Flash(ui: Ui) -> impl IntoView {
+pub(super) fn Flash(ui: Ui) -> impl IntoView {
     move || {
         ui.flash.get().map(|f| {
             let class = format!("bench-flash {}", f.status.map_or("plain", status_class));

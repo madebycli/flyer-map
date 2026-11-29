@@ -100,8 +100,11 @@ fehlende Andocken an Nachbarn.
 
 ## Reihenfolge
 
-1. Fehler, die Arbeit verfälschen: B2, B1, B3, B7, B10, B8, B9.
-2. Bedienkonzept: U1, U2, U3, U4/U5 (zusammen), U6, U9.
+Geändert am 2026-11-29 auf Wunsch des Eigentümers: das Bedienkonzept kommt vor den übrigen Fehlern. Erledigt vorher: B7, B10, U3, U6, B13
+und (Zeichnen/Lasso) B1 zum Teil (Einrasten an Nachbargrenzen), B2 (Lasso als Linie), B3 (kreuzende Ecke wird nicht gesetzt).
+
+1. Bedienkonzept: U1 (globales Menü, Tab-Leiste raus), U2 (Kartenknöpfe unter der Suche), U4/U5 (Marker-Knopf mit Lauf), U9.
+2. Fehler: B8, B9, B11; B1 vollständig (verbundenes Zeichnen mit `fm_area::connect`).
 3. Ports: P1, P2, P3, P4, P5, P6, P10, dann P7, P8, P9, P11.
 4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U11, U12.
 

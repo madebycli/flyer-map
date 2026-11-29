@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 fm-client = { path = "../fm-client" }
 fm-domain = { path = "../fm-domain" }
 fm-field = { path = "../fm-field" }
+fm-area = { path = "../fm-area" }
 fm-local = { path = "../fm-local" }
 fm-maps = { path = "../fm-maps" }
 fm-protocol = { path = "../fm-protocol" }

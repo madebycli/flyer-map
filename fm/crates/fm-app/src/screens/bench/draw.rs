@@ -6,6 +6,12 @@ use leptos::prelude::*;
 pub fn DrawBench(ui: Ui) -> impl IntoView {
     let count = Signal::derive(move || ui.drawing.with(|d| d.as_ref().map_or(0, Vec::len)));
     let finish = move |_| {
+        // a closing edge that would cut through the outline: one more corner is needed first
+        if ui.drawing.with_untracked(|d| d.as_deref().is_some_and(fm_area::closing_crosses)) {
+            ui.flash("Kreuzt sich", None);
+            crate::platform::tick();
+            return;
+        }
         ui.show(crate::app::state::Place::SaveDrawing);
         // the drawing beside the sheet, not under it
         if let Some(points) = ui.drawing.get_untracked() {
@@ -15,6 +21,7 @@ pub fn DrawBench(ui: Ui) -> impl IntoView {
     };
     view! {
         <div class="bench-dock">
+            <super::Flash ui=ui />
             <div class="bench" class:away=move || ui.gesture.get() role="toolbar" aria-label="Gebiet zeichnen">
                 <div class="fold open">
                     <div class="fold-in">

@@ -164,6 +164,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   for (const [x, y] of loop.slice(1, 12)) await page.mouse.move(x, y);
   await page.waitForTimeout(250);
   ok(await page.locator('.bench.away').count() === 1, `${w}: the bench steps away while a finger draws`);
+  // the loop is drawn as its line: a loop that crosses itself must not fill torn (Plan 064 B2)
+  const ink = await page.evaluate(() => window.__fmMap.getSource('fm-ink').serialize().data.features.map((f) => f.geometry.type));
+  ok(ink.length > 0 && ink.every((t) => t === 'LineString'), `${w}: the lasso is a line, not a filled shape (${ink.join(',')})`);
   for (const [x, y] of loop.slice(12)) await page.mouse.move(x, y);
   await page.mouse.up();
   await page.waitForTimeout(150);
@@ -407,6 +410,44 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   }, null, { timeout: 3000 }).then(() => true, () => false);
   ok(painted, 'late houses: in their colours');
   ok(errors.length === 0, `late houses: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 9. drawing a Gebiet next to another (Plan 064 B1, B3): a corner that would cross the outline is not set; corners near a neighbour's
+//    border snap onto it, so the new Gebiet shares that border instead of overlapping it, and can be saved
+{
+  const { context, page, errors } = await open(1280, 800, 'Leitung der Aktion');
+  const ring = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const f = m.getSource('fm-areas').serialize().data.features.find((x) => x.properties.key === 'nordstadt');
+    return f.geometry.coordinates[0].map((p) => { const q = m.project(p); return [c.x + q.x, c.y + q.y]; });
+  });
+  // above the Nordstadt (nothing there): the two corners on its north edge are tapped 6 px inside it
+  const wx = Math.min(...ring.map((p) => p[0])), ex = Math.max(...ring.map((p) => p[0])), ny = Math.min(...ring.map((p) => p[1]));
+  const w = ex - wx;
+  const A = [wx + w * 0.2, ny + 6], B = [wx + w * 0.2, ny - 160], C = [wx + w * 0.7, ny - 160], D = [wx + w * 0.7, ny + 6];
+  await page.getByRole('button', { name: 'Gebiet zeichnen' }).first().click();
+  await page.waitForSelector('.bench');
+  const corners = async () => Number((await page.locator('.bench-count').textContent()).trim());
+  for (const [x, y] of [A, B, C]) { await page.mouse.click(x, y); await page.waitForTimeout(150); }
+  ok(await corners() === 3, 'draw: three corners');
+  await page.mouse.click(wx + w * 0.02, ny - 80);
+  await page.waitForTimeout(200);
+  ok(await corners() === 3, 'draw: a corner that would cross the outline is not set');
+  ok((await page.locator('.bench-flash').textContent().catch(() => '')).includes('Kreuzt sich'), 'draw: and it says so');
+  await page.mouse.click(D[0], D[1]);
+  await page.waitForTimeout(150);
+  ok(await corners() === 4, 'draw: four corners');
+  await page.locator('.bench-go').click();
+  await page.getByLabel('Name des Gebiets').fill('Am Rand');
+  await page.waitForTimeout(400);
+  const save = page.getByRole('button', { name: 'Speichern' });
+  ok(await save.isEnabled(), `draw: snapped onto the neighbour's border it overlaps nothing (${(await page.locator('.sheet.open').textContent()).replace(/\s+/g, ' ').slice(0, 120)})`);
+  await save.click();
+  const made = await page.waitForFunction(() => /Gebiet angelegt/.test(document.querySelector('.snackbar.open')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+  ok(made, 'draw: the Gebiet beside the other is saved');
+  await shot(page, 'bench-draw-beside');
+  ok(errors.length === 0, `draw beside: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 

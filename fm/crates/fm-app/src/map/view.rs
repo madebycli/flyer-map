@@ -228,7 +228,13 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
         let live = stroke.get();
         let data = match ui.drawing.get() {
             Some(points) => layers::ink(&points, true, true),
-            None => layers::ink(&live, ui.tool.get() == crate::app::state::Tool::Lasso, false),
+            // a lasso is shown as its line, closed back to where it began: a loop that crosses itself would fill torn (Plan 064 B2)
+            None if ui.tool.get() == crate::app::state::Tool::Lasso && live.len() >= 3 => {
+                let mut ring = live.clone();
+                ring.push(live[0]);
+                layers::ink(&ring, false, false)
+            }
+            None => layers::ink(&live, false, false),
         };
         with(|h| bridge::set_data(&h.map, layers::INK, &data));
     });

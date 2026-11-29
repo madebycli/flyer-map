@@ -591,6 +591,7 @@ dependencies = [
 name = "fm-app"
 version = "0.1.0"
 dependencies = [
+ "fm-area",
  "fm-client",
  "fm-domain",
  "fm-field",
