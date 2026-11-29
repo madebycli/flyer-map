@@ -130,6 +130,7 @@ pub fn People(core: Core, ui: Ui) -> impl IntoView {
                 }
             </For>
         </ul>
+        <crate::screens::access::OpenInvites core=core ui=ui list=list invites=invites />
         <Dialog
             open=Signal::derive(move || taking.with(Option::is_some))
             title="Zugang entziehen?"

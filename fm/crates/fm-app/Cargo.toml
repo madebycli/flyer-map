@@ -17,6 +17,7 @@ fm-local = { path = "../fm-local" }
 fm-maps = { path = "../fm-maps" }
 fm-protocol = { path = "../fm-protocol" }
 fm-rights = { path = "../fm-rights" }
+fm-diag = { path = "../fm-diag" }
 serde.workspace = true
 serde_json.workspace = true
 leptos = { version = "0.8", features = ["csr"] }

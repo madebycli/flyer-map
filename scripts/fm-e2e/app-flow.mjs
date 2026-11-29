@@ -94,7 +94,7 @@ await lea.page.mouse.click(target.x, target.y);
 await lea.page.waitForFunction((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).s === 1, target.key);
 ok(true, 'marked at once on her device');
 // her list of people stays open beside the map while somebody joins (Plan 064 B9)
-await lea.page.getByRole('button', { name: 'Personen', exact: true }).click();
+await lea.page.getByRole('button', { name: 'Team', exact: true }).click();
 await lea.page.waitForSelector('.panel .list-item');
 ok(!(await lea.page.locator('.panel .list-headline').allTextContents()).some((h) => h.startsWith('Mio')), 'Mio is not in the list yet');
 
@@ -185,6 +185,21 @@ ok(shown, 'the phone shows somebody out at once (the dot in the bar), without a 
 await call('POST', `/v6/aktionen/${aktion}/push`, { cookie: owner, body: { commands: [command({ t: 'run-end', id: lauf.id })] } });
 const gone = await mio.page.waitForFunction(() => !document.querySelector('.top .searchbar .live-pill'), null, { timeout: 20000 }).then(() => true, () => false);
 ok(gone, 'and nobody once it has ended');
+// the diagnostics of a real Aktion (Plan 064 P1): "Jetzt abgleichen" opens the live channel anew; the network part times each route as a
+// template, with no id of the Aktion in it
+await mio.page.getByRole('button', { name: 'Konto und Einstellungen' }).click();
+await mio.page.getByRole('button', { name: 'Jetzt abgleichen' }).click();
+await mio.page.waitForTimeout(1500);
+await mio.page.getByRole('button', { name: 'Diagnose' }).click();
+await mio.page.locator('.diag').waitFor();
+await mio.page.locator('.diag-tabs').getByRole('tab', { name: 'Sync' }).click();
+const opened = Number((/sync\.live\.open(\d+)/.exec(await mio.page.locator('.diag').textContent()) || [])[1] || 0);
+ok(opened >= 2, `"Jetzt abgleichen" opens the live channel anew (${opened}× open)`);
+await mio.page.locator('.diag-tabs').getByRole('tab', { name: 'Netz' }).click();
+const netText = await mio.page.locator('.diag').textContent();
+ok(/net\.(GET|POST|PUT) \/v\d+\/[a-z]+\/:id/.test(netText) && !netText.includes(aktion), `the network part times the routes as templates, without the id of the Aktion (${netText.includes(aktion) ? 'id found' : 'no id'})`);
+await mio.page.keyboard.press('Escape');
+await mio.page.waitForTimeout(300);
 
 // 5. a passkey: added on the desktop, then signing in without a password
 const cdp = await lea.context.newCDPSession(lea.page);

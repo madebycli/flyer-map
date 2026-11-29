@@ -27,7 +27,7 @@
 .dialog.open { opacity: 1; transform: none; pointer-events: auto; }
 .dialog h2 { font: var(--type-headline); letter-spacing: -0.01em; }
 .dialog p { font: var(--type-body); color: var(--on-surface-variant); }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: nowrap; }
 
 /* A menu: a short list that grows out of what opened it. Groups are separate small surfaces with a gap. */
 .menu {

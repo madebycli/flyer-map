@@ -21,6 +21,11 @@ WANT=$(grep -A1 'name = "wasm-bindgen"$' "$WS/Cargo.lock" | sed -n 's/version = 
 HAVE=$(wasm-bindgen --version 2>/dev/null | awk '{print $2}' || true)
 [ "$WANT" = "$HAVE" ] || { echo "wasm-bindgen CLI '$HAVE' does not match the crate $WANT: cargo install wasm-bindgen-cli --locked --version $WANT"; exit 1; }
 
+# What the app says about itself (settings, diagnostics): the number of the deploy run (GitHub Actions; empty on a developer's machine),
+# the commit and its date. Only values that stay the same between two builds of the same commit, so that nothing rebuilds for nothing.
+export FM_DEPLOY="${GITHUB_RUN_NUMBER:-}"
+export FM_COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unbekannt)"
+export FM_COMMITTED="$(git -C "$ROOT" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || true)"
 (cd "$WS" && cargo build -p fm-app -p fm-derive --lib --target wasm32-unknown-unknown "${FLAG[@]}")
 rm -rf "$OUT"; mkdir -p "$OUT/vendor"
 wasm-bindgen --target web --no-typescript --out-dir "$OUT" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/$PROFILE/fm_app.wasm"

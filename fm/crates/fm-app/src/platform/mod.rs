@@ -17,6 +17,16 @@ extern "C" {
     fn share_link(url: &str, title: &str) -> js_sys::Promise;
     #[wasm_bindgen(js_name = codeFromLink)]
     fn code_from_link() -> String;
+    #[wasm_bindgen(js_name = copyText)]
+    fn copy_text(text: &str) -> js_sys::Promise;
+}
+
+/// Copy text to the clipboard; `done` hears whether it worked.
+pub fn copy(text: String, done: impl FnOnce(bool) + 'static) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let ok = wasm_bindgen_futures::JsFuture::from(copy_text(&text)).await.ok().and_then(|v| v.as_bool()).unwrap_or(false);
+        done(ok);
+    });
 }
 
 /// Hand a link on (the share sheet of the phone, else the clipboard); `done` hears "shared", "copied" or "" (cancelled, not possible).
@@ -37,6 +47,52 @@ pub fn join_link(code: &str) -> String {
     let base = web_sys::window().and_then(|w| w.location().href().ok()).unwrap_or_default();
     let base = base.split(['#', '?']).next().unwrap_or_default().to_string();
     format!("{base}#code={code}")
+}
+
+#[wasm_bindgen::prelude::wasm_bindgen(module = "/js/wake.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = supported)]
+    fn wake_supported() -> bool;
+    #[wasm_bindgen(js_name = keepOn)]
+    fn keep_on(on: bool) -> js_sys::Promise;
+}
+
+const AWAKE_KEY: &str = "fm-awake";
+
+/// Can this browser keep the screen on?
+pub fn can_keep_awake() -> bool {
+    wake_supported()
+}
+
+/// Keep the screen on while marking (on unless switched off; v5 did the same).
+pub fn awake_wanted() -> bool {
+    kept(AWAKE_KEY).as_deref() != Some("off")
+}
+
+pub fn set_awake_wanted(on: bool) {
+    keep(AWAKE_KEY, if on { "on" } else { "off" });
+}
+
+/// Ask for the screen to stay on (or let it go).
+pub fn keep_awake(on: bool) {
+    if wake_supported() {
+        let p = keep_on(on);
+        wasm_bindgen_futures::spawn_local(async move {
+            let held = wasm_bindgen_futures::JsFuture::from(p).await.ok().and_then(|v| v.as_bool()).unwrap_or(false);
+            fm_diag::gauge("device.awake", f64::from(u8::from(held)));
+        });
+    }
+}
+
+const BASEMAP_KEY: &str = "fm-basemap";
+
+/// The street map under the Gebiete (a real Aktion's base map): on unless switched off.
+pub fn basemap_wanted() -> bool {
+    kept(BASEMAP_KEY).as_deref() != Some("off")
+}
+
+pub fn set_basemap_wanted(on: bool) {
+    keep(BASEMAP_KEY, if on { "on" } else { "off" });
 }
 
 #[wasm_bindgen::prelude::wasm_bindgen(module = "/js/sound.js")]

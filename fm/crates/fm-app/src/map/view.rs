@@ -110,7 +110,9 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
                 return;
             }
             let d = dark.get_untracked();
+            let made = crate::diag::now();
             let Ok(map) = bridge::create(&el, &layers::style(colors(d), real, d), 13.006, 51.2015, 15.4) else { return };
+            super::watch::faults(&map, made);
             listen(&map, "style.load", move || {
                 with(|h| {
                     install(&h.map, dark.get_untracked());
@@ -242,8 +244,9 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
         });
     });
 
-    // a drawing or a stroke in progress
+    // a drawing or a stroke in progress; the street map under ours
     super::ink::follow(ui, stroke, epoch);
+    super::watch::basemap(ui, epoch);
 
     // where the device is
     Effect::new(move |_| {

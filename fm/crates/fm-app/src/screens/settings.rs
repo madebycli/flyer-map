@@ -8,6 +8,7 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
     let vibrate = RwSignal::new(crate::platform::vibrate_on());
     let sound = RwSignal::new(crate::platform::sound_on());
     let vibrates = crate::platform::vibrates();
+    let accent = RwSignal::new(crate::ui::theme::stored_accent());
     let who =
         Memo::new(move |_| core.read(|i| (i.device.me().principal.clone(), i.device.me().access.grants.iter().map(|g| g.role).min())).unwrap_or_default());
     let live = Memo::new(move |_| core.read(|i| (i.device.is_live(), i.device.waiting())).unwrap_or((false, 0)));
@@ -53,6 +54,44 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
             </Show>
             <h3 class="title-s">"Design"</h3>
             <Choice label="Design" tonal=true options=vec![(Theme::System, "Wie Gerät", None), (Theme::Light, "Hell", Some(IconName::Sun)), (Theme::Dark, "Dunkel", Some(IconName::Moon))] value=ui.theme on_change=move |t| ui.theme.set(t) />
+            <h3 class="title-s">"Akzentfarbe"</h3>
+            <div class="accents" data-row="" role="radiogroup" aria-label="Akzentfarbe">
+                {crate::ui::theme::ACCENTS
+                    .into_iter()
+                    .map(|(name, hue)| {
+                        let style = hue.map_or_else(|| "--sw: #006b56".to_string(), |h| format!("--sw: hsl({h} 80% 30%)"));
+                        view! {
+                            <button
+                                type="button"
+                                class="accent-swatch state"
+                                role="radio"
+                                style=style
+                                aria-label=name
+                                title=name
+                                aria-checked=move || (accent.get() == hue).to_string()
+                                on:click=move |_| {
+                                    accent.set(hue);
+                                    crate::ui::theme::apply_accent(hue);
+                                }
+                            ></button>
+                        }
+                    })
+                    .collect_view()}
+                <label class="accent-swatch own state" title="Eigene Farbe" aria-checked=move || accent.get().is_some_and(|h| !crate::ui::theme::ACCENTS.iter().any(|(_, x)| *x == Some(h))).to_string()>
+                    <span class="sr-only">"Eigene Farbe"</span>
+                    <Icon name=IconName::Palette />
+                    <input
+                        type="color"
+                        aria-label="Eigene Farbe"
+                        on:input=move |e| {
+                            if let Some(h) = crate::ui::theme::hue_of(&event_target_value(&e)) {
+                                accent.set(Some(h));
+                                crate::ui::theme::apply_accent(Some(h));
+                            }
+                        }
+                    />
+                </label>
+            </div>
             <ul class="list">
                 <Switch
                     label="Linke Hand"
@@ -86,9 +125,40 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                         crate::platform::set_sound(v);
                     }
                 />
+                {crate::platform::can_keep_awake().then(|| view! {
+                    <Switch
+                        label="Bildschirm anlassen"
+                        support="Beim Markieren geht der Bildschirm nicht aus"
+                        on=ui.awake
+                        on_change=move |v: bool| {
+                            ui.awake.set(v);
+                            crate::platform::set_awake_wanted(v);
+                        }
+                    />
+                })}
+                <Show when=move || core.is_remote()>
+                    <Switch
+                        label="Straßenkarte"
+                        support="Die Karte von OpenStreetMap unter den Gebieten"
+                        on=ui.basemap
+                        on_change=move |v: bool| {
+                            ui.basemap.set(v);
+                            crate::platform::set_basemap_wanted(v);
+                        }
+                    />
+                </Show>
             </ul>
-            <Button label="Hilfe" tone=Tone::Text icon=IconName::Help on_click=move |()| ui.show(crate::app::state::Place::Help) />
-            <p class="body-s muted">{format!("Flyer Map 8 · Protokoll {}", fm_protocol::VERSION)}</p>
+            <Show when=move || core.is_remote()>
+                <Button label="Jetzt abgleichen" tone=Tone::Tonal icon=IconName::Sync on_click=move |()| {
+                    fm_diag::breadcrumb("sync.now", None);
+                    core.with_remote(|r| r.connect(core));
+                    ui.note("Abgleich gestartet");
+                } />
+            </Show>
+            <ul class="list" aria-label="Mehr">
+                <Row headline="Hilfe" lead=Lead::Icon(IconName::Help) on_click=move |()| ui.show(crate::app::state::Place::Help) />
+                <Row headline="Diagnose" support=crate::diag::version() lead=Lead::Icon(IconName::Chart) on_click=move |()| ui.show(crate::app::state::Place::Diagnose) />
+            </ul>
         </div>
     }
 }

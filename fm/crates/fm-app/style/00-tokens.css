@@ -35,7 +35,7 @@
   --type-body-s: 400 0.75rem/1rem var(--font);
   --type-label-l: 600 0.875rem/1.25rem var(--font);
   --type-label: 600 0.75rem/1rem var(--font);
-  --type-label-s: 600 0.6875rem/1rem var(--font);
+  --type-label-s: 600 0.75rem/1rem var(--font);
 
   /* motion: springs (scripts/fm-springs.py). "Spatial" moves and reshapes things and may overshoot; "effects" fades and recolours and must not. */
   --spring-fast-spatial: linear(0, 0.045, 0.155, 0.302, 0.46, 0.614, 0.751, 0.865, 0.954, 1.019, 1.062, 1.085, 1.094, 1.093, 1.084, 1.07, 1.056, 1.041, 1.027, 1.016, 1.007, 1, 0.995, 0.992, 0.991, 0.991, 0.992, 0.993, 0.994, 0.996, 0.997, 0.998, 0.999, 1, 1, 1.001, 1);
@@ -86,4 +86,17 @@
 /* People who ask for less motion get none of the bounce: things still change, at once. */
 @media (prefers-reduced-motion: reduce) {
   :root { --move-fast: 1ms linear; --move: 1ms linear; --move-slow: 1ms linear; --fade-fast: 1ms linear; --fade: 1ms linear; --fade-slow: 1ms linear; }
+}
+
+/* the accent colour chosen in the settings (P1, as v5): only the primary family and its quiet containers follow the hue; the status
+   colours stay as they are (done is always green). Light first, dark after it. */
+:root[data-accent]:not([data-theme="dark"]) {
+  --primary: hsl(var(--ah) 80% 30%); --on-primary: #ffffff; --primary-container: hsl(var(--ah) 75% 88%); --on-primary-container: hsl(var(--ah) 85% 16%);
+  --inverse-primary: hsl(var(--ah) 65% 74%);
+  --secondary-container: hsl(var(--ah) 35% 88%); --on-secondary-container: hsl(var(--ah) 45% 16%);
+}
+:root[data-theme="dark"][data-accent] {
+  --primary: hsl(var(--ah) 65% 74%); --on-primary: hsl(var(--ah) 85% 13%); --primary-container: hsl(var(--ah) 75% 24%); --on-primary-container: hsl(var(--ah) 75% 88%);
+  --inverse-primary: hsl(var(--ah) 80% 30%);
+  --secondary-container: hsl(var(--ah) 25% 26%); --on-secondary-container: hsl(var(--ah) 35% 88%);
 }

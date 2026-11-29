@@ -1,11 +1,11 @@
-//! Inviting (Plan 064 P5, U8): which role, for which place, then a code to hand on: as a link (the share sheet of the phone) or as the
-//! code itself. Only the roles and places `fm_rights::may_grant` allows are offered; whether it holds is the directory's to decide. The open
-//! invitations are listed below, newest first, each to hand on again (while its code is known on this device) or to withdraw.
+//! Inviting (Plan 064 P5, design manifest §2, §3): the open invitations are a section of the team list; a new one is made in a window of
+//! its own (the plus of the team page): first the role, then where (only places the role fits, as a list), then the code in the same
+//! window, to share as a link or copy. Only what `fm_rights::may_grant` allows is offered; the directory decides.
 use crate::{
-    app::state::Ui,
+    app::state::{Place, Ui},
     core::Core,
     model::{search::fits, words},
-    screens::people::{ask, follow, gruppe_namer, scope_words},
+    screens::people::{ask, gruppe_namer, scope_words},
     ui::*,
 };
 use fm_protocol::{display_code, Invite, PeopleAsk, Person};
@@ -13,7 +13,7 @@ use fm_rights::{may_grant, Role, Scope};
 use leptos::prelude::*;
 
 /// The roles and places the person may invite to: every pair `may_grant` allows, by role.
-fn offers(core: Core) -> Vec<(Role, Vec<Scope>)> {
+pub fn offers(core: Core) -> Vec<(Role, Vec<Scope>)> {
     core.peek(|i| {
         let frame = i.device.aktion();
         let mut scopes = vec![Scope::Aktion { org: frame.org.clone(), aktion: frame.aktion.clone() }];
@@ -33,40 +33,21 @@ fn offers(core: Core) -> Vec<(Role, Vec<Scope>)> {
 }
 
 /// Hand an invitation on: the link (share sheet, or copied), or only the code (copied).
-fn hand_on(ui: Ui, code: &str, link: bool) {
+pub fn hand_on(ui: Ui, code: &str, link: bool) {
     let shown = display_code(code);
     let (text, title) = if link { (crate::platform::join_link(&shown), "Einladung zur Flyer Map".to_string()) } else { (shown, String::new()) };
     let copy_only = !link;
     crate::platform::share(text, title, move |how| match how.as_str() {
         "copied" => ui.note(if copy_only { "Code kopiert" } else { "Link kopiert" }),
         "shared" => {}
-        _ => ui.say("Ließ sich nicht teilen. Den Code kannst du auch abschreiben."),
+        _ => ui.say("Ließ sich nicht teilen."),
     });
 }
 
+/// The open invitations, as a section of the team list.
 #[component]
-pub fn Access(core: Core, ui: Ui) -> impl IntoView {
-    let list = RwSignal::new(Vec::<Person>::new());
-    let invites = RwSignal::new(Vec::<Invite>::new());
-    follow(core, list, invites);
-    let offers = StoredValue::new(offers(core));
+pub fn OpenInvites(core: Core, ui: Ui, list: RwSignal<Vec<Person>>, invites: RwSignal<Vec<Invite>>) -> impl IntoView {
     let namer = StoredValue::new_local(gruppe_namer(core));
-    let may = offers.with_value(|o| !o.is_empty());
-    // the role chosen, and the place for it; a member is what is asked for most
-    let role = RwSignal::new(offers.with_value(|o| o.iter().find(|(r, _)| *r == Role::Member).or(o.first()).map(|(r, _)| *r)).unwrap_or(Role::Member));
-    let place = RwSignal::new(0usize);
-    let places = Memo::new(move |_| {
-        let r = role.get();
-        offers.with_value(|o| o.iter().find(|(x, _)| *x == r).map(|(_, s)| s.clone()).unwrap_or_default())
-    });
-    // the invitation just made: its code is shown large until the next one
-    let fresh = RwSignal::new(None::<Invite>);
-    let make = move |()| {
-        let Some(scope) = places.with_untracked(|p| p.get(place.get_untracked()).cloned()) else { return };
-        let before: Vec<String> = invites.with_untracked(|l| l.iter().map(|i| i.id.clone()).collect());
-        ask(core, ui, list, invites, PeopleAsk::Invite { role: role.get_untracked(), scope }, "");
-        fresh.set(invites.with_untracked(|l| l.iter().find(|i| !before.contains(&i.id) && !i.code.is_empty()).cloned()));
-    };
     let shown = move || {
         let q = ui.filter.get();
         let mut v: Vec<Invite> =
@@ -74,74 +55,8 @@ pub fn Access(core: Core, ui: Ui) -> impl IntoView {
         v.sort_by_key(|i| std::cmp::Reverse(i.not_after));
         v
     };
+    let offset = -(js_sys::Date::new_0().get_timezone_offset() as i64);
     view! {
-        <Show when=move || may fallback=|| view! { <Banner icon=IconName::Lock text="Einladen dürfen Leitung und Gruppenleitung." kind=BannerKind::Quiet /> }>
-            <section class="card stack invite-card" aria-label="Jemanden einladen">
-                <h3 class="title">"Jemanden einladen"</h3>
-                <p class="body muted">"Wer den Code bekommt, tritt mit dieser Rolle bei. Ein Code gilt eine Woche."</p>
-                <ul class="list invite-roles" role="radiogroup" aria-label="Rolle">
-                    {offers
-                        .get_value()
-                        .into_iter()
-                        .map(|(r, _)| {
-                            let chosen = move || role.get() == r;
-                            view! {
-                                <li>
-                                    <button
-                                        type="button"
-                                        class="list-item two state invite-role"
-                                        role="radio"
-                                        aria-checked=move || chosen().to_string()
-                                        on:click=move |_| {
-                                            role.set(r);
-                                            place.set(0);
-                                        }
-                                    >
-                                        <span class="radio-dot" aria-hidden="true"></span>
-                                        <span class="list-text">
-                                            <span class="list-headline">{words::role(r)}</span>
-                                            <span class="list-support">{words::role_does(r)}</span>
-                                        </span>
-                                    </button>
-                                </li>
-                            }
-                        })
-                        .collect_view()}
-                </ul>
-                <Show when=move || places.with(|p| p.len() > 1)>
-                    <div class="stack tight">
-                        <span class="label">"Für"</span>
-                        <div class="chips" role="radiogroup" aria-label="Für">
-                            {move || places
-                                .get()
-                                .into_iter()
-                                .enumerate()
-                                .map(|(n, s)| {
-                                    let label = namer.with_value(|f| scope_words(&s, f));
-                                    view! { <Chip label=label selected=Signal::derive(move || place.get() == n) on_click=move |()| place.set(n) /> }
-                                })
-                                .collect_view()}
-                        </div>
-                    </div>
-                </Show>
-                <Button label="Code erzeugen" tone=Tone::Filled icon=IconName::Plus on_click=make />
-            </section>
-            {move || fresh.get().map(|inv| {
-                let (c1, c2) = (inv.code.clone(), inv.code.clone());
-                let what = format!("{} · {}", words::role(inv.role), namer.with_value(|f| scope_words(&inv.scope, f)));
-                view! {
-                    <section class="card primary stack invite-fresh" aria-label="Neue Einladung">
-                        <span class="label">{what}</span>
-                        <p class="invite-code code-text" aria-label="Einladungscode">{display_code(&inv.code)}</p>
-                        <p class="body-s">"Der Code ist nur jetzt zu sehen. Gib ihn weiter oder teile den Link."</p>
-                        <ButtonGroup>
-                            <Button label="Link teilen" tone=Tone::Filled icon=IconName::Link on_click=move |()| hand_on(ui, &c1, true) />
-                            <Button label="Code kopieren" tone=Tone::Tonal icon=IconName::Clipboard on_click=move |()| hand_on(ui, &c2, false) />
-                        </ButtonGroup>
-                    </section>
-                }
-            })}
-        </Show>
         <Show when=move || !invites.with(Vec::is_empty)>
             <h3 class="list-heading">"Offene Einladungen"</h3>
         </Show>
@@ -150,26 +65,20 @@ pub fn Access(core: Core, ui: Ui) -> impl IntoView {
                 {
                     let id = invite.id.clone();
                     let code = invite.code.clone();
-                    let offset = -(js_sys::Date::new_0().get_timezone_offset() as i64);
-                    let what = format!("{} · bis {}", namer.with_value(|f| scope_words(&invite.scope, f)), crate::model::overview::date(invite.not_after, offset));
+                    let support = format!("{} · bis {}", namer.with_value(|f| scope_words(&invite.scope, f)), crate::model::overview::date(invite.not_after, offset));
                     view! {
                         <li class="list-item two">
                             <span class="list-lead primary"><Icon name=IconName::Link /></span>
                             <span class="list-text">
                                 <span class="list-headline">{words::role(invite.role)}</span>
-                                <span class="list-support">{what}</span>
+                                <span class="list-support">{support}</span>
                             </span>
                             <span class="list-trail">
                                 {(!code.is_empty()).then(|| {
                                     let code = code.clone();
                                     view! { <IconButton icon=IconName::Send label="Einladung teilen" on_click=move |()| hand_on(ui, &code, true) /> }
                                 })}
-                                <IconButton icon=IconName::Trash label="Einladung zurückziehen" on_click=move |()| {
-                                    if fresh.with_untracked(|f| f.as_ref().is_some_and(|f| f.id == id)) {
-                                        fresh.set(None);
-                                    }
-                                    ask(core, ui, list, invites, PeopleAsk::Withdraw { id: id.clone() }, "Zurückgezogen")
-                                } />
+                                <IconButton icon=IconName::Trash label="Einladung zurückziehen" on_click=move |()| ask(core, ui, list, invites, PeopleAsk::Withdraw { id: id.clone() }, "Zurückgezogen") />
                             </span>
                         </li>
                     }
@@ -177,4 +86,105 @@ pub fn Access(core: Core, ui: Ui) -> impl IntoView {
             </For>
         </ul>
     }
+}
+
+/// A choice as a full row of a list: a round mark, the words, maybe a second line.
+fn radio_row(label: String, support: Option<String>, chosen: Signal<bool>, pick: impl Fn() + 'static) -> impl IntoView {
+    let two = support.is_some();
+    view! {
+        <li>
+            <button type="button" class="list-item state pick-row" class:two=two role="radio" aria-checked=move || chosen.get().to_string() on:click=move |_| pick()>
+                <span class="radio-dot" aria-hidden="true"></span>
+                <span class="list-text">
+                    <span class="list-headline">{label}</span>
+                    {support.map(|s| view! { <span class="list-support">{s}</span> })}
+                </span>
+            </button>
+        </li>
+    }
+}
+
+/// The window to invite someone (`Place::Invite`).
+#[component]
+pub fn InviteSheet(core: Core, ui: Ui) -> impl IntoView {
+    let offers = StoredValue::new(offers(core));
+    let namer = StoredValue::new_local(gruppe_namer(core));
+    let role = RwSignal::new(offers.with_value(|o| o.iter().find(|(r, _)| *r == Role::Member).or(o.first()).map(|(r, _)| *r)).unwrap_or(Role::Member));
+    let place = RwSignal::new(0usize);
+    let places = Memo::new(move |_| {
+        let r = role.get();
+        offers.with_value(|o| o.iter().find(|(x, _)| *x == r).map(|(_, s)| s.clone()).unwrap_or_default())
+    });
+    let find = RwSignal::new(String::new());
+    let made = RwSignal::new(None::<Invite>);
+    let (list, invites) = (RwSignal::new(Vec::<Person>::new()), RwSignal::new(Vec::<Invite>::new()));
+    if let Ok(p) = core.people(PeopleAsk::List) {
+        invites.set(p.invites);
+    }
+    let make = move |()| {
+        let Some(scope) = places.with_untracked(|p| p.get(place.get_untracked()).cloned()) else { return };
+        let before: Vec<String> = invites.with_untracked(|l| l.iter().map(|i| i.id.clone()).collect());
+        ask(core, ui, list, invites, PeopleAsk::Invite { role: role.get_untracked(), scope }, "");
+        made.set(invites.with_untracked(|l| l.iter().find(|i| !before.contains(&i.id) && !i.code.is_empty()).cloned()));
+    };
+    view! {
+        {move || match made.get() {
+            Some(inv) => {
+                let (c1, c2) = (inv.code.clone(), inv.code.clone());
+                let what = format!("{} · {}", words::role(inv.role), namer.with_value(|f| scope_words(&inv.scope, f)));
+                view! {
+                    <div class="stack invite-made">
+                        <span class="label">{what}</span>
+                        <p class="invite-code code-text" aria-label="Einladungscode">{display_code(&inv.code)}</p>
+                        <div class="button-row">
+                            <Button label="Link teilen" tone=Tone::Filled icon=IconName::Link on_click=move |()| hand_on(ui, &c1, true) />
+                            <Button label="Code kopieren" tone=Tone::Tonal icon=IconName::Clipboard on_click=move |()| hand_on(ui, &c2, false) />
+                        </div>
+                        <Button label="Fertig" tone=Tone::Text on_click=move |()| ui.close() />
+                    </div>
+                }
+                .into_any()
+            }
+            None => view! {
+                <div class="stack">
+                    <h3 class="list-heading">"Rolle"</h3>
+                    <ul class="list" role="radiogroup" aria-label="Rolle">
+                        {offers
+                            .get_value()
+                            .into_iter()
+                            .map(|(r, _)| radio_row(words::role(r).to_string(), Some(words::role_does(r).to_string()), Signal::derive(move || role.get() == r), move || {
+                                role.set(r);
+                                place.set(0);
+                            }))
+                            .collect_view()}
+                    </ul>
+                    <Show when=move || places.with(|p| p.len() > 1)>
+                        <h3 class="list-heading">"Für"</h3>
+                        <Show when=move || places.with(|p| p.len() >= 8)>
+                            <div class="searchbar small">
+                                <Icon name=IconName::Search />
+                                <input type="search" placeholder="Gruppe suchen" aria-label="Gruppe suchen" prop:value=move || find.get() on:input=move |e| find.set(event_target_value(&e)) />
+                            </div>
+                        </Show>
+                        <ul class="list" role="radiogroup" aria-label="Für">
+                            {move || places
+                                .get()
+                                .into_iter()
+                                .enumerate()
+                                .filter(|(_, s)| namer.with_value(|f| fits(&scope_words(s, f), &find.get())))
+                                .map(|(n, s)| radio_row(namer.with_value(|f| scope_words(&s, f)), None, Signal::derive(move || place.get() == n), move || place.set(n)))
+                                .collect_view()}
+                        </ul>
+                    </Show>
+                    <Button label="Code erstellen" tone=Tone::Filled size=Size::M block=true icon=IconName::Plus on_click=make />
+                </div>
+            }
+            .into_any(),
+        }}
+    }
+}
+
+/// Open the window to invite someone, over the team page.
+pub fn open(ui: Ui) {
+    ui.show(Place::Invite);
 }

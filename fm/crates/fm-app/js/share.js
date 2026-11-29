@@ -13,3 +13,8 @@ export function codeFromLink() {
   history.replaceState(null, '', location.pathname + location.search);
   return m[1];
 }
+
+// Copy text (the diagnostics report): true when it worked.
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}

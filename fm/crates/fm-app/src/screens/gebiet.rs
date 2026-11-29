@@ -152,11 +152,11 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                         <Progress value=s.progress.percent() label="Fortschritt" meter=meter thick=true />
                         <span class="title tabular">{format!("{} %", s.progress.percent())}</span>
                     </div>
-                    <div class="chips">
-                        <Chip label=format!("{} erledigt", s.progress.done) icon=IconName::Check />
-                        <Chip label=format!("{} später", s.progress.later) icon=IconName::Later />
-                        <Chip label=format!("{} geht nicht", s.progress.nope) icon=IconName::Blocked />
-                        <Chip label=format!("{} offen", s.progress.open()) icon=IconName::Open />
+                    <div class="stats four" data-row="" role="list">
+                        <div class="stat done" role="listitem"><span class="stat-n">{s.progress.done}</span><span class="stat-l">"erledigt"</span></div>
+                        <div class="stat later" role="listitem"><span class="stat-n">{s.progress.later}</span><span class="stat-l">"später"</span></div>
+                        <div class="stat nope" role="listitem"><span class="stat-n">{s.progress.nope}</span><span class="stat-l">"geht nicht"</span></div>
+                        <div class="stat" role="listitem"><span class="stat-n">{s.progress.open()}</span><span class="stat-l">"offen"</span></div>
                     </div>
                     {s.run.clone().map(|(id, started, persons, houses, _)| {
                         let id2 = id.clone();

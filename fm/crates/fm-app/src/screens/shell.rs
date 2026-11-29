@@ -47,12 +47,21 @@ fn title(core: Core, place: &Place) -> String {
             .unwrap_or_else(|| "Lauf".into()),
         Place::Settings => "Einstellungen".into(),
         Place::Help => "Hilfe".into(),
+        Place::Diagnose => "Diagnose".into(),
+        Place::Invite => "Einladen".into(),
         Place::SaveDrawing => "Neues Gebiet".into(),
     }
 }
 
 #[component]
 pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
+    // the screen stays on while marking, as long as that is wanted (P1, as v5)
+    Effect::new(move |_| crate::platform::keep_awake(ui.awake.get() && ui.working.with(Option::is_some)));
+    // diagnose mode (`?diag=1` or kept on): the readout on the map, and with `?diag=1` the panel once at the start (as v5)
+    let diag_mode = crate::diag::mode();
+    if web_sys::window().and_then(|w| w.location().search().ok()).is_some_and(|s| s.contains("diag=1")) {
+        ui.show(Place::Diagnose);
+    }
     // the device's clock: it sends on its beat, and the try-out server stores on its own
     let pulse = set_interval_with_handle(move || core.pulse(), std::time::Duration::from_millis(250)).ok();
     on_cleanup(move || {
@@ -192,7 +201,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 </Show>
             </Show>
             <TopBar core=core ui=ui />
-            <Rail ui=ui />
+            <Rail core=core ui=ui />
             {move || {
                 if ui.drawing.with(Option::is_some) {
                     view! { <DrawBench ui=ui /> }.into_any()
@@ -227,12 +236,14 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 Place::House(g, k) => view! { <HouseSheet core=core ui=ui gebiet=g key=k /> }.into_any(),
                 Place::Settings => view! { <Settings core=core ui=ui /> }.into_any(),
                 Place::Help => view! { <Help /> }.into_any(),
+                Place::Diagnose => view! { <crate::screens::diag::Diagnose core=core ui=ui /> }.into_any(),
+                Place::Invite => view! { <crate::screens::access::InviteSheet core=core ui=ui /> }.into_any(),
                 Place::SaveDrawing => view! { <SaveDrawing core=core ui=ui /> }.into_any(),
                 Place::StartLauf { gebiet, then_mark } => view! { <StartLauf core=core ui=ui gebiet=gebiet then_mark=then_mark /> }.into_any(),
             };
             let back = match place {
                 Place::StartLauf { gebiet, then_mark: false } => Some(Callback::new(move |()| ui.show(Place::Gebiet(gebiet.clone())))),
-                Place::Help => Some(Callback::new(move |()| ui.show(Place::Settings))),
+                Place::Help | Place::Diagnose => Some(Callback::new(move |()| ui.show(Place::Settings))),
                 _ => None,
             };
             match back {
@@ -242,5 +253,6 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
         }}
         <Snackbar snack=ui.snack />
         <Note noted=ui.noted />
+        {diag_mode.then(|| view! { <crate::screens::diag::Readout core=core ui=ui /> })}
     }
 }

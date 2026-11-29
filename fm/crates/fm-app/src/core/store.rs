@@ -101,7 +101,20 @@ fn write_base() {
     });
     let Some((key, stale_key, json, stale, cursor)) = what else { return };
     wasm_bindgen_futures::spawn_local(async move {
+        let started = crate::diag::now();
         let kept = supported() && put(&key, &json).await.is_ok();
+        fm_diag::observe("store.save.base_ms", crate::diag::now() - started);
+        fm_diag::observe("store.base.bytes", json.len() as f64);
+        if supported() && !kept {
+            fm_diag::count("store.save.failed", 1);
+            fm_diag::emit(
+                fm_diag::Level::Error,
+                "store",
+                Some("store.save.failed"),
+                "Kopie ließ sich nicht in IndexedDB speichern",
+                &[("bytes", json.len().into())],
+            );
+        }
         let Some(s) = local() else { return };
         if kept {
             // an older build kept the copy beside the outbox: that room is the outbox's again

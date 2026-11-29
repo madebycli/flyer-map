@@ -25,6 +25,35 @@ export function on(map, name, cb) {
   else map.on(name, () => cb());
 }
 
+/** For the diagnostics: what the map holds (layers, sources, loaded tiles must not grow with use), its version and zoom. */
+export function stats(map) {
+  const style = map.getStyle ? map.getStyle() : null;
+  let tiles = 0;
+  try {
+    for (const m of Object.values(map.style.tileManagers || map.style.sourceCaches || {})) {
+      const held = m._inViewTiles || m._tiles || {};
+      tiles += typeof held.getAllTiles === 'function' ? held.getAllTiles().length : held instanceof Map ? held.size : Object.keys(held._tiles || held).length;
+    }
+  } catch { tiles = -1; }
+  return { layers: style ? style.layers.length : 0, sources: style ? Object.keys(style.sources).length : 0, tiles, zoom: Math.round(map.getZoom() * 10) / 10, version: ml && ml.getVersion ? ml.getVersion() : '', loaded: map.isStyleLoaded() };
+}
+
+/** Map faults and lost graphics, for the diagnostics: cb(kind) with no details (they can hold addresses). */
+export function watchFaults(map, cb) {
+  map.on('error', () => cb('error'));
+  map.getCanvas().addEventListener('webglcontextlost', () => cb('context-lost'));
+  map.getCanvas().addEventListener('webglcontextrestored', () => cb('context-restored'));
+}
+
+/** The base map under ours on or off: every layer of a source that is not ours (ours start with "fm-"). */
+export function basemap(map, on) {
+  const style = map.getStyle();
+  if (!style) return;
+  for (const l of style.layers) {
+    if (l.source && !l.source.startsWith('fm-')) map.setLayoutProperty(l.id, 'visibility', on ? 'visible' : 'none');
+  }
+}
+
 export function setStyle(map, style) { map.setStyle(asStyle(style)); }
 /** A style comes as JSON, or as the address of one (the base map). */
 function asStyle(style) { return style.startsWith('http') ? style : JSON.parse(style); }

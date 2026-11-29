@@ -1,0 +1,45 @@
+//! The map for the diagnostics: how long the style took, faults and lost graphics (counted, never their text: it can hold addresses),
+//! and a probe of what it holds (layers, sources, tiles: they must not grow with use).
+use super::{bridge, view::with};
+use wasm_bindgen::{prelude::*, JsCast};
+
+pub fn faults(map: &bridge::MlMap, made: f64) {
+    let first = std::cell::Cell::new(true);
+    let loaded = Closure::<dyn FnMut()>::new(move || {
+        if first.replace(false) {
+            fm_diag::observe("map.style_ms", crate::diag::now() - made);
+        }
+        fm_diag::count("map.style.load", 1);
+    });
+    bridge::on(map, "style.load", loaded.as_ref().unchecked_ref());
+    loaded.forget();
+    let fault = Closure::<dyn FnMut(String)>::new(|kind: String| {
+        let (code, level, text) = match kind.as_str() {
+            "context-lost" => ("map.context_lost", fm_diag::Level::Warn, "Grafik vom Browser entzogen"),
+            "context-restored" => ("map.context_restored", fm_diag::Level::Info, "Grafik wiederhergestellt"),
+            _ => ("map.error", fm_diag::Level::Warn, "Fehler der Karte"),
+        };
+        fm_diag::count(code, 1);
+        fm_diag::emit(level, "map", Some(code), text, &[]);
+    });
+    bridge::watch_faults(map, fault.as_ref().unchecked_ref());
+    fault.forget();
+    crate::diag::with(|r| {
+        r.register_probe("map", || with(|h| bridge::stats(&h.map)).and_then(|v| serde_wasm(&v)).unwrap_or_default());
+    });
+}
+
+fn serde_wasm(v: &JsValue) -> Option<serde_json::Value> {
+    let text = js_sys::JSON::stringify(v).ok()?.as_string()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// The street map under ours, on request (P1): again whenever the style was put on anew.
+pub fn basemap(ui: crate::app::state::Ui, epoch: leptos::prelude::RwSignal<u32>) {
+    use leptos::prelude::*;
+    Effect::new(move |_| {
+        epoch.track();
+        let on = ui.basemap.get();
+        with(|h| bridge::basemap(&h.map, on));
+    });
+}

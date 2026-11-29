@@ -114,7 +114,8 @@ Stand 2026-11-29 (Schritt 1 gebaut, zum Testen):
   (`judge::may_join`: Lauf läuft, man darf im Gebiet markieren, ein geschlossener Lauf gehört nur dem, der ihn geöffnet hat); der Server
   gibt nur weiter, was sie erlaubt, und leert einen beendeten Lauf. Vorher sandte die App ihren Lauf nie, und der Server nahm jeden an.
   Offen aus U5: Nachtragen in einen beendeten Lauf (D1), Gruppenlink eines Laufs (P6).
-- N6 gebaut (Schritt 3): Kartenknöpfe nur Näher, Weiter weg, Mein Standort; der Kompass erscheint, sobald die Karte gedreht ist, und geht
+- N6 gebaut (Schritt 3), am 2026-11-29 auf Wunsch des Eigentümers ergänzt: „Alle Gebiete zeigen“ steht wieder als Knopf in der Säule.
+  Vorher: Kartenknöpfe nur Näher, Weiter weg, Mein Standort; der Kompass erscheint, sobald die Karte gedreht ist, und geht
   mit „Norden oben“ wieder; „Alle Gebiete zeigen“ ist nur noch ein Befehl der Suche.
 - N7 gebaut: ein Tipp auf eine leere Kartenstelle (kein Gebiet, kein Blatt offen, es wird nicht gearbeitet) blendet Leiste, Kartenknöpfe
   und Marker aus, der nächste Tipp oder Escape holt sie zurück, ein Tipp auf ein Gebiet ebenso. Beim Ziehen der Karte treten Kartenknöpfe
@@ -192,6 +193,23 @@ Stand 2026-11-29 (Schritt 4, zum Testen):
 - **P5/U8 (Teil)** Einladen: Rollen als Liste mit dem, was sie dürfen, „Für“ nur dort, wo die Rolle passt, der neue Code groß mit
   „Link teilen“ und „Code kopieren“, darunter die offenen Einladungen mit Ort (Gebiete und Gruppen mit Namen), bis wann, teilen und
   zurückziehen. Offen aus P5: Name an einer Einladung und Eigenschaften ändern (braucht eine Spalte im Verzeichnis und eine Regel).
+
+Stand 2026-11-29 (Schritt 5, zum Testen):
+- **Diagnose wie v5 (P1, Wunsch des Eigentümers: „Diagnose für alles“)**: `fm-diag` ist die v5-Crate `flyermap-diag` (Ringpuffer,
+  Zähler, Zeiten mit Median/95 %, Brotkrumen, Proben, Bericht, Schwärzen), als Ring-0-Crate übernommen wie in Plan 062 §6 vorgesehen.
+  Die App meldet: Start, Abgleich (jede Anweisung des Geräts, Live-Verbindung auf/zu mit Code, Nachrichten und Größe, abgelehnte
+  Änderungen mit Grund-Art), Speichern (IndexedDB-Zeiten, Fehler), Netz (jede Route als Vorlage ohne Ids: Anzahl, Status, Zeit, Größe;
+  Fehlschläge), Straßen-Engine (Gebiet öffnen: Zeit, Stücke, Bytes, Häuser, Straßen; Stück ableiten: Zeit und Größen), Markieren (Zeit
+  bis zur Farbe, Anzahl, Werkzeug, Rückgängig, Ablehnungen), Karte (Stil-Ladezeit, Fehler, Grafikverlust, Ebenen/Quellen/Kacheln,
+  Bilder pro Sekunde und langsamstes Bild nur solange jemand hinsieht, lange Aufgaben), unbehandelte Fehler (Art und Ort, Text nur als
+  bekannter technischer Anfang). Das Blatt „Diagnose“ (Einstellungen) zeigt zuerst Befunde in Worten, dann Engine, Sync, Netz, Karte,
+  Markieren (mit den letzten Schritten), Log (Stufe, Bereich, Suche, aufklappbar, vorige Sitzung). „Bericht kopieren“/„Herunterladen“
+  (JSON). Diagnose-Modus (`?diag=1` oder Schalter): ausführliches Log und eine Anzeige „60 fps · sync ✓ · 0✕ 0!“ auf der Karte.
+  Geprüft: der Bericht enthält nach einem Fehler mit Name, Koordinaten und Adresse im Text nichts davon.
+- **P1** Einstellungen: Akzentfarbe (sieben Farben und eine eigene; nur die Primärfarben folgen, die Status-Farben bleiben),
+  Bildschirm anlassen beim Markieren (Wake Lock, nach dem Zurückkehren neu angefragt), Straßenkarte ein/aus (echte Aktion), „Jetzt
+  abgleichen“ (echte Aktion), App- und Protokollversion. Ungeprüft im Browser: Straßenkarte aus (die Probe-Aktion hat keine Grundkarte,
+  workerd lädt keine).
 
 ## S: Später, nicht in 8
 

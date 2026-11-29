@@ -62,10 +62,10 @@ pub fn role(role: Role) -> &'static str {
 pub fn role_does(role: Role) -> &'static str {
     match role {
         Role::Owner => "Alles, auch die Sicherheit der Organisation",
-        Role::Admin => "Alles in der Aktion: Gebiete, Gruppen, Läufe, Team",
-        Role::Lead => "Führt eine Gruppe: Gebiete zeichnen, Läufe, Mitglieder einladen",
+        Role::Admin => "Alles in der Aktion",
+        Role::Lead => "Führt eine Gruppe, lädt Mitglieder ein",
         Role::Member => "Verteilt und startet Läufe",
-        Role::Helper => "Holt ab: übernimmt Abholgebiete",
+        Role::Helper => "Übernimmt Abholgebiete",
         Role::Viewer => "Sieht nur, wie weit es ist",
     }
 }

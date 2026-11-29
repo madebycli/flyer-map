@@ -14,6 +14,7 @@ fm-app 2
 fm-derive 2
 fm-directory 1
 fm-area 0
+fm-diag 0
 fm-engine 1
 fm-pack 1
 fm-identity 1

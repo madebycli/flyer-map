@@ -68,8 +68,16 @@ pub fn stop_working(core: Core, ui: Ui) {
 /// Set keys of the Gebiet being worked in, remember the step, and say it.
 pub(crate) fn apply(core: Core, ui: Ui, gebiet: &GebietId, keys: &[Key], toggle: bool) {
     let paint = ui.paint.get_untracked();
+    let started = crate::diag::now();
     let Some(change) = core.peek(|i| tools::change(gebiet, keys, paint, toggle, |k| i.device.status(gebiet, k))).flatten() else { return };
-    match core.mark(gebiet, &change.keys, change.status) {
+    let marked = core.mark(gebiet, &change.keys, change.status);
+    // how long from the finger to the colour (the device's part), how many, with which tool
+    let tool = format!("{:?}", ui.tool.get_untracked()).to_lowercase();
+    fm_diag::observe("marking.apply_ms", crate::diag::now() - started);
+    fm_diag::observe("marking.keys", change.keys.len() as f64);
+    fm_diag::count(&format!("marking.{tool}"), 1);
+    fm_diag::breadcrumb(&format!("mark.{tool}"), Some(change.keys.len() as i64));
+    match marked {
         Ok(()) => {
             ui.undo.update(|u| {
                 u.push(change.undo);
@@ -84,12 +92,18 @@ pub(crate) fn apply(core: Core, ui: Ui, gebiet: &GebietId, keys: &[Key], toggle:
             }
             crate::platform::feedback(change.status);
         }
-        Err(reason) => ui.say(format!("Geht nicht: {}", crate::model::words::reason(&reason))),
+        Err(reason) => {
+            fm_diag::count("marking.refused", 1);
+            fm_diag::emit(fm_diag::Level::Warn, "marking", Some("marking.refused"), "Markieren abgelehnt", &[("keys", change.keys.len().into())]);
+            ui.say(format!("Geht nicht: {}", crate::model::words::reason(&reason)))
+        }
     }
 }
 
 pub fn undo(core: Core, ui: Ui) {
     let Some(step) = ui.undo.try_update(Vec::pop).flatten() else { return };
+    fm_diag::count("marking.undo", 1);
+    fm_diag::breadcrumb("undo", Some(step.before.len() as i64));
     for (status, keys) in tools::undo_groups(&step) {
         if let Err(reason) = core.mark(&step.gebiet, &keys, status) {
             ui.say(format!("Geht nicht: {}", crate::model::words::reason(&reason)));

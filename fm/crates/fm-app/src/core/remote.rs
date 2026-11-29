@@ -114,14 +114,37 @@ impl Remote {
             wasm_bindgen_futures::spawn_local(async move { core.feed(|inner, at| inner.device.disconnected(at)) });
             return;
         };
-        let on_open = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| core.feed(|inner, _| inner.device.connected()));
+        let opening = crate::diag::now();
+        let on_open = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            fm_diag::count("sync.live.open", 1);
+            fm_diag::observe("sync.live.open_ms", crate::diag::now() - opening);
+            fm_diag::emit(fm_diag::Level::Info, "sync", None, "Live-Verbindung offen", &[]);
+            core.feed(|inner, _| inner.device.connected())
+        });
         let on_message = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
             let Some(text) = e.dyn_ref::<MessageEvent>().and_then(|m| m.data().as_string()) else { return };
-            if let Ok(frame) = serde_json::from_str::<ServerFrame>(&text) {
-                core.feed(move |inner, at| inner.device.frame(frame.msg, at));
+            fm_diag::count("sync.live.frames", 1);
+            fm_diag::observe("sync.live.frame.bytes", text.len() as f64);
+            match serde_json::from_str::<ServerFrame>(&text) {
+                Ok(frame) => core.feed(move |inner, at| inner.device.frame(frame.msg, at)),
+                Err(_) => {
+                    fm_diag::count("sync.live.unreadable", 1);
+                    fm_diag::emit(
+                        fm_diag::Level::Warn,
+                        "sync",
+                        Some("sync.live.unreadable"),
+                        "Nachricht des Servers unlesbar",
+                        &[("bytes", text.len().into())],
+                    );
+                }
             }
         });
-        let on_close = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| core.feed(|inner, at| inner.device.disconnected(at)));
+        let on_close = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
+            let code = e.dyn_ref::<web_sys::CloseEvent>().map_or(0, web_sys::CloseEvent::code);
+            fm_diag::count("sync.live.closed", 1);
+            fm_diag::emit(fm_diag::Level::Warn, "sync", Some("sync.live.closed"), "Live-Verbindung getrennt", &[("code", u32::from(code).into())]);
+            core.feed(|inner, at| inner.device.disconnected(at))
+        });
         ws.set_onopen(Some(on_open.as_ref().unchecked_ref()));
         ws.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
         ws.set_onclose(Some(on_close.as_ref().unchecked_ref()));

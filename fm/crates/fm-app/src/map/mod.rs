@@ -5,5 +5,6 @@ pub mod layers;
 mod paint;
 mod strokes;
 mod view;
+mod watch;
 
 pub use view::{view_scale, MapView};

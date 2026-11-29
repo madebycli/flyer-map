@@ -10,8 +10,7 @@ pub fn tab_name(tab: StudioTab) -> &'static str {
     match tab {
         StudioTab::Gebiete => "Gebiete",
         StudioTab::Laeufe => "Läufe",
-        StudioTab::Personen => "Personen",
-        StudioTab::Zugaenge => "Einladungen",
+        StudioTab::Personen => "Team",
     }
 }
 
@@ -20,7 +19,6 @@ pub fn tab_icon(tab: StudioTab) -> IconName {
         StudioTab::Gebiete => IconName::MapPin,
         StudioTab::Laeufe => IconName::Flag,
         StudioTab::Personen => IconName::Users,
-        StudioTab::Zugaenge => IconName::Shield,
     }
 }
 
@@ -60,8 +58,8 @@ pub fn NavRail(ui: Ui) -> impl IntoView {
             {item(StudioTab::Gebiete)}
             {item(StudioTab::Laeufe)}
             {item(StudioTab::Personen)}
-            {item(StudioTab::Zugaenge)}
             <span class="grow"></span>
+            <NavItem icon=IconName::Chart label="Diagnose" on=Signal::derive(move || ui.place.get() == Some(Place::Diagnose)) on_click=move |()| ui.show(Place::Diagnose) />
             <NavItem icon=IconName::Help label="Hilfe" on=Signal::derive(move || ui.place.get() == Some(Place::Help)) on_click=move |()| ui.show(Place::Help) />
             <NavItem icon=IconName::Settings label="Einstellungen" on=Signal::derive(move || ui.place.get() == Some(Place::Settings)) on_click=move |()| ui.show(Place::Settings) />
         </nav>

@@ -23,8 +23,16 @@ use leptos::prelude::*;
 #[component]
 pub fn Section(core: Core, ui: Ui) -> impl IntoView {
     let phone = Signal::derive(move || ui.form.get() == Form::Phone);
-    let team = Signal::derive(move || matches!(ui.studio_tab.get(), StudioTab::Personen | StudioTab::Zugaenge));
-    let title = Signal::derive(move || if phone.get() && team.get() { "Team" } else { tab_name(ui.studio_tab.get()) });
+    let title = Signal::derive(move || tab_name(ui.studio_tab.get()));
+    // what the page makes new is a plus in its head; it opens a window (design manifest §3)
+    let may_invite = Memo::new(move |_| !crate::screens::access::offers(core).is_empty());
+    let plus = move || {
+        view! {
+            <Show when=move || ui.studio_tab.get() == StudioTab::Personen && may_invite.get()>
+                <IconButton icon=IconName::Plus label="Einladen" tone=Tone::Tonal on_click=move |()| crate::screens::access::open(ui) />
+            </Show>
+        }
+    };
     let back = move || {
         ui.filter.set(String::new());
         ui.studio.set(false);
@@ -60,6 +68,7 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
                 view! {
                     <header class="section-head">
                         <h2 class="headline grow">{move || title.get()}</h2>
+                        {plus()}
                         <IconButton icon=IconName::Close label="Liste schließen" on_click=move |()| back() />
                     </header>
                     <div class="section-filter">
@@ -75,17 +84,9 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
                 <IconButton icon=IconName::Back label="Zur Karte" on_click=move |()| back() />
                 {field()}
             </div>
-            <h2 class="headline page-title">{move || title.get()}</h2>
-        </Show>
-        <Show when=move || phone.get() && team.get()>
-            <div class="section-choice">
-                <Choice
-                    label="Team"
-                    tonal=true
-                    options=vec![(StudioTab::Personen, "Personen", Some(IconName::Users)), (StudioTab::Zugaenge, "Einladungen", Some(IconName::Link))]
-                    value=ui.studio_tab
-                    on_change=move |t| ui.studio_tab.set(t)
-                />
+            <div class="page-head">
+                <h2 class="headline page-title grow">{move || title.get()}</h2>
+                {plus()}
             </div>
         </Show>
         <div class="studio-body">
@@ -93,7 +94,6 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
                 StudioTab::Gebiete => view! { <Gebiete core=core ui=ui /> }.into_any(),
                 StudioTab::Laeufe => view! { <Laeufe core=core ui=ui /> }.into_any(),
                 StudioTab::Personen => view! { <People core=core ui=ui /> }.into_any(),
-                StudioTab::Zugaenge => view! { <crate::screens::access::Access core=core ui=ui /> }.into_any(),
             }}
         </div>
     }

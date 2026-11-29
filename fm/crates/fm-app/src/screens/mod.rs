@@ -2,6 +2,7 @@
 pub mod access;
 pub mod bench;
 pub mod controls;
+pub mod diag;
 pub mod forms;
 pub mod gallery;
 pub mod gallery_overlays;

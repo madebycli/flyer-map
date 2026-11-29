@@ -90,7 +90,10 @@ pub fn run_cmd(core: Core, ui: Ui, cmd: Cmd) {
             ui.drawing.set(Some(Vec::new()));
         }
         Cmd::Studio => open_studio(ui, StudioTab::Gebiete),
-        Cmd::People => open_studio(ui, StudioTab::Zugaenge),
+        Cmd::People => {
+            open_studio(ui, StudioTab::Personen);
+            crate::screens::access::open(ui);
+        }
         Cmd::Settings => ui.show(Place::Settings),
         Cmd::Help => ui.show(Place::Help),
         Cmd::Dark => ui.theme.set(Theme::Dark),

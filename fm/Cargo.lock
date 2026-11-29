@@ -593,6 +593,7 @@ version = "0.1.0"
 dependencies = [
  "fm-area",
  "fm-client",
+ "fm-diag",
  "fm-domain",
  "fm-field",
  "fm-local",
@@ -634,6 +635,15 @@ dependencies = [
  "fm-maps",
  "serde_json",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "fm-diag"
+version = "0.1.0"
+dependencies = [
+ "regex-lite",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1794,6 +1804,12 @@ dependencies = [
  "memchr",
  "regex-syntax",
 ]
+
+[[package]]
+name = "regex-lite"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "regex-syntax"

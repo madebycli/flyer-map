@@ -59,7 +59,6 @@ pub enum StudioTab {
     Gebiete,
     Laeufe,
     Personen,
-    Zugaenge,
 }
 
 /// The sheet that is open.
@@ -71,6 +70,10 @@ pub enum Place {
     House(GebietId, Key),
     Settings,
     Help,
+    /// What the app knows about itself (Plan 064 P1, as v5).
+    Diagnose,
+    /// Invite someone: role, place, then the code (P5; a window of its own, design manifest §3).
+    Invite,
     /// Name and Gruppe of a Gebiet just drawn.
     SaveDrawing,
     /// Start a Lauf in a Gebiet; `then_mark`: and go marking in it at once, out with it (the marker button, Plan 064 N5).
@@ -157,6 +160,10 @@ pub struct Ui {
     pub form: RwSignal<Form>,
     /// The bar for working sits under the left thumb instead of the right one.
     pub left_hand: RwSignal<bool>,
+    /// The street map under the Gebiete is shown (P1).
+    pub basemap: RwSignal<bool>,
+    /// The screen stays on while marking (P1).
+    pub awake: RwSignal<bool>,
     pub search: RwSignal<String>,
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
@@ -201,6 +208,8 @@ impl Ui {
             wide: RwSignal::new(false),
             form: RwSignal::new(Form::Phone),
             left_hand: RwSignal::new(crate::platform::kept("fm-hand").as_deref() == Some("left")),
+            basemap: RwSignal::new(crate::platform::basemap_wanted()),
+            awake: RwSignal::new(crate::platform::awake_wanted()),
             search: RwSignal::new(String::new()),
             searching: RwSignal::new(false),
             camera: RwSignal::new(None),
@@ -245,10 +254,14 @@ impl Ui {
     }
 
     pub fn show(self, place: Place) {
+        // the kind of place only (never which Gebiet or house), as a step of the report
+        let kind = format!("{place:?}");
+        fm_diag::breadcrumb(&format!("open.{}", kind.split(['(', ' ', '{']).next().unwrap_or("").to_lowercase()), None);
         self.place.set(Some(place));
     }
 
     pub fn close(self) {
+        fm_diag::breadcrumb("close", None);
         self.place.set(None);
         self.selected.set(None);
     }

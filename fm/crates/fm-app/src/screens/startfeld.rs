@@ -80,8 +80,22 @@ pub fn Startfeld(core: Core, ui: Ui, runs: Memo<Vec<Run>>) -> impl IntoView {
             <nav class="start-places" aria-label="Orte">
                 {place(StudioTab::Gebiete, tab_icon(StudioTab::Gebiete), tab_name(StudioTab::Gebiete))}
                 {place(StudioTab::Laeufe, tab_icon(StudioTab::Laeufe), tab_name(StudioTab::Laeufe))}
-                {place(StudioTab::Personen, tab_icon(StudioTab::Personen), "Team")}
-                <Show when=move || manage.get()>{place(StudioTab::Zugaenge, IconName::Link, "Einladen")}</Show>
+                {place(StudioTab::Personen, tab_icon(StudioTab::Personen), tab_name(StudioTab::Personen))}
+                <Show when=move || manage.get()>
+                    <button
+                        type="button"
+                        class="start-place state"
+                        on:click=move |_| {
+                            leave(ui);
+                            ui.close();
+                            open_studio(ui, StudioTab::Personen);
+                            crate::screens::access::open(ui);
+                        }
+                    >
+                        <span class="start-icon"><Icon name=IconName::Link /></span>
+                        <span class="start-label">"Einladen"</span>
+                    </button>
+                </Show>
             </nav>
             <Show when=move || !runs.with(Vec::is_empty)>
                 <h3 class="list-heading">"Gerade unterwegs"</h3>

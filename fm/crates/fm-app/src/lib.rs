@@ -2,6 +2,7 @@
 //! interface is a view: what may be done and what is true is decided in `fm-client` and `fm-domain`, never here.
 pub mod app;
 pub mod core;
+pub mod diag;
 pub mod map;
 pub mod model;
 pub mod platform;
@@ -14,6 +15,7 @@ use wasm_bindgen::prelude::*;
 #[component]
 fn App() -> impl IntoView {
     let core = core::Core::new();
+    diag::probes::register(core);
     let ui = app::state::Ui::new(ui::theme::stored());
     let width = platform::width_signal();
     Effect::new(move |_| {
@@ -70,8 +72,11 @@ fn crashed() {
 #[wasm_bindgen(start)]
 pub fn start() {
     // a fault names itself in the console instead of a bare "unreachable", and the person is told instead of left with a frozen screen
+    diag::install();
     std::panic::set_hook(Box::new(|info| {
         web_sys::console::error_1(&format!("Flyer Map: {info}").into());
+        // kept for the next page (the panel shows it under "Vorherige Sitzung")
+        diag::fault(&info.to_string());
         crashed();
     }));
     if window().location().search().is_ok_and(|s| s.contains("debug")) {
@@ -82,6 +87,7 @@ pub fn start() {
     }
     let gallery = window().location().search().is_ok_and(|s| s.contains("baukasten"));
     ui::theme::apply(ui::theme::stored());
+    ui::theme::apply_accent(ui::theme::stored_accent());
     if gallery {
         mount_to_body(|| view! { <screens::gallery::Gallery /> });
     } else {

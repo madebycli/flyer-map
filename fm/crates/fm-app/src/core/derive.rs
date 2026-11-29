@@ -16,6 +16,45 @@ extern "C" {
 /// pieces of a cell can be megabytes, the Gebiet a few dozen houses: the reading and cutting run on the background thread, only the
 /// small result comes back.
 pub async fn ground(named: &[(String, std::rc::Rc<Vec<u8>>)], ring: &[[f64; 2]]) -> Result<(fm_field::Field, String), ()> {
+    let started = crate::diag::now();
+    let bytes: usize = named.iter().map(|(_, b)| b.len()).sum();
+    let out = ground_in(named, ring).await;
+    let ms = crate::diag::now() - started;
+    match &out {
+        Ok((field, _)) => {
+            fm_diag::count("engine.ground", 1);
+            fm_diag::observe("engine.ground_ms", ms);
+            fm_diag::observe("engine.pieces.bytes", bytes as f64);
+            fm_diag::emit(
+                fm_diag::Level::Info,
+                "engine",
+                None,
+                "Gebiet geöffnet",
+                &[
+                    ("ms", ms.round().into()),
+                    ("pieces", named.len().into()),
+                    ("bytes", bytes.into()),
+                    ("houses", field.houses.len().into()),
+                    ("streets", field.streets.len().into()),
+                    ("worker", supported().into()),
+                ],
+            );
+        }
+        Err(()) => {
+            fm_diag::count("engine.ground.failed", 1);
+            fm_diag::emit(
+                fm_diag::Level::Error,
+                "engine",
+                Some("engine.ground.failed"),
+                "Gebiet ließ sich nicht öffnen",
+                &[("pieces", named.len().into()), ("bytes", bytes.into())],
+            );
+        }
+    }
+    out
+}
+
+async fn ground_in(named: &[(String, std::rc::Rc<Vec<u8>>)], ring: &[[f64; 2]]) -> Result<(fm_field::Field, String), ()> {
     if !supported() {
         let pieces: Vec<(&str, &[u8])> = named.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
         return fm_maps::ground(&pieces, ring).map_err(|_| ());
@@ -34,6 +73,37 @@ pub async fn ground(named: &[(String, std::rc::Rc<Vec<u8>>)], ring: &[[f64; 2]])
 
 /// The sealed bytes of the piece of `cell` and their name. `answer`: the bytes of the source's answer; `None` for the made-up source.
 pub async fn sealed(answer: Option<&[u8]>, cell: CellId) -> Result<(Vec<u8>, String), ()> {
+    let started = crate::diag::now();
+    let source = answer.map_or(0, <[u8]>::len);
+    let out = sealed_in(answer, cell).await;
+    let ms = crate::diag::now() - started;
+    match &out {
+        Ok((bytes, _)) => {
+            fm_diag::count("engine.derive", 1);
+            fm_diag::observe("engine.derive_ms", ms);
+            fm_diag::emit(
+                fm_diag::Level::Info,
+                "engine",
+                None,
+                "Kartenstück abgeleitet",
+                &[("ms", ms.round().into()), ("source_bytes", source.into()), ("piece_bytes", bytes.len().into())],
+            );
+        }
+        Err(()) => {
+            fm_diag::count("engine.derive.failed", 1);
+            fm_diag::emit(
+                fm_diag::Level::Error,
+                "engine",
+                Some("engine.derive.failed"),
+                "Kartenstück ließ sich nicht ableiten",
+                &[("source_bytes", source.into())],
+            );
+        }
+    }
+    out
+}
+
+async fn sealed_in(answer: Option<&[u8]>, cell: CellId) -> Result<(Vec<u8>, String), ()> {
     if !supported() {
         return here(answer, cell);
     }

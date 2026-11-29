@@ -48,6 +48,14 @@ pub struct Inner {
     next_beat: u64,
 }
 
+impl Inner {
+    /// For the diagnostics: Gebiete whose houses are held, being put together, unusable; houses and street pieces held.
+    pub fn grounds_held(&self) -> (usize, usize, usize, usize, usize) {
+        let (houses, streets) = self.grounds.values().fold((0, 0), |(h, s), (_, g)| (h + g.field.houses.len(), s + g.field.streets.len()));
+        (self.grounds.len(), self.grounding.len(), self.unusable.len(), houses, streets)
+    }
+}
+
 thread_local! {
     pub(super) static INNER: RefCell<Option<Inner>> = const { RefCell::new(None) };
 }

@@ -66,9 +66,74 @@ pub fn apply(theme: Theme) -> bool {
     dark
 }
 
+/// The accent colour (Plan 064 P1, as v5): a hue, or the green of Flyer Map. Kept on the device.
+pub const ACCENT_KEY: &str = "fm-accent";
+
+/// The hues offered (name, hue); the first is the green of Flyer Map itself.
+pub const ACCENTS: [(&str, Option<u16>); 6] =
+    [("Grün", None), ("Blau", Some(218)), ("Violett", Some(272)), ("Pink", Some(330)), ("Rot", Some(356)), ("Orange", Some(26))];
+
+pub fn stored_accent() -> Option<u16> {
+    window().local_storage().ok().flatten().and_then(|s| s.get_item(ACCENT_KEY).ok().flatten()).and_then(|v| v.parse::<u16>().ok()).filter(|h| *h < 360)
+}
+
+/// Put the accent on the root element (the tokens derive the colours from the hue) and keep it.
+pub fn apply_accent(hue: Option<u16>) {
+    if let Some(root) = document().document_element() {
+        match hue {
+            Some(h) => {
+                let _ = root.set_attribute("data-accent", "");
+                let _ = wasm_bindgen::JsCast::unchecked_ref::<web_sys::HtmlElement>(&root).style().set_property("--ah", &h.to_string());
+            }
+            None => {
+                let _ = root.remove_attribute("data-accent");
+            }
+        }
+    }
+    if let Ok(Some(store)) = window().local_storage() {
+        let _ = match hue {
+            Some(h) => store.set_item(ACCENT_KEY, &h.to_string()),
+            None => store.remove_item(ACCENT_KEY),
+        };
+    }
+}
+
+/// The hue of a colour written as `#rrggbb` (what a colour field gives).
+pub fn hue_of(hex: &str) -> Option<u16> {
+    let h = hex.strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    let c = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok().map(|v| f64::from(v) / 255.0);
+    let (r, g, b) = (c(0)?, c(2)?, c(4)?);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let d = max - min;
+    if d < 1e-9 {
+        return Some(0);
+    }
+    let hue = if max == r {
+        60.0 * ((g - b) / d).rem_euclid(6.0)
+    } else if max == g {
+        60.0 * ((b - r) / d + 2.0)
+    } else {
+        60.0 * ((r - g) / d + 4.0)
+    };
+    Some(hue.round() as u16 % 360)
+}
+
 #[cfg(test)]
 mod tests {
     use super::Theme;
+
+    #[test]
+    fn a_colour_field_gives_its_hue() {
+        assert_eq!(super::hue_of("#ff0000"), Some(0));
+        assert_eq!(super::hue_of("#00ff00"), Some(120));
+        assert_eq!(super::hue_of("#0000ff"), Some(240));
+        assert_eq!(super::hue_of("#808080"), Some(0));
+        assert_eq!(super::hue_of("#3366cc"), Some(220));
+        assert_eq!(super::hue_of("nope"), None);
+    }
 
     #[test]
     fn the_device_decides_only_when_asked() {
