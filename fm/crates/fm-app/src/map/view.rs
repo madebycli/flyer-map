@@ -235,17 +235,18 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     Effect::new(move |_| {
         epoch.track();
         let live = stroke.get();
+        // the lasso is filled, as in v5, on a canvas of its own (a map fill tears a loop that crosses itself, Plan 064 B2)
+        let lasso = ui.drawing.with(Option::is_none) && ui.tool.get() == crate::app::state::Tool::Lasso;
+        let flat: Vec<f64> = if lasso { live.iter().flat_map(|p| [p[0], p[1]]).collect() } else { Vec::new() };
         let data = match ui.drawing.get() {
             Some(points) => layers::ink(&points, true, true),
-            // a lasso is shown as its line, closed back to where it began: a loop that crosses itself would fill torn (Plan 064 B2)
-            None if ui.tool.get() == crate::app::state::Tool::Lasso && live.len() >= 3 => {
-                let mut ring = live.clone();
-                ring.push(live[0]);
-                layers::ink(&ring, false, false)
-            }
+            None if lasso => layers::ink(&[], false, false),
             None => layers::ink(&live, false, false),
         };
-        with(|h| bridge::set_data(&h.map, layers::INK, &data));
+        with(|h| {
+            bridge::set_data(&h.map, layers::INK, &data);
+            bridge::lasso_ink(&h.map, &flat);
+        });
     });
 
     // where the device is

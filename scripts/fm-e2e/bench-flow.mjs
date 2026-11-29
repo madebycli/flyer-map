@@ -202,9 +202,15 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   for (const [x, y] of loop.slice(1, 12)) await page.mouse.move(x, y);
   await page.waitForTimeout(250);
   ok(await page.locator('.bench.away').count() === 1, `${w}: the bench steps away while a finger draws`);
-  // the loop is drawn as its line: a loop that crosses itself must not fill torn (Plan 064 B2)
-  const ink = await page.evaluate(() => window.__fmMap.getSource('fm-ink').serialize().data.features.map((f) => f.geometry.type));
-  ok(ink.length > 0 && ink.every((t) => t === 'LineString'), `${w}: the lasso is a line, not a filled shape (${ink.join(',')})`);
+  // the loop is filled, as in v5, on a canvas of its own over the map (a map fill tears a loop that crosses itself, Plan 064 B2): inside
+  // the loop the canvas is tinted, the map's ink layer holds nothing
+  const ink = await page.evaluate(([x, y]) => {
+    const el = document.querySelector('.map canvas.fm-ink'); if (!el) return null;
+    const r = el.getBoundingClientRect(); const k = el.width / r.width;
+    const a = (px, py) => el.getContext('2d').getImageData(Math.round((px - r.x) * k), Math.round((py - r.y) * k), 1, 1).data[3];
+    return { inside: a(x, y), outside: a(x + 150, y + 150), layer: window.__fmMap.getSource('fm-ink').serialize().data.features.length };
+  }, [cx, cy + 35]);
+  ok(ink && ink.inside > 20 && ink.inside < 120 && ink.outside === 0 && ink.layer === 0, `${w}: the lasso is a see-through filled shape on its own canvas (${JSON.stringify(ink)})`);
   for (const [x, y] of loop.slice(12)) await page.mouse.move(x, y);
   await page.mouse.up();
   await page.waitForTimeout(150);

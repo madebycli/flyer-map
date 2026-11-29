@@ -38,6 +38,9 @@ extern "C" {
     #[wasm_bindgen(js_name = flyTo)]
     pub fn fly_to(map: &MlMap, lng: f64, lat: f64, zoom: f64);
     pub fn resize(map: &MlMap);
+    /// The lasso, filled, on a canvas over the map: `[lng, lat, ...]`, empty clears it.
+    #[wasm_bindgen(js_name = lassoInk)]
+    pub fn lasso_ink(map: &MlMap, lnglat: &[f64]);
     pub fn canvas(map: &MlMap) -> web_sys::HtmlElement;
     pub fn size(map: &MlMap) -> Float64Array;
 }

@@ -55,3 +55,35 @@ export function resize(map) { map.resize(); }
 export function canvas(map) { return map.getCanvasContainer(); }
 /** `[width, height]` of the map on screen (CSS pixels). */
 export function size(map) { const c = map.getContainer(); return new Float64Array([c.clientWidth, c.clientHeight]); }
+
+/**
+ * The lasso as it is drawn, filled (as in v5): on a canvas of its own in screen pixels over the map, not in a map layer, because a map fill
+ * cannot draw a loop that crosses itself (it came out torn and in layers, Plan 064 B2). Even-odd fill, the rule the houses are chosen by;
+ * the accent colour of the app (U10). `lnglat`: [lng, lat, lng, lat, ...]; empty clears it.
+ */
+export function lassoInk(map, lnglat) {
+  const box = map.getContainer();
+  let el = box.querySelector(':scope > canvas.fm-ink');
+  if (!lnglat.length && !el) return;
+  if (!el) {
+    el = document.createElement('canvas');
+    el.className = 'fm-ink';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:1';
+    box.appendChild(el);
+  }
+  const w = box.clientWidth, h = box.clientHeight, dpr = Math.min(devicePixelRatio || 1, 3);
+  if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(h * dpr); el.style.width = `${w}px`; el.style.height = `${h}px`; }
+  const g = el.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (lnglat.length < 4) return;
+  const pts = [];
+  for (let i = 0; i + 1 < lnglat.length; i += 2) pts.push(map.project([lnglat[i], lnglat[i + 1]]));
+  const color = getComputedStyle(box).getPropertyValue('--primary').trim() || '#006b56';
+  const path = () => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); };
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  if (pts.length >= 3) { path(); g.closePath(); g.globalAlpha = 0.2; g.fillStyle = color; g.fill('evenodd'); g.globalAlpha = 1; }
+  g.strokeStyle = color; g.lineWidth = 3;
+  path(); g.stroke();
+}

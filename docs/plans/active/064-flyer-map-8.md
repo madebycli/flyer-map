@@ -39,6 +39,10 @@ fehlende Andocken an Nachbarn.
   `connect`). Fertig, wenn ein neues Gebiet an ein bestehendes andockt (gemeinsame Kante, kein Überlappen) und nichts flackert.
 - **B2 Markierungen außerhalb des Gebiets.** Lasso und Wischen setzen auch Häuser, die nicht im Gebiet liegen, und manche doppelt. Fertig,
   wenn ein Werkzeug nur Häuser des Gebiets trifft, in dem gearbeitet wird, und jedes Haus einmal.
+  Stand 2026-11-29 (Wunsch des Eigentümers: gefüllte Fläche wie in v5): das Lasso wird wie in v5 auf einer eigenen Bildschirm-Ebene
+  gezeichnet, durchscheinend gefüllt (20 %) nach der Gerade-Ungerade-Regel, mit der auch die Häuser gewählt werden (`geo::contains`), in
+  der Akzentfarbe (U10). Eine sich kreuzende Schlinge füllt sauber. Gewählt werden nur Häuser des Gebiets, in dem gearbeitet wird, jedes
+  einmal (`Index::houses_in`).
 - **B3 Selbst kreuzender Umriss.** Beim Zeichnen kann der Umriss sich kreuzen (Hinweis kommt, Speichern geht trotzdem bzw. das Ergebnis
   ist zerrissen, siehe Bildschirmfoto vom 2026-11-29). Fertig, wenn ein kreuzender Umriss nicht gespeichert werden kann und die Stelle
   zeigt.
