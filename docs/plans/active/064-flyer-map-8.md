@@ -1,0 +1,104 @@
+---
+status: aktiv (2026-11-29). Ziel: Flyer Map 8 = Flyer Map 7 poliert, plus der Funktionsumfang von v5, plus die Bedienung, die der Eigentümer
+beim Testen am 2026-11-28/29 beschrieben hat. Keine großen neuen Funktionen (Standort teilen, tiefe Statistik kommen danach).
+basis: v7 = Commit 8ca3ed9 (Tag nicht pushbar aus dieser Umgebung). Architektur: Plan 062 (gilt weiter).
+abhaken: GitHub-Issue „Flyer Map 8: Abhakliste“ (gleiche Nummern). Hier steht, was gemeint ist; dort, wie weit es ist.
+---
+
+# Plan 064: Flyer Map 8
+
+## Wie dieser Plan zu lesen ist
+
+Jeder Punkt hat eine Nummer (`B1`, `U3`, …), eine Zeile „was“ und, wo nötig, „gemeint ist“ und „fertig, wenn“. v5 = die TypeScript-App vor
+dem Umbau (Code in Commit `63f87f8`, `src/v5/app/`); dort nachsehen, wie es war, aber nicht abschreiben, sondern auf die Architektur von 7
+bringen (Regeln in `fm-domain`/`fm-rights`, Oberfläche nur Ansicht, Plan 062 §2). Rechte entscheidet der Server; die Oberfläche bietet an,
+was `decide` erlaubt.
+
+Leitlinien des Eigentümers für die Oberfläche:
+- Google-Maps-Gefühl: die Karte ist alles, Bedienelemente schwimmen darüber, wenig und klar. Kein Erklärtext in der Oberfläche.
+- Symbole statt Beschriftung, wo das Symbol eindeutig ist (z. B. Gebiet zeichnen: Stift-Symbol wie in v5, nicht „Gebiet zeichnen“).
+- Die Werkbank (Markierleiste von 7, eine Zeile, die sich auffaltet) bleibt; die Morph-Idee von v5 wandert in das globale Menü.
+- Telefon und Tablet (bis iPad-Größe) haben dieselbe, mobile Bedienung. Nur der Desktop darf eine feste Seitenleiste haben.
+- Große Sichten (Gebiete, Läufe, Team, Zugänge, Einstellungen) öffnen als Vollbild-Seite (wie in 7 bei Gebiete/Läufe/Team), kleine Dinge
+  (ein Haus, eine Bestätigung) als Blatt.
+- Es muss mit vielen Gruppen, Gebieten, Zugängen und Läufen gehen (Hunderte): Listen brauchen Suche, Auswahl braucht Dropdown statt
+  Punktreihe.
+
+## B: Fehler
+
+- **B1 Gebiete überlappen und „wackeln“.** Zeichnet man ein Gebiet über ein anderes, liegen sie übereinander statt sauber aneinander, die
+  Ränder flackern beim Bewegen. v5 (5.6) hatte das gelöst: ein neues Gebiet übernimmt die Grenze des Nachbarn (`fm-area`: `snap`,
+  `connect`). Fertig, wenn ein neues Gebiet an ein bestehendes andockt (gemeinsame Kante, kein Überlappen) und nichts flackert.
+- **B2 Markierungen außerhalb des Gebiets.** Lasso und Wischen setzen auch Häuser, die nicht im Gebiet liegen, und manche doppelt. Fertig,
+  wenn ein Werkzeug nur Häuser des Gebiets trifft, in dem gearbeitet wird, und jedes Haus einmal.
+- **B3 Selbst kreuzender Umriss.** Beim Zeichnen kann der Umriss sich kreuzen (Hinweis kommt, Speichern geht trotzdem bzw. das Ergebnis
+  ist zerrissen, siehe Bildschirmfoto vom 2026-11-29). Fertig, wenn ein kreuzender Umriss nicht gespeichert werden kann und die Stelle
+  zeigt.
+- **B4 Wischen zeichnet eine dünne gerade Linie** statt eines Markerstrichs. Gemeint: wie ein Textmarker, breit, halbtransparent, folgt
+  dem Finger (v5: Pinselbreiten S/M/L).
+- **B5 Werkbank-Knöpfe abgeschnitten.** In der aufgeklappten Zeile werden die Knöpfe oben und an den äußeren Enden abgeschnitten (bei
+  Druck/Hervorheben noch mehr), die Rundungen von Knopf und Leiste passen nicht zusammen. Fertig, wenn nichts abgeschnitten wird und die
+  Radien konzentrisch sind (äußerer Radius = innerer + Abstand).
+- **B6 Werkbank ruckelt beim Auf- und Zuklappen** (Telefon). Fertig, wenn die Bewegung flüssig ist (nur `transform`/`opacity` animieren,
+  keine Breiten-/Spalten-Animation, oder eine gemessene Alternative).
+- **B7 Zurücksetzen auf „offen“ fehlt.** Ein falsch markiertes Haus lässt sich nicht wieder auf „nicht erledigt“ setzen (außer erneutes
+  Tippen im Tippen-Werkzeug). Gemeint: ein vierter Status „Offen“ in der Werkbank (Radierer), wie in v5.
+- **B8 Neue Gruppen erscheinen nicht.** Eine angelegte Gruppe ist da, wird aber nirgends angezeigt (keine Gruppenübersicht).
+- **B9 Wer per Einladung beitritt, fehlt in der Personenliste** (Team), obwohl er einen Namen angegeben hat.
+- **B10 Mitglieder können keinen Lauf starten.** Läufe gehören zu den Mitgliedern (Helfern), nicht nur zur Gruppenleitung (`fm-rights`).
+- **B11 Läufe erscheinen erst nach Neuladen** bzw. sehr spät (Live-Streifen, Läufe-Liste).
+- **B12 Fortschrittsleiste: die Endpunkte sitzen schief** (links unter, rechts über der Linie).
+- **B13 Schließen-X in Blättern zu nah am rechten Rand.**
+- **B14 Rechenzeit über 10 ms** auf einigen Anfragen (siehe Plan 063 A5) – gehört zur Infrastruktur, hier nur erwähnt.
+
+## U: Oberfläche und Bedienung
+
+- **U1 Globales Menü statt Tab-Leiste (Telefon, Tablet).** Die untere Tab-Leiste (Karte/Gebiete/Läufe/Team) fällt weg. Ein runder
+  Menü-Knopf (Morph wie der Markierknopf in v5) öffnet ein Kachel-Raster: Gebiete, Läufe, Team, Zugänge, Einstellungen, Hilfe. Eine Kachel
+  öffnet die Sicht als Vollbild-Seite. Desktop behält Rail und Liste.
+- **U2 Kartenknöpfe als eine Leiste direkt unter der Suche**, ohne Lücke: Standort, Plus, Minus (auch auf dem Telefon), Norden, Alles
+  zeigen. Der Live-Streifen (wer unterwegs ist) nimmt nur Platz, wenn ein Lauf läuft.
+- **U3 Suchleiste bleibt im Markiermodus.** Markieren und Zeichnen zeigen dieselbe Oberfläche oben (Suche ein, Live-Streifen nach U2).
+- **U4 Markiermodus als fester Knopf.** Statt „Gebiet antippen → Hier verteilen“: ein immer sichtbarer Marker-Knopf. Er wählt das Gebiet der
+  eigenen Gruppe; hat die Gruppe mehrere, eine kurze Auswahl. Vorher fragt er nach dem Lauf (U5).
+- **U5 Lauf beim Markieren.** Markiert wird in einem Lauf: Marker-Knopf → „Neuer Lauf“ oder einer der letzten Läufe dieser Gruppe zum
+  Weitermachen/Nachtragen. Der Beitrittslink eines Laufs ist ein Gruppenlink (mehrere Personen mit demselben Link).
+- **U6 Gebiet zeichnen als Symbol-Knopf** (Stift, wie v5), ohne Text, mit sauberem Abstand.
+- **U7 Gruppenwahl als Auswahlliste** (Dropdown mit Suche) statt einer Reihe farbiger Punkte; eigene Farbe wählbar (v5: „Eigene Farbe“).
+- **U8 Abstände und Felder** in Blättern und Formularen (Lauf starten, Gebiet speichern) gleichmäßig; Eingabefelder nicht gequetscht.
+- **U9 Meldungen (Snackbar) leiser.** Die weiße Meldung stört; nur Fehler und das, was man rückgängig machen kann, als Meldung; der Rest als
+  kurze Blase an der Werkbank oder gar nicht.
+- **U10 Lassostrich in der Akzentfarbe.**
+- **U11 Listen mit Suche:** Zugänge, Personen, Gebiete, Läufe, Gruppen. Mit Hunderten Einträgen schnell findbar.
+- **U12 Ein Eintrag öffnet seine Details**, nicht die Karte (Lauf antippen → Lauf-Seite mit Zahlen; Gebiet antippen → Gebiet-Seite). Auf
+  der Karte zeigen ist ein Knopf darin.
+
+## P: Aus v5 nach 8 (mindestens der Umfang von v5)
+
+- **P1 Einstellungen wie v5:** Akzentfarbe (Grundfarbe, eigene Farbe), hell/dunkel/System, Bedienhand links/rechts, Bildschirm anlassen,
+  Vibration, Ton, Straßenkarte darunter ein/aus, App-Version, Synchronisierung („Jetzt abgleichen“), Diagnose.
+- **P2 Gruppen:** Übersicht, anlegen, umbenennen, Farbe (auch eigene), löschen, Gebiete zuweisen.
+- **P3 Aktion:** umbenennen; neue Aktion anlegen (für Inhaber/Leitung, auch Plan 063 A1).
+- **P4 Gebiete bearbeiten:** umbenennen, Gruppe ändern, Umriss/Eckpunkte bearbeiten, löschen (mit Bestätigung).
+- **P5 Zugänge (Links):** anlegen mit Name und Rolle, Liste mit Suche, widerrufen, Eigenschaften ändern.
+- **P6 Läufe:** Liste, Lauf-Seite (Gebiet, Personen, Häuser, Zeit, wer hat wie viel), bearbeiten (Personenzahl, wer darf beitreten),
+  beenden, Beitrittslink teilen (Gruppenlink, ggf. Passwort, Laufzeit).
+- **P7 Team & Aktivität:** wer hat wie viel, letzte Änderungen.
+- **P8 Notizen und Sonder-Marker:** Notiz am Haus, als Aufgabe zum Abhaken, Filter; Sonder-Marker (Titel, Hinweis, Status).
+- **P9 Abholen:** Sammelgebiet einrichten, Teilgebiete, übernehmen/freigeben, „Gebiet erledigt“.
+- **P10 Werkbank-Optionen:** Pinselbreite (S/M/L), „Häuser an der Straße mitmarkieren“, „Nur Straßen mit Häusern“.
+- **P11 Vorlagen** (Aktion als Vorlage speichern/laden) – niedrig.
+
+## S: Später, nicht in 8
+
+- Standorte der anderen im Lauf (nur mit Zustimmung), Statistik mit Verlauf/Diagramm/Kilometern, Standort-Verlauf eines Laufs.
+
+## Reihenfolge
+
+1. Fehler, die Arbeit verfälschen: B2, B1, B3, B7, B10, B8, B9.
+2. Bedienkonzept: U1, U2, U3, U4/U5 (zusammen), U6, U9.
+3. Ports: P1, P2, P3, P4, P5, P6, P10, dann P7, P8, P9, P11.
+4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U11, U12.
+
+Jeder Schritt endet mit Prüfungen (AGENTS.md) und einem Deploy auf `flyer-map-7`, damit der Eigentümer testen kann; im Issue wird der Punkt
+auf „zum Testen“ gesetzt, der Eigentümer hakt „abgenommen“ ab.
