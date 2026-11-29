@@ -86,7 +86,17 @@ fn empty() -> Value {
 }
 
 /// A style with nothing but the ground: our layers are added on `style.load`.
-pub fn style(c: &Colors) -> String {
+/// The base map of a real Aktion: OpenFreeMap (vector tiles from OpenStreetMap, no key, no account), light or dark. Replaceable: only this
+/// address knows it, and the app's own sources and layers are put on top of whatever it draws.
+pub const BASEMAP_LIGHT: &str = "https://tiles.openfreemap.org/styles/liberty";
+pub const BASEMAP_DARK: &str = "https://tiles.openfreemap.org/styles/dark";
+
+/// The style the map starts from: the real base map for a real Aktion, a plain ground for the try-out (its streets are made up and drawn
+/// by the app; a real map under them would show places that are not there). A style is JSON, or the address of one.
+pub fn style(c: &Colors, real: bool, dark: bool) -> String {
+    if real {
+        return (if dark { BASEMAP_DARK } else { BASEMAP_LIGHT }).to_string();
+    }
     json!({"version": 8, "sources": {}, "layers": [{"id": "ground", "type": "background", "paint": {"background-color": c.ground}}]}).to_string()
 }
 

@@ -98,6 +98,8 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     let epoch = RwSignal::new(0u32);
     let stroke = RwSignal::new(Vec::<LngLat>::new());
     let dark = Memo::new(move |_| ui.dark.get());
+    // a real Aktion has the real map under it; the try-out its made-up streets (decided once: the map lives as long as the Aktion is open)
+    let real = core.is_remote();
 
     Effect::new(move |_| {
         let Some(el) = host.get() else { return };
@@ -107,19 +109,24 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
                 ui.say("Die Karte konnte nicht geladen werden.");
                 return;
             }
-            let Ok(map) = bridge::create(&el, &layers::style(colors(dark.get_untracked())), 13.006, 51.2015, 15.4) else { return };
+            let d = dark.get_untracked();
+            let Ok(map) = bridge::create(&el, &layers::style(colors(d), real, d), 13.006, 51.2015, 15.4) else { return };
             listen(&map, "style.load", move || {
                 with(|h| {
                     install(&h.map, dark.get_untracked());
                     h.painted.forget();
                     h.sel.forget();
                     h.hint.forget();
-                    base_streets(&h.map);
+                    if !real {
+                        base_streets(&h.map);
+                    }
                 });
                 epoch.update(|e| *e += 1);
             });
             listen(&map, "moveend", move || {
-                with(|h| base_streets(&h.map));
+                if !real {
+                    with(|h| base_streets(&h.map));
+                }
             });
             // a finger drags the map: the bars step back, and an unfolded bar folds (the map is what the person turned to)
             listen(&map, "dragstart", move || {
@@ -149,7 +156,7 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     Effect::new(move |first: Option<()>| {
         let d = dark.get();
         if first.is_some() {
-            with(|h| bridge::set_style(&h.map, &layers::style(colors(d))));
+            with(|h| bridge::set_style(&h.map, &layers::style(colors(d), real, d)));
         }
     });
 

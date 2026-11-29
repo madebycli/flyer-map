@@ -56,7 +56,9 @@ const of = (inbox, t) => inbox.filter((f) => f.msg.t === t).map((f) => f.msg);
 const entries = (inbox) => of(inbox, 'entries').flatMap((m) => m.entries);
 
 // 1. the directory of 6: an Organisation, an Aktion, a member of the Gruppe "nord" by invitation
-const made = await call('POST', '/v6/organisations', { body: { name: 'Verein', owner: { handle: 'kim', display_name: 'Kim', password: PASSWORD } }, headers: { 'x-setup-key': SETUP_KEY } });
+// a name of its own on every run: against a real instance (not a fresh local one) the flow runs again
+const KIM = `kim-${Date.now().toString(36)}`;
+const made = await call('POST', '/v6/organisations', { body: { name: 'Verein (Test)', owner: { handle: KIM, display_name: 'Kim', password: PASSWORD } }, headers: { 'x-setup-key': SETUP_KEY } });
 is(made.status, 201, 'organisation');
 const owner = made.cookie, org = made.json.organisation.id;
 const aktion = (await call('POST', '/v6/aktionen', { body: { org_id: org, name: 'Herbst' }, cookie: owner })).json.aktion.id;
@@ -141,7 +143,7 @@ ok(kim.ws.readyState === WebSocket.OPEN, 'the owner stays');
 is((await call('GET', `/v6/aktionen/${aktion}/snapshot`, { cookie: member })).status, 404, 'and the way in is gone');
 
 // signing one device out ends that device's connection and no other (the directory's kick rule, in the Durable Object)
-const again = await call('POST', '/v6/session/password', { body: { handle: 'kim', password: PASSWORD, label: 'Tablet' } });
+const again = await call('POST', '/v6/session/password', { body: { handle: KIM, password: PASSWORD, label: 'Tablet' } });
 is(again.status, 200, 'the owner signs in on a second device');
 const tablet = socket(aktion, again.cookie);
 await tablet.opened;
