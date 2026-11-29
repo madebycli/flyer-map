@@ -243,3 +243,44 @@ fn an_edit_answered_while_the_copy_is_not_yet_written_survives_a_kill_between_th
     rig.mark("a1", 2, Status::Later);
     assert!(rig.disk.0.settling.is_empty(), "and the outbox no longer holds what the copy has");
 }
+
+/// "Mitmachen" (Plan 064 N5): the device says which Lauf the person is out with, and the others see it; after the connection dropped it is
+/// said again by itself; once the Lauf has ended nobody is in it.
+#[test]
+fn the_lauf_one_is_out_with_is_told_and_told_again_after_a_reconnect() {
+    let mut rig = Rig::live(anna());
+    rig.other(&admin(), run_start("l1", "a1"));
+    rig.beat();
+    let l1 = fm_domain::LaufId::new("l1");
+    let in_it = |rig: &Rig| rig.device.online().iter().any(|o| o.principal == "anna" && o.lauf.as_ref() == Some(&l1));
+    let dos = rig.device.join(Some(l1.clone()));
+    rig.run(dos);
+    rig.beat();
+    assert!(in_it(&rig) && rig.device.lauf() == Some(&l1), "the others are told (she hears it too)");
+    rig.drop_connection();
+    rig.tick(60_000);
+    rig.bring();
+    rig.beat();
+    assert!(rig.device.is_live() && in_it(&rig), "after a reconnect it is said again");
+    rig.other(&admin(), Body::RunEnd { id: l1.clone() });
+    rig.beat();
+    assert!(!in_it(&rig) && rig.device.lauf().is_none(), "an ended Lauf has nobody in it");
+}
+
+/// Starting a Lauf and joining it at once: the device says so before the server knows the Lauf (the start is still on its way), and says it
+/// again when the Lauf comes back confirmed.
+#[test]
+fn joining_a_lauf_just_started_on_this_device_counts_once_the_server_has_it() {
+    let mut rig = Rig::live(lead());
+    let l1 = fm_domain::LaufId::new("l1");
+    let (_, dos) = rig.device.act(run_start("l1", "a1"), rig.now);
+    rig.run(dos);
+    let dos = rig.device.join(Some(l1.clone()));
+    rig.run(dos);
+    rig.beat();
+    rig.tick(PACE);
+    rig.beat();
+    rig.beat();
+    assert!(rig.device.world().laeufe.contains_key(&l1), "the Lauf is stored");
+    assert!(rig.device.online().iter().any(|o| o.principal == "lea" && o.lauf.as_ref() == Some(&l1)), "and she is in it: {:?}", rig.device.online());
+}

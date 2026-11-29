@@ -1,5 +1,5 @@
-//! The controls over the map: the rail at the side (zoom, north, everything) and, while nothing is being worked on, the way to draw a
-//! Gebiet. Working and drawing have the bench (`bench.rs`).
+//! The controls over the map: the rail at the side (zoom, where I am, north, everything). The bottom has the marker button (`marker.rs`)
+//! or, while working or drawing, the bench (`bench/`).
 use crate::{
     app::state::{Camera, Locate, Ui},
     core::Core,
@@ -41,29 +41,6 @@ pub fn Rail(core: Core, ui: Ui) -> impl IntoView {
                 <IconButton icon=IconName::Compass label="Norden oben" on_click=move |()| ui.camera.set(Some(Camera::North)) />
                 <IconButton icon=IconName::Fit label="Alle Gebiete zeigen" on_click=all />
             </Toolbar>
-        </div>
-    }
-}
-
-/// The bottom of the screen while not working in a Gebiet: drawing a new one, for those who may.
-#[component]
-pub fn IdleBar(core: Core, ui: Ui) -> impl IntoView {
-    let may_draw = Signal::derive(move || core.read(|i| crate::app::rights::may_draw(&i.device, crate::core::now())).unwrap_or(false));
-    view! {
-        <div class="workbar idle">
-            <span class="grow"></span>
-            // where the list of Gebiete is open, it offers it already
-            <Show when=move || may_draw.get() && !(ui.studio.get() && ui.studio_tab.get() == crate::app::state::StudioTab::Gebiete)>
-                <Fab
-                    icon=IconName::Pen
-                    label="Gebiet zeichnen"
-                    tone=FabTone::Primary
-                    on_click=move |()| {
-                        ui.close();
-                        ui.drawing.set(Some(Vec::new()));
-                    }
-                />
-            </Show>
         </div>
     }
 }

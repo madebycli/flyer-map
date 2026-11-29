@@ -110,7 +110,7 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
 }
 
 #[component]
-pub fn StartLauf(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
+pub fn StartLauf(core: Core, ui: Ui, gebiet: GebietId, then_mark: bool) -> impl IntoView {
     let persons = RwSignal::new(2.0);
     let join = RwSignal::new(Join::Team);
     let tail = crate::core::now();
@@ -125,9 +125,21 @@ pub fn StartLauf(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
     let g = gebiet.clone();
     let start = move |()| {
         if verdict.get_untracked().is_ok() {
-            core.act(body.get_untracked());
-            ui.say("Lauf gestartet");
-            ui.show(Place::Gebiet(g.clone()));
+            let body = body.get_untracked();
+            let id = match &body {
+                Body::RunStart { run } => Some(run.id.clone()),
+                _ => None,
+            };
+            core.act(body);
+            if then_mark {
+                // from the marker button: straight to the map, marking, out with the Lauf
+                ui.close();
+                actions::work_in(core, ui, &g);
+                core.join_lauf(id);
+            } else {
+                ui.say("Lauf gestartet");
+                ui.show(Place::Gebiet(g.clone()));
+            }
         }
     };
     view! {

@@ -102,7 +102,9 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 // 2. a new Gebiet: its houses are derived on the background thread; the main thread stays free meanwhile
 {
   const { context, page, errors } = await open('Leitung der Aktion');
-  await page.getByRole('button', { name: 'Gebiet zeichnen' }).click();
+  // a new Gebiet from the map: the last line of the marker's card
+  await page.getByRole('button', { name: 'Markieren' }).click();
+  await page.locator('.marker-card').getByRole('button', { name: 'Neues Gebiet zeichnen' }).click();
   await page.waitForSelector('.bench');
   const free = await page.evaluate(() => {
     const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();

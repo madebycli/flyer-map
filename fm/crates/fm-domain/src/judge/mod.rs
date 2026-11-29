@@ -12,6 +12,8 @@ mod marks;
 mod notes;
 pub mod validate;
 
+pub use lauf::may_join;
+
 use crate::{
     answer::{Reason, Refused},
     clock::{encode_clock, tick, ClockState, OpId},

@@ -99,6 +99,8 @@ pub struct Device {
     /// When the oldest command that is still unanswered was (last) sent.
     pub(crate) sent_at: u64,
     pub(crate) online: Vec<Online>,
+    /// The Lauf the person is out with on this device: said to the others while connected (Plan 064 N5).
+    pub(crate) lauf: Option<fm_domain::LaufId>,
     pub(crate) shut: bool,
 }
 
@@ -128,6 +130,7 @@ impl Device {
             resend: false,
             sent_at: 0,
             online: Vec::new(),
+            lauf: None,
             shut: false,
         };
         device.look_ahead(now);

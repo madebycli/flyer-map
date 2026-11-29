@@ -7,7 +7,10 @@ use crate::{
         state::{Place, StudioTab, Ui},
     },
     core::Core,
-    model::{overview::Progress, search, words},
+    model::{
+        overview::{self, Progress},
+        search, words,
+    },
     screens::{
         live::Run,
         nav::{tab_icon, tab_name},
@@ -36,28 +39,25 @@ fn to_gebiet(core: Core, ui: Ui, g: &GebietId) {
 pub fn Startfeld(core: Core, ui: Ui, runs: Memo<Vec<Run>>) -> impl IntoView {
     let manage = Memo::new(move |_| core.read(|i| crate::app::rights::may_manage_people(&i.device, crate::core::now())).unwrap_or(false));
     let mine = Memo::new(move |_| {
-        let mut v: Vec<(GebietId, String, fm_domain::Tally)> = core
+        let mut v: Vec<(GebietId, String, String, u32)> = core
             .read(|i| {
                 let now = crate::core::now();
-                let world = i.device.world();
-                world
+                i.device
+                    .world()
                     .gebiete
                     .values()
                     .filter(|h| !h.deleted && i.device.may(Action::Mark, &h.value.id, now))
-                    .map(|h| (h.value.id.clone(), h.value.name.clone(), i.device.tally(&h.value.id)))
+                    .map(|h| {
+                        let (g, houses) = (&h.value, overview::houses(&h.value));
+                        let p = Progress::of(&i.device.tally(&g.id), houses).percent();
+                        (g.id.clone(), g.name.clone(), format!("{} · {p} % fertig", words::houses(houses)), p)
+                    })
                     .collect()
             })
             .unwrap_or_default();
         v.sort_by(|a, b| search::natural(&a.1, &b.1));
         v.truncate(GEBIETE);
-        // the houses come from the Gebiet's ground, which is not read while the core is (it borrows it to open a Gebiet)
-        v.into_iter()
-            .map(|(id, name, tally)| {
-                let houses = core.ground(&id).map_or(0, |gr| gr.field.houses.len() as u32);
-                let p = Progress::of(&tally, houses).percent();
-                (id, name, format!("{} · {p} % fertig", words::houses(houses)), p)
-            })
-            .collect::<Vec<_>>()
+        v
     });
     let place = move |tab: StudioTab, icon: IconName, label: &'static str| {
         view! {

@@ -123,7 +123,7 @@ impl Device {
                 }
                 self.link = Link::Live;
                 self.resend = !self.out.inflight.is_empty();
-                vec![Do::Send(ClientMsg::Subscribe { since: Some(self.base.cursor) })]
+                self.subscribe()
             }
             ServerMsg::Entries { entries, head } => self.entries(entries, head, now),
             ServerMsg::Answers { answers, head } => {
@@ -193,7 +193,10 @@ impl Device {
     fn entries(&mut self, entries: Vec<Entry>, head: u64, now: u64) -> Vec<Do> {
         let mut world_changed = false;
         let could_read = self.readable(now);
+        // the Lauf the person joined before the server knew it (started on this device a moment ago): say it again now that it is there
+        let mut say_lauf = false;
         for entry in entries.into_iter().filter(|e| e.seq > self.base.cursor) {
+            say_lauf |= matches!(&entry.event, Event::LaufSet { lauf } if lauf.rev == 1 && self.lauf.as_ref() == Some(&lauf.id));
             // a sheet that is being fetched: keep the entry until the page is here and says how far it reaches
             if let Some(kept) = entry.event.gebiet().filter(|_| of_sheet(&entry.event)).and_then(|g| self.opening.get_mut(g)) {
                 kept.push(entry);
@@ -204,6 +207,9 @@ impl Device {
         }
         self.base.cursor = self.base.cursor.max(head);
         let mut out = vec![Do::SaveBase];
+        if say_lauf && self.link == Link::Live {
+            out.push(Do::Send(ClientMsg::Presence { lauf: self.lauf.clone() }));
+        }
         let settling = self.out.settling.len();
         self.out.settling.retain(|(at, _)| *at > self.base.cursor);
         if self.out.settling.len() != settling {
@@ -249,7 +255,7 @@ impl Device {
         if matches!(self.link, Link::Greeted | Link::Live) {
             self.link = Link::Live;
             self.resend = !self.out.inflight.is_empty();
-            out.push(Do::Send(ClientMsg::Subscribe { since: Some(self.base.cursor) }));
+            out.extend(self.subscribe());
         }
         for gebiet in again {
             self.opening.insert(gebiet.clone(), Vec::new());

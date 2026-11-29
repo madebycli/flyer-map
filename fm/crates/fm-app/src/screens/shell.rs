@@ -3,10 +3,11 @@
 //! and details in a column at the end. One sheet at a time, at the object it is about.
 use super::{
     bench::{Bench, DrawBench},
-    controls::{IdleBar, Rail},
+    controls::Rail,
     forms::{SaveDrawing, StartLauf},
     gebiet::GebietSheet,
     house::HouseSheet,
+    marker::Marker,
     nav::NavRail,
     settings::{Help, Settings},
     studio::Section,
@@ -26,9 +27,9 @@ use leptos::prelude::*;
 
 fn title(core: Core, place: &Place) -> String {
     match place {
-        Place::Gebiet(g) | Place::StartLauf(g) => {
+        Place::Gebiet(g) | Place::StartLauf { gebiet: g, .. } => {
             let name = core.read(|i| i.device.world().gebiet(g).map(|x| x.name.clone())).flatten().unwrap_or_else(|| "Gebiet".into());
-            if matches!(place, Place::StartLauf(_)) {
+            if matches!(place, Place::StartLauf { .. }) {
                 format!("Lauf in {name}")
             } else {
                 name
@@ -86,6 +87,8 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             if ui.searching.get_untracked() {
                 ui.searching.set(false);
                 ui.search.set(String::new());
+            } else if ui.choosing.get_untracked() {
+                ui.choosing.set(false);
             } else if ui.picker.with_untracked(Option::is_some) {
                 ui.picker.set(None);
             } else if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
@@ -173,7 +176,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 } else if ui.working.with(Option::is_some) {
                     view! { <Bench core=core ui=ui /> }.into_any()
                 } else {
-                    view! { <IdleBar core=core ui=ui /> }.into_any()
+                    view! { <Marker core=core ui=ui /> }.into_any()
                 }
             }}
             <Show when=move || phone.get() && ui.studio.get() && !busy.get()>
@@ -201,10 +204,10 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 Place::Settings => view! { <Settings core=core ui=ui /> }.into_any(),
                 Place::Help => view! { <Help /> }.into_any(),
                 Place::SaveDrawing => view! { <SaveDrawing core=core ui=ui /> }.into_any(),
-                Place::StartLauf(g) => view! { <StartLauf core=core ui=ui gebiet=g /> }.into_any(),
+                Place::StartLauf { gebiet, then_mark } => view! { <StartLauf core=core ui=ui gebiet=gebiet then_mark=then_mark /> }.into_any(),
             };
             let back = match place {
-                Place::StartLauf(g) => Some(Callback::new(move |()| ui.show(Place::Gebiet(g.clone())))),
+                Place::StartLauf { gebiet, then_mark: false } => Some(Callback::new(move |()| ui.show(Place::Gebiet(gebiet.clone())))),
                 Place::Help => Some(Callback::new(move |()| ui.show(Place::Settings))),
                 _ => None,
             };

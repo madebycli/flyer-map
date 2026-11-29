@@ -21,6 +21,19 @@ const ANNA: u64 = 2;
 const BEN: u64 = 3;
 const HUGO: u64 = 4;
 
+/// Who is told to be in which Lauf, in short: `anna@l1`.
+fn in_lauf(out: &[Out], id: u64) -> String {
+    out.iter()
+        .filter_map(|o| match o {
+            Out::Send(to, ServerMsg::Presence { online }) if *to == id => {
+                Some(online.iter().filter_map(|o| o.lauf.as_ref().map(|l| format!("{}@{}", o.principal, l.as_str()))).collect::<Vec<_>>().join(" "))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// What a device was told, in short.
 fn told(out: &[Out], id: u64) -> String {
     let short = |msg: &ServerMsg| match msg {
@@ -155,7 +168,10 @@ fn who_may_not_enter_is_turned_away_and_who_loses_access_is_closed() {
 #[test]
 fn presence_is_told_when_it_changes_and_the_channel_survives_a_sleep_of_the_server() {
     let mut live = Live::new();
-    live.say(ANNA, ClientMsg::Presence { lauf: Some(fm_domain::LaufId::new("l1")) });
+    // (a Lauf in the Gebiet of the Gruppe sued, so that the marks below in a1 do not count for it)
+    live.send(ADMIN, run_start("l1", "a2"));
+    live.commit();
+    live.say(BEN, ClientMsg::Presence { lauf: Some(fm_domain::LaufId::new("l1")) });
     assert_eq!(told(&live.commit(), HUGO), "presence[admin anna ben hugo]");
     assert!(live.commit().is_empty());
     // the host kept one state per socket; after a sleep the channel is the same
@@ -170,4 +186,25 @@ fn presence_is_told_when_it_changes_and_the_channel_survives_a_sleep_of_the_serv
     let out = live.commit();
     assert_eq!(told(&out, ANNA), "entries[mark-set], progress[a1]");
     assert_eq!(told(&out, BEN), "", "ben's socket was not among those kept");
+}
+
+/// Who is out with a Lauf is what the rules allow (Plan 064 N5): a Lauf that is not there or not the person's is not told, and a Lauf that
+/// ends has nobody in it any more.
+#[test]
+fn only_who_may_be_in_a_lauf_is_told_to_be_in_it() {
+    let mut live = Live::new();
+    let l1 = || Some(fm_domain::LaufId::new("l1"));
+    live.say(ANNA, ClientMsg::Presence { lauf: l1() });
+    assert_eq!(told(&live.commit(), ADMIN), "", "no such Lauf: nothing to tell");
+    live.send(ADMIN, run_start("l1", "a1"));
+    live.commit();
+    live.say(ANNA, ClientMsg::Presence { lauf: l1() });
+    live.say(BEN, ClientMsg::Presence { lauf: l1() });
+    live.say(HUGO, ClientMsg::Presence { lauf: l1() });
+    assert_eq!(in_lauf(&live.commit(), ADMIN), "anna@l1", "ben is of another Gruppe, hugo does not see Austeilen");
+    live.send(ADMIN, Body::RunEnd { id: fm_domain::LaufId::new("l1") });
+    let out = live.commit();
+    assert_eq!(told(&out, ADMIN), "answers[ok], entries[lauf-ended], presence[admin anna ben hugo]");
+    assert_eq!(in_lauf(&out, ADMIN), "", "an ended Lauf has nobody in it");
+    assert!(out.iter().any(|o| matches!(o, Out::Store(id, state) if *id == ANNA && state.lauf.is_none())), "and the socket's state says so");
 }

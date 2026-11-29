@@ -198,6 +198,30 @@ fn marks_handed_to_another_gebiet_keep_their_stamp_and_author() {
     assert_eq!(b.ok(&admin(), hand("a1", "a3")), (0, 2), "again: nothing left to hand over");
 }
 
+/// Who may be in a Lauf (and tell the others so while marking): whoever may mark in its Gebiet, while it is under way; a closed one is its
+/// opener's alone (Plan 064 N5). The server asks before it tells the others, a device before it offers "Mitmachen".
+#[test]
+fn who_may_be_in_a_lauf() {
+    use fm_domain::{judge::may_join, Ctx, Join};
+    let mut b = Bench::furnished();
+    b.ok(&lead(), run_start("l1", "a1"));
+    let may = |b: &Bench, who: &fm_domain::Caller, id: &str| {
+        may_join(&b.world, &Ctx::new(&b.frame.org, &b.frame.aktion, who, &b.world, b.now, &b.frame.limits), &LaufId::new(id))
+    };
+    assert_eq!(may(&b, &anna(), "l1"), Ok(()), "a member of the Gruppe");
+    assert_eq!(may(&b, &lead(), "l1"), Ok(()));
+    assert_eq!(may(&b, &ben(), "l1"), Err(forbidden(Why::OutOfScope)), "a member of another Gruppe");
+    assert_eq!(may(&b, &viewer(), "l1"), Err(forbidden(Why::MissingCapability)), "who only looks is not out");
+    assert_eq!(may(&b, &anna(), "l9"), Err(Reason::NotFound));
+    // closed: the opener's alone
+    b.ok(&lead(), Body::RunUpdate { id: LaufId::new("l1"), persons: None, join: Some(Join::Closed) });
+    assert_eq!(may(&b, &anna(), "l1"), Err(forbidden(Why::NoGrant)));
+    assert_eq!(may(&b, &lead(), "l1"), Ok(()));
+    // ended: nobody
+    b.ok(&lead(), Body::RunEnd { id: LaufId::new("l1") });
+    assert_eq!(may(&b, &lead(), "l1"), Err(Reason::RunEnded));
+}
+
 /// A Lauf is the work of the group: its members start one in their own Gebiet, not in another Gruppe's (owner, 2026-11-29).
 #[test]
 fn a_member_starts_a_lauf_in_the_own_gruppe_only() {

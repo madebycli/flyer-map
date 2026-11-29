@@ -7,6 +7,7 @@ pub mod gallery_overlays;
 pub mod gebiet;
 pub mod house;
 pub mod live;
+pub mod marker;
 pub mod nav;
 pub mod people;
 pub mod settings;

@@ -85,6 +85,7 @@ pub fn run_cmd(core: Core, ui: Ui, cmd: Cmd) {
     match cmd {
         Cmd::NewGebiet => {
             actions::stop_working(core, ui);
+            ui.choosing.set(false);
             ui.close();
             ui.drawing.set(Some(Vec::new()));
         }

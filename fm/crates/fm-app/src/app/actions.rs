@@ -44,6 +44,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     core.open(gebiet);
     ui.working.set(Some(gebiet.clone()));
     ui.searching.set(false);
+    ui.choosing.set(false);
     ui.walk_from.set(None);
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
@@ -55,6 +56,8 @@ pub fn stop_working(core: Core, ui: Ui) {
     if let Some(g) = ui.working.get_untracked() {
         core.close(&g);
     }
+    // done here: no longer out with a Lauf
+    core.join_lauf(None);
     ui.working.set(None);
     ui.walk_from.set(None);
     ui.picker.set(None);
@@ -101,6 +104,10 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
     if ui.searching.get_untracked() {
         ui.searching.set(false);
         ui.search.set(String::new());
+        return;
+    }
+    if ui.choosing.get_untracked() {
+        ui.choosing.set(false);
         return;
     }
     if ui.picker.get_untracked().is_some() {

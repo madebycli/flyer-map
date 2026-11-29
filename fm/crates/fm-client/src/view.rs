@@ -8,6 +8,10 @@ use fm_protocol::Online;
 use fm_rights::Action;
 
 impl Device {
+    /// The Lauf the person is out with on this device, while it is under way.
+    pub fn lauf(&self) -> Option<&fm_domain::LaufId> {
+        self.lauf.as_ref().filter(|l| self.seen.laeufe.get(*l).is_some_and(|x| x.status == fm_domain::LaufStatus::Active))
+    }
     /// The world, with this device's pending commands judged ahead.
     pub fn world(&self) -> &World {
         &self.seen
@@ -52,6 +56,10 @@ impl Device {
     }
 
     /// May the person do this in that Gebiet (as far as the device knows)? For offering or greying out; the server decides.
+    /// May the person be in this Lauf (the rule the server asks before it tells the others)?
+    pub fn may_join(&self, lauf: &fm_domain::LaufId, now: u64) -> bool {
+        fm_domain::judge::may_join(&self.seen, &self.ctx(now), lauf).is_ok()
+    }
     pub fn may(&self, action: Action, gebiet: &GebietId, now: u64) -> bool {
         let cx = self.ctx(now);
         self.seen.gebiet(gebiet).is_some_and(|g| cx.may(action, g))

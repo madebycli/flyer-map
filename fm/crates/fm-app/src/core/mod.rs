@@ -205,6 +205,11 @@ impl Core {
         let _ = self.change(|inner, _| ((), inner.device.close(gebiet)));
     }
 
+    /// Out with this Lauf, or with none: the others see it (Plan 064 N5).
+    pub fn join_lauf(self, lauf: Option<fm_domain::LaufId>) {
+        let _ = self.change(|inner, _| ((), inner.device.join(lauf)));
+    }
+
     /// The houses and streets of a Gebiet: put together once from its pinned pieces on the background thread, then kept. `None` until
     /// they are there; the screens look again when `rev` moves.
     pub fn ground(self, gebiet: &GebietId) -> Option<Rc<Ground>> {

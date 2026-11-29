@@ -30,6 +30,12 @@ impl Progress {
 }
 
 /// The line under a Gebiet's name: its Gruppe (or what kind it is) and its size.
+/// How many houses a Gebiet has, as counted when its map was pinned (0 before): known without putting its ground together, so a list of
+/// many Gebiete costs nothing on the background thread.
+pub fn houses(g: &Gebiet) -> u32 {
+    g.map.as_ref().map_or(0, |m| m.houses)
+}
+
 pub fn gebiet_line(world: &World, g: &Gebiet, houses: u32) -> String {
     let owner = match (g.art, g.gruppe.as_ref().and_then(|id| world.gruppe(id)), g.parent.as_ref().and_then(|p| world.gebiet(p))) {
         (Art::Abholen, _, Some(main)) => format!("Abholen · in {}", main.name),

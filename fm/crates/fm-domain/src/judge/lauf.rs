@@ -25,6 +25,21 @@ fn find<'w>(world: &'w World, cx: &Ctx, id: &LaufId) -> Result<(&'w Lauf, Resour
     Ok((lauf, cx.gebiet_resource(&held.value)))
 }
 
+/// Whether the caller may be in the Lauf, that is: tell the others they are out with it while they mark. It must be under way, the caller must
+/// be allowed to mark in its Gebiet, and a closed Lauf is its opener's alone. The server asks this before it tells anyone; a device before it
+/// offers to join.
+pub fn may_join(world: &World, cx: &Ctx, id: &LaufId) -> Result<(), Reason> {
+    let (lauf, resource) = find(world, cx, id)?;
+    if !active(lauf) {
+        return Err(Reason::RunEnded);
+    }
+    cx.require(Action::Mark, &resource)?;
+    if lauf.join == Join::Closed && lauf.by != cx.principal {
+        return Err(Reason::Forbidden { why: crate::Why::NoGrant });
+    }
+    Ok(())
+}
+
 pub(super) fn start(world: &World, sheets: &impl Sheets, cx: &Ctx, input: &LaufIn) -> J<Judged> {
     validate::id(input.id.as_str())?;
     if input.persons > MAX_PERSONS {

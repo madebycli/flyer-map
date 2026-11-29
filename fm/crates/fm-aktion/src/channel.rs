@@ -194,6 +194,8 @@ impl Channel {
                 out
             }
             ClientMsg::Presence { lauf } => {
+                // only a Lauf the person may be in is told to the others (the rule is the one the device asks before it offers it)
+                let lauf = lauf.filter(|l| fm_domain::judge::may_join(aktion.world(), &aktion.ctx(&conn.caller, now), l).is_ok());
                 self.presence_due |= conn.lauf != lauf;
                 conn.lauf = lauf;
                 vec![Out::Store(id, conn.state())]
@@ -244,6 +246,16 @@ impl Channel {
             let seen: BTreeMap<GebietId, Tally> = tallies.iter().filter(|(g, _)| conn.sight.get(*g) == Some(&true)).map(|(g, t)| (g.clone(), *t)).collect();
             if !seen.is_empty() {
                 out.push(Out::Send(*id, ServerMsg::Progress { tallies: seen }));
+            }
+        }
+        // a Lauf that ended (or was closed to others) has nobody in it any more
+        if done.rights_moved || done.entries.iter().any(|e| matches!(e.event, fm_domain::Event::LaufSet { .. } | fm_domain::Event::LaufEnded { .. })) {
+            for (id, conn) in &mut self.conns {
+                if conn.lauf.as_ref().is_some_and(|l| fm_domain::judge::may_join(aktion.world(), &aktion.ctx(&conn.caller, now), l).is_err()) {
+                    conn.lauf = None;
+                    self.presence_due = true;
+                    out.push(Out::Store(*id, conn.state()));
+                }
             }
         }
         if std::mem::take(&mut self.presence_due) {

@@ -96,6 +96,16 @@ Stand 2026-11-29 (Schritt 1 gebaut, zum Testen):
 - N4 erledigt: Punkt mit Zahl in der Leiste (Telefon, Tablet); ein Tipp öffnet das Startfeld bei den Läufen. Desktop behält die Chips.
 - U11 erledigt für Gebiete, Läufe, Personen, Einladungen und die Rollen beim Einladen (gleiche Suche wie die Leiste: jedes Wort, Umlaute
   egal, ein Tippfehler verziehen).
+- N5 gebaut (Schritt 2): der Marker-Knopf unten rechts (Linkshänder links), auch auf dem Desktop. Seine Karte fragt das Gebiet (nur bei
+  mehreren; die mit laufendem Lauf zuerst, ab sieben ein Suchfeld), dann „Mitmachen“ (Lauf läuft und man darf hinein), „Lauf starten“
+  (keiner läuft, man darf starten; das Blatt zum Starten, danach direkt markieren) oder „Ohne Lauf“. Gibt es nichts zu wählen, geht der
+  Knopf direkt in die Werkbank. „Neues Gebiet zeichnen“ ist die letzte Zeile der Karte für alle, die zeichnen dürfen; der Stift-Knopf ist
+  weg. „Fertig“ beendet auch das Mitmachen.
+  Mitmachen heißt: das Gerät meldet seinen Lauf (`ClientMsg::Presence`), nach jedem Wiederverbinden erneut und, wenn der Lauf gerade erst
+  auf dem Gerät gestartet wurde, noch einmal, sobald der Server ihn hat. Wer in einem Lauf sein darf, sagt eine Regel in `fm-domain`
+  (`judge::may_join`: Lauf läuft, man darf im Gebiet markieren, ein geschlossener Lauf gehört nur dem, der ihn geöffnet hat); der Server
+  gibt nur weiter, was sie erlaubt, und leert einen beendeten Lauf. Vorher sandte die App ihren Lauf nie, und der Server nahm jeden an.
+  Offen aus U5: Nachtragen in einen beendeten Lauf (D1), Gruppenlink eines Laufs (P6).
 
 Nachtragen in einen beendeten Lauf (Wunsch zu U5) gibt das Modell nicht her (ein Lauf zählt nur Markierungen in seinem Zeitfenster); das
 braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
@@ -147,7 +157,7 @@ braucht eine Regel in `fm-domain` und ist ein eigener Punkt (**D1**).
 Geändert am 2026-11-29 auf Wunsch des Eigentümers: das Bedienkonzept kommt vor den übrigen Fehlern. Erledigt vorher: B7, B10, U3, U6, B13
 und (Zeichnen/Lasso) B1 zum Teil (Einrasten an Nachbargrenzen), B2 (Lasso als Linie), B3 (kreuzende Ecke wird nicht gesetzt).
 
-1. Navigation N1–N7 (Stand 2026-11-29: N1–N4 gebaut, der Menüknopf von U1 war eine Zwischenstufe), dann U9.
+1. Navigation N1–N7 (Stand 2026-11-29: N1–N5 gebaut, der Menüknopf von U1 war eine Zwischenstufe), dann U9.
 2. Fehler: B8, B9, B11; B1 vollständig (verbundenes Zeichnen mit `fm_area::connect`).
 3. Ports: P1, P2, P3, P4, P5, P6, P10, dann P7, P8, P9, P11.
 4. Polieren: B4, B5, B6, B11, B12, B13, U7, U8, U10, U12.

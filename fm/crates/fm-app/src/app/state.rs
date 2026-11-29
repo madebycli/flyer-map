@@ -71,8 +71,11 @@ pub enum Place {
     Help,
     /// Name and Gruppe of a Gebiet just drawn.
     SaveDrawing,
-    /// Start a Lauf in a Gebiet.
-    StartLauf(GebietId),
+    /// Start a Lauf in a Gebiet; `then_mark`: and go marking in it at once, out with it (the marker button, Plan 064 N5).
+    StartLauf {
+        gebiet: GebietId,
+        then_mark: bool,
+    },
 }
 
 /// What the map is asked to do.
@@ -150,6 +153,8 @@ pub struct Ui {
     pub search: RwSignal<String>,
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
+    /// The card of the marker button is open (which Gebiet, which Lauf; Plan 064 N5).
+    pub choosing: RwSignal<bool>,
     /// The words that filter the list on show (Plan 064 U11); empty: all of it.
     pub filter: RwSignal<String>,
     /// The marking bar is unfolded into the statuses or the tools.
@@ -187,6 +192,7 @@ impl Ui {
             camera: RwSignal::new(None),
             picker: RwSignal::new(None),
             filter: RwSignal::new(String::new()),
+            choosing: RwSignal::new(false),
             gesture: RwSignal::new(false),
             flash: RwSignal::new(None),
             studio: RwSignal::new(false),

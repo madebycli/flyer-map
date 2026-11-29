@@ -83,6 +83,13 @@ async function work(page) {
   await page.waitForTimeout(800);
 }
 
+/** A new Gebiet from the map: the last line of the marker's card (Plan 064 N5: there is no second button for it). */
+async function drawNew(page) {
+  await page.getByRole('button', { name: 'Markieren' }).click();
+  await page.locator('.marker-card').getByRole('button', { name: 'Neues Gebiet zeichnen' }).click();
+  await page.waitForSelector('.bench');
+}
+
 const rect = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { x: r.x, y: r.y, w: r.width, h: r.height, b: r.bottom }; }, sel);
 const paint = (page) => page.locator('.bench-paint').getAttribute('aria-label');
 const tool = (page) => page.locator('.bench-tool').getAttribute('aria-label');
@@ -207,10 +214,25 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 // 2. keys on a desktop: 1 2 3 and T W S L A, Escape folds
 {
   const { context, page, errors } = await open(1280, 800, 'Mitglied', true);
-  // the list beside the map follows what arrives later: the houses of a Gebiet come from the background thread after the list is drawn
-  const counted = await page.waitForFunction(() => [...document.querySelectorAll('.panel .list-item')].some((r) => r.textContent.includes('Nordstadt') && /[1-9]\d* Häuser/.test(r.textContent)), null, { timeout: 15000 }).then(() => true, () => false);
-  ok(counted, 'desktop: the list shows the houses once they are there');
+  // the list beside the map says how many houses each Gebiet has (counted when its map was pinned, nothing to put together for it)
+  ok(await page.locator('.panel .list-item', { hasText: 'Nordstadt' }).first().textContent().then((t) => /[1-9]\d* Häuser/.test(t)), 'desktop: the list shows the houses of a Gebiet');
   await work(page);
+  // and it follows the marks as they come (B15: a row keyed by the Gebiet's name alone kept its old numbers): a loop of the lasso
+  const was = await page.locator('.panel .list-item', { hasText: 'Nordstadt' }).first().textContent();
+  await page.keyboard.press('l');
+  const spots = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    return m.queryRenderedFeatures({ layers: m.getStyle().layers.filter((l) => l.source === 'fm-houses' || l.source === 'fm-dots').map((l) => l.id) })
+      .map((f) => m.project(f.geometry.type === 'Point' ? f.geometry.coordinates : f.geometry.coordinates[0][0])).map((p) => [p.x + c.x, p.y + c.y]);
+  });
+  const [lx, ly] = spots[Math.floor(spots.length / 2)];
+  const ring = Array.from({ length: 24 }, (_, i) => [lx + 90 * Math.cos((i / 23) * 2 * Math.PI), ly + 90 * Math.sin((i / 23) * 2 * Math.PI)]);
+  await page.mouse.move(ring[0][0], ring[0][1]);
+  await page.mouse.down();
+  for (const [x, y] of ring.slice(1)) await page.mouse.move(x, y);
+  await page.mouse.up();
+  const followed = await page.waitForFunction((w) => [...document.querySelectorAll('.panel .list-item')].some((r) => r.textContent.includes('Nordstadt') && r.textContent !== w), was, { timeout: 8000 }).then(() => true, () => false);
+  ok(followed, `desktop: the list follows the marks (${was.trim()} -> ${(await page.locator('.panel .list-item', { hasText: 'Nordstadt' }).first().textContent()).trim()})`);
   await page.keyboard.press('2');
   ok((await paint(page)) === 'Status: Später', 'desktop: 2 is "Später"');
   await page.keyboard.press('w');
@@ -325,7 +347,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.waitForTimeout(300);
   // nothing floats over a page: scrolled to the end, a finger anywhere on the last entry meets the entry, also at its end and its lower
   // edge (where the button at the bottom of the map stands; this page has more entries than fit, and the map shows that button here)
-  ok(await page.locator('.workbar .fab, .marker-btn').count() >= 1, 'way: the map has its button at the bottom while the page is open');
+  ok(await page.locator('.marker-btn').count() === 1, 'way: the map has its button at the bottom while the page is open');
   await page.evaluate(() => { const b = document.querySelector('.page .studio-body'); b.scrollTop = b.scrollHeight; });
   await page.waitForTimeout(200);
   ok(await page.evaluate(() => {
@@ -343,9 +365,91 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.evaluate(() => { const s = document.querySelector('.snackbar'); s.classList.add('open'); s.querySelector('.grow').textContent = 'Eine Meldung'; });
   await page.waitForTimeout(500);
   const snack = await rect(page, '.snackbar');
-  ok(!meets(snack, await rect(page, '.workbar.idle .fab')), `way: a message does not cover the button at the bottom (${Math.round(snack.b)} px)`);
+  ok(!meets(snack, await rect(page, '.marker-btn')), `way: a message does not cover the button at the bottom (${Math.round(snack.b)} px)`);
   await page.evaluate(() => document.querySelector('.snackbar').classList.remove('open'));
   ok(errors.length === 0, `way: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 11. the marker (Plan 064 N5): one button at the bottom. It asks which Gebiet and how (with the Lauf under way, a new Lauf, without one),
+//     then the bench takes its place, and "Fertig" brings it back. Being out with a Lauf is what the others see ("gerade online" in it).
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied');
+  const marker = page.getByRole('button', { name: 'Markieren' });
+  const search = page.getByRole('searchbox', { name: 'Suchen oder Befehl' });
+  // how many are out with the Lauf of the Nordstadt, as its sheet says (the others' devices hear the same)
+  const online = async () => {
+    await search.fill('Nordstadt');
+    await page.locator('.search-results').getByRole('button', { name: /^Nordstadt/ }).first().click();
+    await page.locator('.sheet.open .gebiet-sheet').waitFor();
+    const n = Number((await page.locator('.sheet.open').textContent()).match(/(\d+) gerade online/)?.[1]);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    return n;
+  };
+  const becomes = async (want) => { let n; for (let i = 0; i < 12; i++) { n = await online(); if (n === want) break; await page.waitForTimeout(500); } return n; };
+  const before = await online();
+  ok(await marker.isVisible() && await page.getByRole('button', { name: 'Gebiet zeichnen' }).count() === 0, 'marker: one button at the bottom, no pen');
+  const btn = await rect(page, '.marker-btn');
+  ok(390 - (btn.x + btn.w) <= 24 && 844 - btn.b <= 24 && btn.w >= 56, `marker: at the bottom right, under the thumb (${Math.round(btn.w)} px)`);
+  await marker.click();
+  await page.waitForTimeout(500);
+  const rows = await page.locator('.marker-card .list-item .list-headline').allTextContents();
+  ok(rows[0] === 'Nordstadt' && rows.includes('Am Hang') && !rows.includes('Südviertel') && !rows.includes('Neues Gebiet zeichnen'), `marker: the member's Gebiete, the one with a Lauf first (${rows.join(', ')})`);
+  const card = await rect(page, '.marker-card');
+  ok(card.b <= btn.y - 4 && card.x >= 0 && card.y > (await rect(page, '.top .searchbar')).b, 'marker: the card stands above the button, on the screen, under the search');
+  await shot(page, 'marker-card');
+  // a tap on the map closes it and does nothing else; so does Escape
+  await page.mouse.click(100, 300);
+  await page.waitForTimeout(400);
+  ok(!(await page.locator('.marker.open').count()) && !(await page.locator('.sheet.open').count()), 'marker: a tap on the map only closes the card');
+  await marker.click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(!(await page.locator('.marker.open').count()), 'marker: Escape closes the card');
+  // the Nordstadt has a Lauf under way: with it, or without
+  await marker.click();
+  await page.locator('.marker-card').getByRole('button', { name: /^Nordstadt/ }).click();
+  await page.waitForTimeout(300);
+  const how = await page.locator('.marker-card .list-item .list-headline').allTextContents();
+  ok(how.join('|') === 'Mitmachen|Ohne Lauf', `marker: with the Lauf under way or without (${how.join('|')})`);
+  await shot(page, 'marker-how');
+  await page.locator('.marker-card').getByRole('button', { name: /^Mitmachen/ }).click();
+  await page.waitForSelector('.bench');
+  ok(await page.locator('.marker-btn').count() === 0 && await page.locator('.bench').isVisible(), 'marker: the bench takes the place of the button');
+  const now = await becomes(before + 1);
+  ok(now === before + 1, `marker: out with the Lauf, one more is online in it (${before} -> ${now})`);
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.waitForTimeout(400);
+  ok(await page.locator('.bench').count() === 0 && await marker.isVisible(), 'marker: "Fertig" brings the button back');
+  const after = await becomes(before);
+  ok(after === before, `marker: done, no longer out with the Lauf (${after})`);
+  ok(errors.length === 0, `marker: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+// 11b. the Leitung: a new Gebiet is the last line of the card; a Gebiet without a Lauf offers to start one, and starting it goes marking
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  await page.getByRole('button', { name: 'Markieren' }).click();
+  await page.waitForTimeout(400);
+  const rows = await page.locator('.marker-card .list-item .list-headline').allTextContents();
+  ok(rows[rows.length - 1] === 'Neues Gebiet zeichnen', `marker: who may draw finds a new Gebiet as the last line (${rows.join(', ')})`);
+  await page.locator('.marker-card').getByRole('button', { name: /^Am Hang/ }).click();
+  await page.waitForTimeout(300);
+  const how = await page.locator('.marker-card .list-item .list-headline').allTextContents();
+  ok(how.join('|') === 'Lauf starten|Ohne Lauf', `marker: no Lauf under way: start one, or without (${how.join('|')})`);
+  await page.locator('.marker-card').getByRole('button', { name: /^Lauf starten/ }).click();
+  await page.locator('.sheet.open').getByRole('button', { name: 'Lauf starten' }).click();
+  const working = await page.waitForSelector('.bench', { timeout: 5000 }).then(() => true, () => false);
+  ok(working && !(await page.locator('.sheet.open').count()), 'marker: the Lauf is started and the bench is there');
+  await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+  await page.locator('.startfeld').waitFor();
+  // (the device judges the start once it holds the Gebiet's sheet, which comes with opening it a moment later)
+  await page.waitForFunction(() => [...document.querySelectorAll('.startfeld ul[aria-label="Gerade unterwegs"] .list-headline')].some((h) => h.textContent === 'Am Hang'), null, { timeout: 5000 }).catch(() => {});
+  const out = await page.locator('.startfeld ul[aria-label="Gerade unterwegs"] .list-headline').allTextContents();
+  ok(out.includes('Am Hang'), `marker: the new Lauf is under way (${out.join(', ')})`);
+  ok(errors.length === 0, `marker: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 
@@ -363,8 +467,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
 // 4. drawing a Gebiet: the same pill, corners counted, done from three
 {
   const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
-  await page.getByRole('button', { name: 'Gebiet zeichnen' }).click();
-  await page.waitForSelector('.bench');
+  await drawNew(page);
   const map = await rect(page, '.map');
   ok(await page.getByRole('button', { name: 'Fertig' }).isDisabled(), 'draw: done waits for three corners');
   for (const [fx, fy] of [[0.2, 0.2], [0.5, 0.18], [0.45, 0.32]]) await page.mouse.click(map.x + map.w * fx, map.y + map.h * fy);
@@ -378,8 +481,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   // drawn to the end: named, saved, the houses derived on the background thread
   const asked = [];
   page.on('request', (r) => asked.push(new URL(r.url()).pathname));
-  await page.getByRole('button', { name: 'Gebiet zeichnen' }).click();
-  await page.waitForSelector('.bench');
+  await drawNew(page);
   // a free square on the screen, beside every Gebiet the place already has
   const free = await page.evaluate(() => {
     const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
@@ -553,8 +655,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   const wx = Math.min(...ring.map((p) => p[0])), ex = Math.max(...ring.map((p) => p[0])), ny = Math.min(...ring.map((p) => p[1]));
   const w = ex - wx;
   const A = [wx + w * 0.2, ny + 6], B = [wx + w * 0.2, ny - 160], C = [wx + w * 0.7, ny - 160], D = [wx + w * 0.7, ny + 6];
-  await page.getByRole('button', { name: 'Gebiet zeichnen' }).first().click();
-  await page.waitForSelector('.bench');
+  await drawNew(page);
   const corners = async () => Number((await page.locator('.bench-count').textContent()).trim());
   for (const [x, y] of [A, B, C]) { await page.mouse.click(x, y); await page.waitForTimeout(150); }
   ok(await corners() === 3, 'draw: three corners');

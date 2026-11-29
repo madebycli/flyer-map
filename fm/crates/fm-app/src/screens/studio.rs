@@ -142,7 +142,7 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
                     .values()
                     .filter(|h| !h.deleted && h.value.gruppe == gid && search::fits(&format!("{} {title}", h.value.name), &q))
                     .map(|h| {
-                        let houses = core.ground(&h.value.id).map_or(0, |g| g.field.houses.len() as u32);
+                        let houses = overview::houses(&h.value);
                         let tally = core.peek(|i| i.device.tally(&h.value.id)).unwrap_or_default();
                         Line { id: h.value.id.clone(), name: h.value.name.clone(), houses, progress: Progress::of(&tally, houses) }
                     })

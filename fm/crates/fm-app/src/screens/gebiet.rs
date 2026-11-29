@@ -203,7 +203,7 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                         }}
                         <ButtonGroup>
                             <Show when=move || s.may_run && s.run.is_none() && s.art == Art::Austeilen>
-                                <Button label="Lauf starten" tone=Tone::Tonal icon=IconName::Flag on_click={ let g = g2.clone(); move |()| ui.show(Place::StartLauf(g.clone())) } />
+                                <Button label="Lauf starten" tone=Tone::Tonal icon=IconName::Flag on_click={ let g = g2.clone(); move |()| ui.show(Place::StartLauf { gebiet: g.clone(), then_mark: false }) } />
                             </Show>
                             <Show when=move || s.may_collect && s.collected_by_me.is_none() && s.art == Art::Abholen>
                                 <Button label="Übernehmen" tone=Tone::Tonal icon=IconName::Hand on_click={ let g = g3.clone(); move |()| act(core, ui, Body::Collect { gebiet: g.clone() }, "Übernommen") } />
