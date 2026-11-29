@@ -38,11 +38,19 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
     let gruppe = RwSignal::new(None::<GruppeId>);
     let art = RwSignal::new(Art::Austeilen);
     let tail = crate::core::now();
+    // the Gebiete already there: a drawing that begins and ends on one of them takes its border in between (Plan 064 B1)
+    let others = Memo::new(move |_| {
+        core.read(|i| i.device.world().gebiete.values().filter(|h| !h.deleted).map(|h| h.value.ring.clone()).collect::<Vec<_>>()).unwrap_or_default()
+    });
     let body = Memo::new(move |_| {
-        let mut ring = ui.drawing.get().unwrap_or_default();
-        if let Some(first) = ring.first().copied() {
-            ring.push(first);
-        }
+        let corners = ui.drawing.get().unwrap_or_default();
+        let ring = others.with(|o| fm_area::along_neighbour(&corners, o)).unwrap_or_else(|| {
+            let mut ring = corners.clone();
+            if let Some(first) = ring.first().copied() {
+                ring.push(first);
+            }
+            ring
+        });
         let n = name.get();
         Body::Gebiet {
             gebiet: GebietIn {

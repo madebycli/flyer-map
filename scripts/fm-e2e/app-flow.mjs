@@ -176,6 +176,15 @@ ok(cached.app && cached.wasm && cached.index, `the app is kept on the device (${
 ok(cached.piece, 'the piece of map seen is kept on the device');
 const last = await mio.page.evaluate(() => JSON.parse(localStorage.getItem('fm7/last') ?? 'null'));
 ok(last?.aktion?.name === 'Frühjahr', 'the device remembers the Aktion to go on in without network');
+// a Lauf started elsewhere shows on the phone without a reload, and goes when it ends (Plan 064 B11: Läufe came late or after a reload)
+const lauf = { id: `lauf-${Date.now().toString(36)}`, gebiet: 'nordstadt', persons: 2, join: 'team' };
+const started = await call('POST', `/v6/aktionen/${aktion}/push`, { cookie: owner, body: { commands: [command({ t: 'run-start', run: lauf })] } });
+ok(started.json.answers?.[0]?.verdict?.t === 'accepted', 'a Lauf is started on another device');
+const shown = await mio.page.waitForFunction(() => !!document.querySelector('.top .searchbar .live-pill'), null, { timeout: 20000 }).then(() => true, () => false);
+ok(shown, 'the phone shows somebody out at once (the dot in the bar), without a reload');
+await call('POST', `/v6/aktionen/${aktion}/push`, { cookie: owner, body: { commands: [command({ t: 'run-end', id: lauf.id })] } });
+const gone = await mio.page.waitForFunction(() => !document.querySelector('.top .searchbar .live-pill'), null, { timeout: 20000 }).then(() => true, () => false);
+ok(gone, 'and nobody once it has ended');
 
 // 5. a passkey: added on the desktop, then signing in without a password
 const cdp = await lea.context.newCDPSession(lea.page);

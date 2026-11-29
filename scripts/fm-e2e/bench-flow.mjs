@@ -551,6 +551,81 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await context.close();
 }
 
+// 13. fingers on a phone (found on the owner's phone, 2026-11-29): touch events, not a mouse. The browser ends the pointer of a touch after
+//     its first move, so the tools must follow the touch itself. As in v5: a finger that rests a moment is taken by the tool (a ring shows
+//     it) and draws, the map stays; Lasso and Wischen set houses, Wischen is a wide see-through stroke (Plan 064 B4); a finger that moves
+//     at once moves the map, and so do two fingers.
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied');
+  await page.getByRole('button', { name: 'Markieren' }).tap();
+  await page.locator('.marker-card').getByRole('button', { name: /^Nordstadt/ }).tap();
+  await page.locator('.marker-card').getByRole('button', { name: /^Ohne Lauf/ }).tap();
+  await page.waitForSelector('.bench');
+  await page.waitForFunction(() => ['fm-houses', 'fm-dots'].some((s) => window.__fmMap.querySourceFeatures(s).length > 0), null, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const centre = () => page.evaluate(() => window.__fmMap.getCenter().toArray().join());
+  const choose = async (name) => { await page.locator('.bench-tool').tap(); await page.waitForTimeout(300); await page.getByRole('radio', { name }).tap(); await page.waitForTimeout(400); };
+  const said = () => page.evaluate(() => Number(document.querySelector('.bench-flash')?.textContent.replace(/\D/g, '') || 0));
+  // the middle of the open houses on screen
+  const [cx, cy] = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect(); const xs = [];
+    for (const s of ['fm-dots', 'fm-houses']) for (const f of m.querySourceFeatures(s)) {
+      if (m.getFeatureState({ source: s, id: f.properties.key }).s) continue;
+      const g = f.geometry; const p = m.project(g.type === 'Point' ? g.coordinates : g.coordinates[0][0]);
+      if (p.x > 60 && p.x < c.width - 60 && p.y > 200 && p.y < c.height - 220) xs.push([c.x + p.x, c.y + p.y]);
+    }
+    xs.sort((a, b) => a[0] - b[0]); return xs[Math.floor(xs.length / 2)] ?? [195, 420];
+  });
+  // Lasso by finger
+  await choose('Lasso');
+  const was = await centre();
+  const loop = Array.from({ length: 30 }, (_, i) => [cx + 80 * Math.cos((i / 29) * 2 * Math.PI), cy + 80 * Math.sin((i / 29) * 2 * Math.PI)]);
+  await touch('touchStart', [loop[0]]);
+  await page.waitForTimeout(260);
+  ok(await page.locator('.map .fm-arm.on').count() === 1, 'finger: resting a moment, it is taken by the tool (the ring)');
+  for (const p of loop.slice(1)) await touch('touchMove', [p]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  const lassoed = await said();
+  ok(lassoed >= 2 && await centre() === was, `finger: a loop of the lasso sets the houses in it, the map stays (${lassoed})`);
+  // Wischen by finger: a wide see-through stroke while drawing, then the houses along it
+  await choose('Wischen');
+  const line = Array.from({ length: 20 }, (_, i) => [60 + i * 14, cy + 40]);
+  await touch('touchStart', [line[0]]);
+  await page.waitForTimeout(260);
+  for (const p of line.slice(1, 15)) await touch('touchMove', [p]);
+  await page.waitForTimeout(150);
+  const stroke = await page.evaluate(([x, y]) => {
+    const el = document.querySelector('.map canvas.fm-ink'); if (!el) return null;
+    const r = el.getBoundingClientRect(); const k = el.width / r.width;
+    const a = (px, py) => el.getContext('2d').getImageData(Math.round((px - r.x) * k), Math.round((py - r.y) * k), 1, 1).data[3];
+    return { on: a(x, y), beside: a(x, y + 16), away: a(x, y + 40), opacity: getComputedStyle(el).opacity };
+  }, [line[8][0], line[8][1]]);
+  ok(stroke && stroke.on > 0 && stroke.beside > 0 && stroke.away === 0 && Number(stroke.opacity) < 0.6, `finger: Wischen is a wide see-through stroke (${JSON.stringify(stroke)})`);
+  for (const p of line.slice(15)) await touch('touchMove', [p]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  ok(await page.locator('.bench-flash').count() === 1 && await centre() === was, 'finger: Wischen sets the houses along it, the map stays');
+  // a finger that moves at once moves the map, and sets nothing
+  const flashes = await page.locator('.bench-flash').getAttribute('data-seq');
+  await touch('touchStart', [[200, 380]]);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', [[200 + i * 8, 380 + i * 6]]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  const moved = await centre();
+  ok(moved !== was && await page.locator('.bench-flash').getAttribute('data-seq') === flashes, 'finger: moving at once, it moves the map and sets nothing');
+  // two fingers move the map too
+  await touch('touchStart', [[150, 400], [250, 400]]);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [[150 + i * 10, 400 + i * 8], [250 + i * 10, 400 + i * 8]]);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(400);
+  ok(await centre() !== moved, 'finger: two fingers move the map while a stroke tool is in the hand');
+  ok(errors.length === 0, `finger: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
 // 3. a viewer: only how far, and done
 {
   const { context, page, errors } = await open(390, 844, 'Zuschauen');
@@ -779,6 +854,41 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(made, 'draw: the Gebiet beside the other is saved');
   await shot(page, 'bench-draw-beside');
   ok(errors.length === 0, `draw beside: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 9b. round a neighbour's corner (Plan 064 B1): from the west side of the Südviertel out and round its south-west corner back onto its
+//     south side. A straight closing line would cut the corner off the neighbour (refused); the new Gebiet takes the neighbour's border
+//     between its two ends, corner included, and is saved
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  const box = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const f = m.getSource('fm-areas').serialize().data.features.find((x) => x.properties.key === 'suedviertel');
+    const xs = f.geometry.coordinates[0].map((p) => { const q = m.project(p); return [c.x + q.x, c.y + q.y]; });
+    return { w: Math.min(...xs.map((p) => p[0])), e: Math.max(...xs.map((p) => p[0])), n: Math.min(...xs.map((p) => p[1])), s: Math.max(...xs.map((p) => p[1])) };
+  });
+  const h = box.s - box.n, wd = box.e - box.w;
+  await drawNew(page);
+  for (const [x, y] of [[box.w - 2, box.s - h * 0.3], [box.w - 50, box.s - h * 0.3], [box.w - 50, box.s + 50], [box.w + wd * 0.5, box.s + 50], [box.w + wd * 0.5, box.s + 2]]) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(150);
+  }
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.getByLabel('Name des Gebiets').fill('Um die Ecke');
+  await page.waitForTimeout(400);
+  const save = page.getByRole('button', { name: 'Speichern' });
+  ok(await save.isEnabled(), `draw round a corner: it takes the neighbour's border and overlaps nothing (${(await page.locator('.sheet.open').textContent()).replace(/\s+/g, ' ').slice(0, 120)})`);
+  await save.click();
+  const corner = await page.waitForFunction(() => {
+    const m = window.__fmMap; const all = m.getSource('fm-areas').serialize().data.features;
+    const sv = all.find((x) => x.properties.key === 'suedviertel')?.geometry.coordinates[0] ?? [];
+    const sw = sv.reduce((a, p) => (p[0] <= a[0] && p[1] <= a[1] ? p : a), sv[0]);
+    const made = all.find((x) => x.properties.name === 'Um die Ecke' || String(x.properties.key).startsWith('um-die-ecke'));
+    return made && made.geometry.coordinates[0].some((p) => Math.abs(p[0] - sw[0]) < 1e-9 && Math.abs(p[1] - sw[1]) < 1e-9);
+  }, null, { timeout: 15000 }).then(() => true, () => false);
+  ok(corner, "draw round a corner: the new Gebiet has the neighbour's corner on its border");
+  ok(errors.length === 0, `draw round a corner: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 

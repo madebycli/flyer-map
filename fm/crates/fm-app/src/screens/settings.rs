@@ -88,15 +88,21 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                 />
             </ul>
             <Button label="Hilfe" tone=Tone::Text icon=IconName::Help on_click=move |()| ui.show(crate::app::state::Place::Help) />
-            <p class="body-s muted">{format!("Flyer Map 7 · Protokoll {}", fm_protocol::VERSION)}</p>
+            <p class="body-s muted">{format!("Flyer Map 8 · Protokoll {}", fm_protocol::VERSION)}</p>
         </div>
     }
 }
 
 #[component]
 pub fn Help() -> impl IntoView {
-    let topics: [(IconName, &str, &str); 7] = [
-        (IconName::MapPin, "Gebiet wählen", "Tippe auf ein Gebiet und dann auf „Hier verteilen“. Seine Häuser erscheinen auf der Karte."),
+    let topics: [(IconName, &str, &str); 10] = [
+        (IconName::Search, "Suchleiste", "Antippen zeigt Gebiete, Läufe, Team und Einladen. Tippen sucht Straßen, Häuser, Gebiete, Personen und Befehle."),
+        (
+            IconName::Tap,
+            "Markieren",
+            "Der Knopf unten rechts: Gebiet wählen, dann mit dem laufenden Lauf mitmachen, einen Lauf starten oder ohne Lauf markieren. „Fertig“ beendet es.",
+        ),
+        (IconName::MapPin, "Gebiet antippen", "Zeigt, wie weit es ist und wer unterwegs ist. „Hier verteilen“ geht auch von dort."),
         (
             IconName::Tap,
             "Tippen",
@@ -108,8 +114,9 @@ pub fn Help() -> impl IntoView {
         (
             IconName::Check,
             "Status und Werkzeug",
-            "Unten antippen klappt die Auswahl auf. Schneller: draufdrücken, auf die Wahl ziehen, loslassen. Tasten: 1 2 3 und T W S L A.",
+            "Unten antippen klappt die Auswahl auf. Schneller: draufdrücken, auf die Wahl ziehen, loslassen. Tasten: 1 2 3 4 und T W S L A.",
         ),
+        (IconName::Fit, "Mehr Karte", "Ein Tipp auf eine leere Stelle der Karte blendet Leiste und Knöpfe aus, der nächste holt sie zurück."),
         (IconName::CloudOff, "Ohne Netz", "Alles geht auch ohne Verbindung. Änderungen warten auf dem Gerät und gehen raus, sobald es wieder Netz gibt."),
     ];
     view! {

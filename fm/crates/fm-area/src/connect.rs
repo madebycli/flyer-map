@@ -56,3 +56,20 @@ pub fn connect(areas: &[Ring], start: BorderPoint, path: &[LngLat], end: BorderP
         }
     })
 }
+
+/// A Gebiet drawn corner by corner that begins and ends on the border of one neighbour (Plan 064 B1): between its two ends it takes that
+/// neighbour's border, corner for corner, instead of a straight line that would cut into the neighbour or leave a gap. `None` when the
+/// drawing does not begin and end on the same neighbour, or the connection is not a valid Gebiet (then the drawing is taken as it is).
+pub fn along_neighbour(corners: &[LngLat], areas: &[Ring]) -> Option<Ring> {
+    const ON_BORDER_M: f64 = 0.05;
+    let n = corners.len();
+    if n < 3 {
+        return None;
+    }
+    let start = crate::snap(corners[0], areas, ON_BORDER_M, ON_BORDER_M).border?;
+    let end = crate::snap(corners[n - 1], areas, ON_BORDER_M, ON_BORDER_M).border?;
+    if start.area != end.area {
+        return None;
+    }
+    connect(areas, start, &corners[1..n - 1], end, Mode::New).ok().map(|o| o.ring)
+}

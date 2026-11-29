@@ -15,7 +15,7 @@ use leptos::{prelude::*, task::spawn_local};
 
 fn about(p: Persona) -> (Role, &'static str, IconName) {
     match p {
-        Persona::Admin => (Role::Admin, "Gebiete zeichnen, Gruppen und Zugänge verwalten, alles sehen", IconName::Shield),
+        Persona::Admin => (Role::Admin, "Gebiete zeichnen, Gruppen und Einladungen verwalten, alles sehen", IconName::Shield),
         Persona::Lead => (Role::Lead, "Die Gruppe Nord führen: Gebiete, Läufe, Leute einladen", IconName::Flag),
         Persona::Member => (Role::Member, "In den Gebieten der Gruppe Nord verteilen und markieren", IconName::Tap),
         Persona::Viewer => (Role::Viewer, "Zusehen, wie weit alles ist, ohne etwas zu ändern", IconName::Eye),

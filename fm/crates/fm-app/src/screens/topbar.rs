@@ -33,9 +33,9 @@ fn entries(core: Core) -> Vec<Entry> {
     if draw {
         out.push(cmd("Neues Gebiet zeichnen", "anlegen erstellen umriss", Cmd::NewGebiet));
     }
-    out.push(cmd("Liste der Gebiete", "übersicht gebiete studio verwalten", Cmd::Studio));
+    out.push(cmd("Gebiete", "liste übersicht studio verwalten", Cmd::Studio));
     if manage {
-        out.push(cmd("Leute einladen", "einladung code zugang personen", Cmd::People));
+        out.push(cmd("Einladen", "leute einladung code zugang personen", Cmd::People));
     }
     out.push(cmd("Einstellungen", "vibration design", Cmd::Settings));
     out.push(cmd("Hilfe", "anleitung erklärung wie", Cmd::Help));

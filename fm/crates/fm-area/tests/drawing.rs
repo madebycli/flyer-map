@@ -122,3 +122,22 @@ fn snapping_reaches_only_so_far() {
     assert!((b.t - 0.5).abs() < 1e-6);
     assert_eq!(edge.point[0], 13.01);
 }
+
+/// Plan 064 B1: corners drawn from one side of a neighbour round its corner to the other side make a Gebiet that takes the neighbour's
+/// border between them, corner included; the straight line would have cut across the neighbour.
+#[test]
+fn a_drawing_from_a_neighbours_border_to_its_border_takes_that_border() {
+    let nb = square(13.0, 51.0, 13.01, 51.01);
+    // on its east side, out to the north-east, back onto its north side
+    let corners = vec![[13.01, 51.005], [13.02, 51.005], [13.02, 51.02], [13.005, 51.02], [13.005, 51.01]];
+    let ring = fm_area::along_neighbour(&corners, std::slice::from_ref(&nb)).expect("both ends on the neighbour");
+    assert!(ring.iter().any(|p| (p[0] - 13.01).abs() < 1e-12 && (p[1] - 51.01).abs() < 1e-12), "the neighbour's corner is on the new border: {ring:?}");
+    assert!(fm_area::check(&ring, std::slice::from_ref(&nb)).is_ok(), "and it does not overlap the neighbour");
+    let mut straight = corners.clone();
+    straight.push(corners[0]);
+    assert!(fm_area::check(&straight, std::slice::from_ref(&nb)).is_err(), "taken as drawn it would have cut across the neighbour");
+    // ends on two different Gebiete, or not on a border: taken as drawn
+    let other = square(13.03, 51.0, 13.04, 51.01);
+    assert!(fm_area::along_neighbour(&[[13.01, 51.005], [13.02, 51.015], [13.03, 51.005]], &[nb.clone(), other]).is_none());
+    assert!(fm_area::along_neighbour(&[[13.011, 51.005], [13.02, 51.005], [13.02, 51.02], [13.005, 51.02]], &[nb]).is_none());
+}

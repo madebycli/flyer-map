@@ -11,7 +11,7 @@ pub fn tab_name(tab: StudioTab) -> &'static str {
         StudioTab::Gebiete => "Gebiete",
         StudioTab::Laeufe => "Läufe",
         StudioTab::Personen => "Personen",
-        StudioTab::Zugaenge => "Zugänge",
+        StudioTab::Zugaenge => "Einladungen",
     }
 }
 

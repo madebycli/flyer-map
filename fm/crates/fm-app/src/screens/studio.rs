@@ -85,7 +85,7 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
                 <Choice
                     label="Team"
                     tonal=true
-                    options=vec![(StudioTab::Personen, "Personen", Some(IconName::Users)), (StudioTab::Zugaenge, "Einladen", Some(IconName::Link))]
+                    options=vec![(StudioTab::Personen, "Personen", Some(IconName::Users)), (StudioTab::Zugaenge, "Einladungen", Some(IconName::Link))]
                     value=ui.studio_tab
                     on_change=move |t| ui.studio_tab.set(t)
                 />
@@ -275,7 +275,7 @@ fn Laeufe(core: Core, ui: Ui) -> impl IntoView {
     view! {
         <Show when=move || runs.with(Vec::is_empty)>
             <Show when=move || ui.filter.with(String::is_empty) fallback=NoneFits>
-                <Empty icon=IconName::Flag title="Kein Lauf" text="Einen Lauf startest du im Blatt eines Gebiets. Dann sehen alle, wer unterwegs ist." />
+                <Empty icon=IconName::Flag title="Kein Lauf" text="Einen Lauf startest du mit dem Knopf unten rechts." />
             </Show>
         </Show>
         <ul class="list">

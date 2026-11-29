@@ -22,7 +22,7 @@ mod split;
 mod within;
 
 pub use check::{check, MIN_AREA_M2};
-pub use connect::{connect, Mode, Outcome};
+pub use connect::{along_neighbour, connect, Mode, Outcome};
 pub use error::DrawError;
 pub use path::{closing_crosses, next_crosses};
 pub use ring::{area_m2, close, open};

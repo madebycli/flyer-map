@@ -9,7 +9,7 @@ pub const TAP_REACH_PX: f64 = 22.0;
 pub const SNAP_REACH_PX: f64 = 16.0;
 pub const SNAP_CORNER_PX: f64 = 22.0;
 /// How wide a brush is (each side, pixels).
-pub const BRUSH_REACH_PX: f64 = 18.0;
+pub const BRUSH_REACH_PX: f64 = 22.0;
 
 /// Metres per screen pixel at a latitude and zoom (MapLibre: 512 px tiles).
 pub fn metres_per_px(lat: f64, zoom: f64) -> f64 {

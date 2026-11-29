@@ -84,7 +84,23 @@ pub fn Marker(core: Core, ui: Ui) -> impl IntoView {
     let any = Memo::new(move |_| {
         core.read(|i| i.device.world().gebiete.values().any(|h| !h.deleted && i.device.may(Action::Mark, &h.value.id, crate::core::now()))).unwrap_or(false)
     });
-    let all = Memo::new(move |_| if ui.choosing.get() { spots(core) } else { Vec::new() });
+    // the card keeps its lines until it has folded away into the button (else it shrinks empty: a line at the bottom); then they go
+    let filled = RwSignal::new(false);
+    Effect::new(move |_| {
+        if ui.choosing.get() {
+            filled.set(true);
+        } else {
+            set_timeout(
+                move || {
+                    if !ui.choosing.get_untracked() {
+                        filled.try_set(false);
+                    }
+                },
+                std::time::Duration::from_millis(450),
+            );
+        }
+    });
+    let all = Memo::new(move |_| if filled.get() { spots(core) } else { Vec::new() });
     let may_draw = Memo::new(move |_| core.read(|i| crate::app::rights::may_draw(&i.device, crate::core::now())).unwrap_or(false));
     let picked = RwSignal::new(None::<GebietId>);
     let find = RwSignal::new(String::new());
@@ -129,7 +145,7 @@ pub fn Marker(core: Core, ui: Ui) -> impl IntoView {
                 <span class="grow"></span>
                 <div class="marker" class:open=open>
                     <div class="marker-card" role="dialog" aria-label="Markieren" inert=move || (!open()).then_some("")>
-                        {move || open().then(|| match spot.get() {
+                        {move || filled.get().then(|| match spot.get() {
                             None => view! {
                                 <header class="marker-head">
                                     <span class="title-s grow">"Gebiet"</span>

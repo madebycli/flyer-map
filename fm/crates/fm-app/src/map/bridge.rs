@@ -27,8 +27,13 @@ extern "C" {
     pub fn unproject(map: &MlMap, x: f64, y: f64) -> Float64Array;
     pub fn project(map: &MlMap, lng: f64, lat: f64) -> Float64Array;
     pub fn view(map: &MlMap) -> Float64Array;
+    /// Does the mouse move the map?
     #[wasm_bindgen(js_name = dragPan)]
     pub fn drag_pan(map: &MlMap, on: bool);
+    /// Does one finger move the map? (Two always do.)
+    #[wasm_bindgen(js_name = fingerPan)]
+    pub fn finger_pan(map: &MlMap, on: bool);
+
     #[wasm_bindgen(js_name = zoomBy)]
     pub fn zoom_by(map: &MlMap, delta: f64);
     #[wasm_bindgen(js_name = resetNorth)]
@@ -38,9 +43,7 @@ extern "C" {
     #[wasm_bindgen(js_name = flyTo)]
     pub fn fly_to(map: &MlMap, lng: f64, lat: f64, zoom: f64);
     pub fn resize(map: &MlMap);
-    /// The lasso, filled, on a canvas over the map: `[lng, lat, ...]`, empty clears it.
-    #[wasm_bindgen(js_name = lassoInk)]
-    pub fn lasso_ink(map: &MlMap, lnglat: &[f64]);
+
     pub fn canvas(map: &MlMap) -> web_sys::HtmlElement;
     pub fn size(map: &MlMap) -> Float64Array;
 }
