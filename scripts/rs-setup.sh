@@ -7,5 +7,8 @@ version_of() { grep -A1 "name = \"$1\"\$" "$LOCK" 2>/dev/null | sed -n 's/versio
 rustup target add wasm32-unknown-unknown
 WB=$(version_of wasm-bindgen)
 WK=$(version_of worker)
-cargo install wasm-bindgen-cli --locked ${WB:+--version "$WB"}
-cargo install worker-build --locked ${WK:+--version "~${WK%.*}"}
+# only what is missing or of another version: a restored cache brings the binaries without cargo's own list of them, and `cargo install`
+# would then refuse to overwrite them
+have() { "$1" --version 2>/dev/null | awk '{print $NF}'; }
+[ -n "$WB" ] && [ "$(have wasm-bindgen)" = "$WB" ] || cargo install wasm-bindgen-cli --locked --force ${WB:+--version "$WB"}
+[ -n "$WK" ] && [ "$(have worker-build | cut -d. -f1-2)" = "${WK%.*}" ] || cargo install worker-build --locked --force ${WK:+--version "~${WK%.*}"}
