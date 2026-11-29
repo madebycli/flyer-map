@@ -183,7 +183,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   // done: the bench goes, the bar of the map comes back
   await page.getByRole('button', { name: 'Fertig' }).click();
   await page.waitForTimeout(400);
-  ok(await page.locator('.bench').count() === 0 && await page.locator('.bar-nav').isVisible(), `${w}: done leaves the Gebiet`);
+  ok(await page.locator('.bench').count() === 0 && await page.getByRole('button', { name: 'Menü' }).isVisible(), `${w}: done leaves the Gebiet`);
   ok(errors.length === 0, `${w}: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
@@ -209,16 +209,69 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await context.close();
 }
 
-// 2b. a tablet: the bench stands in the middle of the map, clear of the navigation rail
+// 2b. a tablet is used like a phone (owner, 2026-11-29): no rail and no tab bar, the global menu; the bench at the right edge
 {
   const { context, page, errors } = await open(820, 1180, 'Gruppenleitung');
+  ok(await page.locator('.rail-nav').count() === 0 && await page.locator('.bar-nav').count() === 0, 'tablet: no rail, no tab bar');
+  ok(await page.getByRole('button', { name: 'Menü' }).isVisible(), 'tablet: the menu button');
   await work(page);
   const bench = await rect(page, '.bench');
-  const rail = await rect(page, '.rail-nav');
-  ok(bench.h <= 56.5 && bench.x > rail.x + rail.w, 'tablet: one row, beside the rail');
-  ok(820 - (bench.x + bench.w) <= 32, 'tablet: at the right edge of the map, under the thumb');
+  ok(bench.h <= 56.5 && 820 - (bench.x + bench.w) <= 32, 'tablet: one row, at the right edge, under the thumb');
+  ok(await page.getByRole('button', { name: 'Menü' }).count() === 0, 'tablet: no menu while working (the map has the screen)');
   await shot(page, 'bench-820');
   ok(errors.length === 0, `tablet: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 10. the global menu of a phone (Plan 064 U1, U2): a button that opens the places as tiles; a tile opens its page, back to the map from
+//     there; a tap on the map closes the menu without doing anything else; zoom buttons right under the search
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  ok(await page.locator('.bar-nav').count() === 0, 'menu: no tab bar at the bottom');
+  const menu = page.getByRole('button', { name: 'Menü' });
+  const tiles = page.locator('.gmenu-card [role="menuitem"]');
+  ok(!(await page.locator('.gmenu.open').count()), 'menu: closed at first');
+  await menu.click();
+  await page.waitForTimeout(450);
+  ok(await page.locator('.gmenu.open').count() === 1 && await tiles.count() === 6, 'menu: six places');
+  ok((await tiles.allTextContents()).join('|') === 'Gebiete|Läufe|Team|Einladen|Einstellungen|Hilfe', `menu: ${(await tiles.allTextContents()).join('|')}`);
+  const card = await rect(page, '.gmenu-card');
+  ok(card.x >= 0 && card.x + card.w <= 390 && card.y >= 0, 'menu: the card stays on the screen');
+  await shot(page, 'menu-open');
+  // a tap on the map: the menu closes, nothing opens
+  await page.mouse.click(250, 400);
+  await page.waitForTimeout(400);
+  ok(!(await page.locator('.gmenu.open').count()) && !(await page.locator('.sheet.open').count()), 'menu: a tap on the map only closes it');
+  await menu.click();
+  await page.waitForTimeout(300);
+  await page.getByRole('menuitem', { name: 'Gebiete' }).click();
+  await page.waitForSelector('.page');
+  ok(await page.locator('.page .section-head h2').textContent() === 'Gebiete' && !(await page.locator('.gmenu.open').count()), 'menu: Gebiete opens as a page, the menu closes');
+  await page.waitForTimeout(600);
+  await shot(page, 'menu-page');
+  // nothing floating covers what one needs (owner, 2026-11-29): scrolled to the end, the last entry of the page lies clear of the menu button
+  await page.evaluate(() => { const b = document.querySelector('.page .studio-body'); b.scrollTop = b.scrollHeight; });
+  await page.waitForTimeout(200);
+  const meets = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const last = await page.evaluate(() => { const r = [...document.querySelectorAll('.page .list-item')].pop().getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  ok(!meets(last, await rect(page, '.gmenu-btn')), 'menu: the last entry of a page can be scrolled clear of the menu button');
+  await page.getByRole('button', { name: 'Zur Karte' }).click();
+  await page.waitForTimeout(300);
+  ok(await page.locator('.page').count() === 0, 'menu: back to the map');
+  await menu.click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  ok(!(await page.locator('.gmenu.open').count()), 'menu: Escape closes it');
+  // the map buttons: zoom on a phone too, right under the search (no gap when nobody is out)
+  ok(await page.getByRole('button', { name: 'Näher' }).isVisible() && await page.getByRole('button', { name: 'Weiter weg' }).isVisible(), 'map buttons: zoom on a phone');
+  // a message stands above the buttons at the bottom, not on them
+  await page.evaluate(() => { const s = document.querySelector('.snackbar'); s.classList.add('open'); s.querySelector('.grow').textContent = 'Eine Meldung'; });
+  await page.waitForTimeout(500);
+  const snack = await rect(page, '.snackbar');
+  ok(!meets(snack, await rect(page, '.gmenu-btn')) && !meets(snack, await rect(page, '.workbar.idle .fab')), `menu: a message covers neither the menu nor the pen (${Math.round(snack.b)} px)`);
+  await page.evaluate(() => document.querySelector('.snackbar').classList.remove('open'));
+  ok(errors.length === 0, `menu: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 

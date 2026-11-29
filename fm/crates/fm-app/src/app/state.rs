@@ -27,24 +27,20 @@ impl Tool {
     }
 }
 
-/// What kind of screen: each has a layout of its own (a phone layout is not stretched onto a desktop, nor the other way round).
+/// What kind of screen. A phone and a tablet (up to iPad size) share the mobile layout: the map, the search on top, a menu button that opens
+/// the places as pages of their own (owner, 2026-11-29: a tablet is used like a phone). A desktop has a rail, a list beside the map and
+/// details in a column at the end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Form {
-    /// Below 600 px: the map with a navigation bar at the bottom; lists are pages of their own.
     #[default]
     Phone,
-    /// 600 to 1199 px: a navigation rail at the side; lists open as a panel beside the map.
-    Tablet,
-    /// From 1200 px: rail, a list panel that stays, the map, and details in a column at the end.
     Desktop,
 }
 
 impl Form {
     pub fn of_width(px: f64) -> Form {
-        if px < 600.0 {
+        if px < 1200.0 {
             Form::Phone
-        } else if px < 1200.0 {
-            Form::Tablet
         } else {
             Form::Desktop
         }
@@ -52,7 +48,6 @@ impl Form {
     pub fn class(self) -> &'static str {
         match self {
             Form::Phone => "phone",
-            Form::Tablet => "tablet",
             Form::Desktop => "desktop",
         }
     }
@@ -156,6 +151,8 @@ pub struct Ui {
     pub searching: RwSignal<bool>,
     pub camera: RwSignal<Option<Camera>>,
     /// The marking bar is unfolded into the statuses or the tools.
+    /// The global menu (phone, tablet) is open.
+    pub menu: RwSignal<bool>,
     pub picker: RwSignal<Option<Picker>>,
     /// A finger works on the map (a stroke, a drag): the bars step back.
     pub gesture: RwSignal<bool>,
@@ -189,6 +186,7 @@ impl Ui {
             searching: RwSignal::new(false),
             camera: RwSignal::new(None),
             picker: RwSignal::new(None),
+            menu: RwSignal::new(false),
             gesture: RwSignal::new(false),
             flash: RwSignal::new(None),
             studio: RwSignal::new(false),
@@ -222,11 +220,11 @@ mod tests {
     use super::Form;
 
     #[test]
-    fn three_forms_by_width() {
+    fn two_forms_by_width() {
         assert_eq!(Form::of_width(390.0), Form::Phone);
         assert_eq!(Form::of_width(599.0), Form::Phone);
-        assert_eq!(Form::of_width(600.0), Form::Tablet);
-        assert_eq!(Form::of_width(1199.0), Form::Tablet);
+        assert_eq!(Form::of_width(820.0), Form::Phone, "an iPad is used like a phone");
+        assert_eq!(Form::of_width(1199.0), Form::Phone);
         assert_eq!(Form::of_width(1200.0), Form::Desktop);
     }
 }

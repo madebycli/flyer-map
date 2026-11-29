@@ -7,7 +7,7 @@ use super::{
     forms::{SaveDrawing, StartLauf},
     gebiet::GebietSheet,
     house::HouseSheet,
-    nav::{NavBar, NavRail},
+    nav::{GlobalMenu, NavRail},
     settings::{Help, Settings},
     studio::Section,
     topbar::TopBar,
@@ -79,7 +79,9 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             .is_some_and(|el| matches!(el.tag_name().as_str(), "INPUT" | "TEXTAREA"));
         let key = e.key();
         if key == "Escape" {
-            if ui.picker.with_untracked(Option::is_some) {
+            if ui.menu.get_untracked() {
+                ui.menu.set(false);
+            } else if ui.picker.with_untracked(Option::is_some) {
                 ui.picker.set(None);
             } else if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
                 ui.drawing.set(None);
@@ -173,7 +175,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 </div>
             </Show>
             <Show when=move || phone.get() && !busy.get()>
-                <NavBar ui=ui />
+                <GlobalMenu ui=ui />
             </Show>
         </div>
         <Show when=move || !sheet_side.get()>

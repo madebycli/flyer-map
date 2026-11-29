@@ -20,12 +20,10 @@ pub fn Rail(core: Core, ui: Ui) -> impl IntoView {
     view! {
         <div class="rail">
             <Toolbar kind=ToolbarKind::Upright label="Karte">
-                // a phone zooms with two fingers
-                <Show when=move || ui.form.get() != crate::app::state::Form::Phone>
-                    <IconButton icon=IconName::Plus label="Näher" on_click=move |()| ui.camera.set(Some(Camera::ZoomIn)) />
-                    <IconButton icon=IconName::Minus label="Weiter weg" on_click=move |()| ui.camera.set(Some(Camera::ZoomOut)) />
-                    <ToolbarSep />
-                </Show>
+                // on a phone too: one hand holds the phone, the thumb zooms (owner, 2026-11-29)
+                <IconButton icon=IconName::Plus label="Näher" on_click=move |()| ui.camera.set(Some(Camera::ZoomIn)) />
+                <IconButton icon=IconName::Minus label="Weiter weg" on_click=move |()| ui.camera.set(Some(Camera::ZoomOut)) />
+                <ToolbarSep />
                 <IconButton
                     icon=Signal::derive(move || if ui.locate.get() == Locate::Following { IconName::Located } else { IconName::Locate })
                     label=Signal::derive(move || {

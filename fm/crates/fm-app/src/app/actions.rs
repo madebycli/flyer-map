@@ -43,10 +43,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     }
     core.open(gebiet);
     ui.working.set(Some(gebiet.clone()));
-    // a tablet gives the map the room the list took; a desktop has room for both
-    if ui.form.get_untracked() == crate::app::state::Form::Tablet {
-        ui.studio.set(false);
-    }
+    ui.menu.set(false);
     ui.walk_from.set(None);
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
@@ -100,7 +97,11 @@ pub fn undo(core: Core, ui: Ui) {
 
 /// A tap on the map.
 pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
-    // an unfolded bar folds back first; the tap that does it marks nothing
+    // an open menu or an unfolded bar folds back first; the tap that does it marks nothing
+    if ui.menu.get_untracked() {
+        ui.menu.set(false);
+        return;
+    }
     if ui.picker.get_untracked().is_some() {
         ui.picker.set(None);
         return;

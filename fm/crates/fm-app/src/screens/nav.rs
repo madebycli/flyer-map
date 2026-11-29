@@ -1,5 +1,5 @@
-//! Where one goes in the app. A tablet and a desktop have a navigation rail at the side (the lists open beside the map); a phone has a
-//! navigation bar at the bottom (the lists are pages of their own, the map is one of the places).
+//! Where one goes in the app. A desktop has a navigation rail at the side (the lists open beside the map); a phone and a tablet have the
+//! global menu (the places are pages of their own).
 use crate::{
     app::state::{Place, StudioTab, Ui},
     ui::*,
@@ -69,33 +69,50 @@ pub fn NavRail(ui: Ui) -> impl IntoView {
     }
 }
 
-/// The bar of a phone: the map and the three lists.
+/// The global menu of a phone or tablet: one round button at the bottom that morphs into a card of the places (owner, 2026-11-29: the
+/// menu button of v5 instead of a tab bar; the map keeps the screen). A tile opens its place as a page of its own; a tap on the map, the
+/// button again or Escape closes the card.
 #[component]
-pub fn NavBar(ui: Ui) -> impl IntoView {
-    let go = move |tab: Option<StudioTab>| {
+pub fn GlobalMenu(ui: Ui) -> impl IntoView {
+    let go = move |tab: StudioTab| {
+        ui.menu.set(false);
         ui.close();
-        match tab {
-            None => ui.studio.set(false),
-            Some(t) => {
-                ui.studio_tab.set(t);
-                ui.studio.set(true);
-            }
+        ui.studio_tab.set(tab);
+        ui.studio.set(true);
+    };
+    let place = move |p: Place| {
+        ui.menu.set(false);
+        ui.studio.set(false);
+        ui.show(p);
+    };
+    let tile = move |icon: IconName, label: &'static str, run: Callback<()>| {
+        view! {
+            <button type="button" class="gmenu-tile state" role="menuitem" on:click=move |_| run.run(())>
+                <span class="gmenu-icon"><Icon name=icon /></span>
+                <span class="gmenu-label">{label}</span>
+            </button>
         }
     };
-    let on = move |tab: Option<StudioTab>| {
-        Signal::derive(move || match tab {
-            None => !ui.studio.get(),
-            // the team page holds people and access
-            Some(StudioTab::Personen) => ui.studio.get() && matches!(ui.studio_tab.get(), StudioTab::Personen | StudioTab::Zugaenge),
-            Some(t) => ui.studio.get() && ui.studio_tab.get() == t,
-        })
-    };
     view! {
-        <nav class="bar-nav" aria-label="Bereiche">
-            <NavItem icon=IconName::Compass label="Karte" on=on(None) on_click=move |()| go(None) />
-            <NavItem icon=IconName::MapPin label="Gebiete" on=on(Some(StudioTab::Gebiete)) on_click=move |()| go(Some(StudioTab::Gebiete)) />
-            <NavItem icon=IconName::Flag label="Läufe" on=on(Some(StudioTab::Laeufe)) on_click=move |()| go(Some(StudioTab::Laeufe)) />
-            <NavItem icon=IconName::Users label="Team" on=on(Some(StudioTab::Personen)) on_click=move |()| go(Some(StudioTab::Personen)) />
-        </nav>
+        <div class="gmenu" class:open=move || ui.menu.get()>
+            <div class="gmenu-card" role="menu" aria-label="Menü" inert=move || (!ui.menu.get()).then_some("")>
+                {tile(tab_icon(StudioTab::Gebiete), "Gebiete", Callback::new(move |()| go(StudioTab::Gebiete)))}
+                {tile(tab_icon(StudioTab::Laeufe), "Läufe", Callback::new(move |()| go(StudioTab::Laeufe)))}
+                {tile(tab_icon(StudioTab::Personen), "Team", Callback::new(move |()| go(StudioTab::Personen)))}
+                {tile(IconName::Link, "Einladen", Callback::new(move |()| go(StudioTab::Zugaenge)))}
+                {tile(IconName::Settings, "Einstellungen", Callback::new(move |()| place(Place::Settings)))}
+                {tile(IconName::Help, "Hilfe", Callback::new(move |()| place(Place::Help)))}
+            </div>
+            <button
+                type="button"
+                class="gmenu-btn state"
+                aria-label="Menü"
+                aria-haspopup="menu"
+                aria-expanded=move || ui.menu.get().to_string()
+                on:click=move |_| ui.menu.update(|m| *m = !*m)
+            >
+                <Icon name=Signal::derive(move || if ui.menu.get() { IconName::Close } else { IconName::Grid }) />
+            </button>
+        </div>
     }
 }

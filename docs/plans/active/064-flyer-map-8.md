@@ -21,6 +21,9 @@ Leitlinien des Eigentümers für die Oberfläche:
 - Telefon und Tablet (bis iPad-Größe) haben dieselbe, mobile Bedienung. Nur der Desktop darf eine feste Seitenleiste haben.
 - Große Sichten (Gebiete, Läufe, Team, Zugänge, Einstellungen) öffnen als Vollbild-Seite (wie in 7 bei Gebiete/Läufe/Team), kleine Dinge
   (ein Haus, eine Bestätigung) als Blatt.
+- Nichts Schwebendes verdeckt, was man braucht (2026-11-29): Knöpfe über der Karte, Menükarte, Werkbank, Meldungen und Blasen liegen nie auf
+  Inhalt oder Informationen, die man lesen oder antippen muss; Listen lassen sich über schwebende Knöpfe hinaus scrollen, Meldungen stehen
+  über den Knöpfen. Gilt für jede Oberfläche; der Bench-Flow prüft es, wo es neu dazukommt.
 - Es muss mit vielen Gruppen, Gebieten, Zugängen und Läufen gehen (Hunderte): Listen brauchen Suche, Auswahl braucht Dropdown statt
   Punktreihe.
 

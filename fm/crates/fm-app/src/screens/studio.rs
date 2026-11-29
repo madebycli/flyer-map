@@ -29,9 +29,12 @@ pub fn Section(core: Core, ui: Ui) -> impl IntoView {
     view! {
         <header class="section-head">
             <h2 class="headline grow">{move || if phone.get() && team.get() { "Team" } else { tab_name(ui.studio_tab.get()) }}</h2>
-            <Show when=move || !phone.get()>
-                <IconButton icon=IconName::Close label="Liste schließen" on_click=move |()| ui.studio.set(false) />
-            </Show>
+            // a page on a phone goes back to the map; the list beside the map on a desktop closes
+            <IconButton
+                icon=IconName::Close
+                label=Signal::derive(move || if phone.get() { "Zur Karte".to_string() } else { "Liste schließen".to_string() })
+                on_click=move |()| ui.studio.set(false)
+            />
         </header>
         <Show when=move || phone.get() && team.get()>
             <div class="section-choice">
