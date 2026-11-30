@@ -86,7 +86,9 @@ pub fn Sheet(
     }
 }
 
-/// A question that must be answered before anything else. Children are the buttons.
+/// A question that must be answered before anything else. Children are the buttons. It is put straight into the page (a portal), not where
+/// it is written: a sheet moves with `transform`, and anything `position: fixed` inside it would be placed in the sheet instead of the middle
+/// of the screen (and stick out of a side sheet on a wide screen).
 #[component]
 pub fn Dialog(
     #[prop(into)] open: Signal<bool>,
@@ -98,7 +100,7 @@ pub fn Dialog(
     body: Option<ViewFn>,
     children: Children,
 ) -> impl IntoView {
-    view! {
+    let made = view! {
         <Scrim open=open on_close=on_close />
         <div
             class="dialog"
@@ -119,6 +121,9 @@ pub fn Dialog(
             <div class="dialog-actions">{children()}</div>
         </div>
     }
+    .into_any();
+    let made = StoredValue::new_local(Some(made));
+    view! { <leptos::portal::Portal>{move || made.try_update_value(Option::take).flatten()}</leptos::portal::Portal> }
 }
 
 /// One line of a [`Menu`].

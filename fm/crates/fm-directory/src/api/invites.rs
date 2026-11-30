@@ -122,6 +122,50 @@ pub async fn revoke<D: Db>(c: &Ctx<'_, D>, id: &str) -> Done {
     Ok(Response::json(200, &json!({ "ok": true })))
 }
 
+/// `PATCH /v6/invites/:id` `{label?, valid_hours?, max_uses?}`: an open invitation gets another name, holds from now for so many hours, or
+/// for so many uses (never fewer than it has had). Who may withdraw it may change it.
+pub async fn change<D: Db>(c: &Ctx<'_, D>, id: &str) -> Done {
+    let me = c.me()?;
+    let body = c.body(2_000)?;
+    let row = invites::get(c.db, id).await?.ok_or_else(|| fail(Code::NotFound, "not found"))?;
+    let scope = row.invite().map(|i| i.scope).ok_or_else(|| fail(Code::Internal, "invitation unreadable"))?;
+    c.allow(Action::ManagePeople, &Resource::of_scope(&scope))?;
+    if row.revoked_at.is_some() {
+        return Err(fail(Code::NotFound, "not found"));
+    }
+    let label = match opt_text(&body, "label", 60)? {
+        Some(l) => clean_name(&l, "Einladung"),
+        None => row.label.clone(),
+    };
+    let not_after = match opt_int(&body, "valid_hours", 1, 24 * 365)? {
+        Some(h) => Some(c.now() + h * 3_600_000),
+        None => row.not_after,
+    };
+    let max_uses = match opt_int(&body, "max_uses", 1, 100_000)? {
+        Some(n) if (n as u32) < row.uses => return Err(fail(Code::InvalidRequest, "fewer uses than it has had")),
+        Some(n) => Some(n as u32),
+        None => row.max_uses,
+    };
+    if !invites::change(c.db, id, &label, not_after, max_uses).await? {
+        return Err(fail(Code::NotFound, "not found"));
+    }
+    audit::record(
+        c.db,
+        c.now(),
+        &Event {
+            actor: Some(&me.person.id),
+            org: Some(&row.org_id),
+            aktion: row.aktion_id.as_deref(),
+            action: "invite.change",
+            target: Some(id),
+            detail: None,
+        },
+    )
+    .await?;
+    let changed = InviteRow { label, not_after, max_uses, ..row };
+    Ok(Response::json(200, &json!({ "invite": public(&changed) })))
+}
+
 /// `POST /v6/invites/redeem` `{code, label?, display_name?}`: no sign-in needed. A device without account becomes a guest; a signed-in person
 /// gets the grant added. Invitations for owners and admins need a signed-in person (an account), never a guest.
 pub async fn redeem<D: Db>(c: &Ctx<'_, D>) -> Done {

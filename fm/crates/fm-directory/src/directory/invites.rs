@@ -84,6 +84,12 @@ pub async fn of_aktion<D: Db>(db: &D, org_id: &str, aktion_id: &str) -> Result<V
     decode(db.all(&stmt(sql, params![org_id, aktion_id])).await?)
 }
 
+/// Change what an open invitation says and how long and how often it holds. `false`: it was withdrawn meanwhile.
+pub async fn change<D: Db>(db: &D, id: &str, label: &str, not_after: Option<u64>, max_uses: Option<u32>) -> Result<bool, DbError> {
+    let sql = "UPDATE invites SET label = ?, not_after = ?, max_uses = ? WHERE id = ? AND revoked_at IS NULL";
+    Ok(db.batch(&[stmt(sql, params![label, not_after, max_uses, id])]).await?.first() == Some(&1))
+}
+
 pub async fn revoke<D: Db>(db: &D, id: &str, now: u64) -> Result<bool, DbError> {
     Ok(db.batch(&[stmt("UPDATE invites SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL", params![now, id])]).await?.first() == Some(&1))
 }

@@ -50,29 +50,72 @@ pub fn OpenInvites(core: Core, ui: Ui, list: RwSignal<Vec<Person>>, invites: RwS
     let namer = StoredValue::new_local(gruppe_namer(core));
     let shown = move || {
         let q = ui.filter.get();
-        let mut v: Vec<Invite> =
-            invites.get().into_iter().filter(|i| fits(&format!("{} {}", words::role(i.role), namer.with_value(|f| scope_words(&i.scope, f))), &q)).collect();
+        let mut v: Vec<Invite> = invites
+            .get()
+            .into_iter()
+            .filter(|i| fits(&format!("{} {} {}", i.label, words::role(i.role), namer.with_value(|f| scope_words(&i.scope, f))), &q))
+            .collect();
         v.sort_by_key(|i| std::cmp::Reverse(i.not_after));
         v
     };
     let offset = -(js_sys::Date::new_0().get_timezone_offset() as i64);
+    // the window to change one: its name, and from now on how long it holds
+    let changing: RwSignal<Option<(String, String)>> = RwSignal::new(None);
+    let name = RwSignal::new(String::new());
+    let days: RwSignal<Option<u32>> = RwSignal::new(None);
+    Effect::new(move |_| {
+        if let Some((_, l)) = changing.get() {
+            name.set(l);
+            days.set(None);
+        }
+    });
+    let save = move || {
+        let Some((id, _)) = changing.get_untracked() else { return };
+        changing.set(None);
+        ask(core, ui, list, invites, PeopleAsk::Change { id, label: name.get_untracked().trim().to_string(), valid_days: days.get_untracked() }, "Geändert");
+    };
+    const HOLDS: [(Option<u32>, &str); 5] = [(None, "Wie bisher"), (Some(1), "1 Tag"), (Some(3), "3 Tage"), (Some(7), "1 Woche"), (Some(28), "4 Wochen")];
     view! {
+        <Dialog
+            open=Signal::derive(move || changing.with(Option::is_some))
+            title="Einladung ändern"
+            on_close=move |()| changing.set(None)
+            body=move || view! {
+                <TextField label="Name" value=name on_input=move |v| name.set(v) max=60u32 on_enter=move |()| save() />
+                <ul class="list dialog-list" role="radiogroup" aria-label="Gültig ab jetzt">
+                    {HOLDS.into_iter().map(|(d, l)| radio_row(l.to_string(), None, Signal::derive(move || days.get() == d), move || days.set(d))).collect_view()}
+                </ul>
+            }
+        >
+            <Button label="Abbrechen" tone=Tone::Text on_click=move |()| changing.set(None) />
+            <Button label="Speichern" tone=Tone::Filled on_click=move |()| save() />
+        </Dialog>
         <Show when=move || !invites.with(Vec::is_empty)>
             <h3 class="list-heading">"Offene Einladungen"</h3>
         </Show>
         <ul class="list" aria-label="Offene Einladungen">
-            <For each=shown key=|i| (i.id.clone(), i.code.clone()) let:invite>
+            <For each=shown key=|i| (i.id.clone(), i.code.clone(), i.label.clone(), i.not_after) let:invite>
                 {
                     let id = invite.id.clone();
                     let code = invite.code.clone();
-                    let support = format!("{} · bis {}", namer.with_value(|f| scope_words(&invite.scope, f)), crate::model::overview::date(invite.not_after, offset));
+                    let place = namer.with_value(|f| scope_words(&invite.scope, f));
+                    let until = crate::model::overview::date(invite.not_after, offset);
+                    // with a name, the name leads and the role goes into the second line
+                    let (headline, support) = if invite.label.is_empty() {
+                        (words::role(invite.role).to_string(), format!("{place} · bis {until}"))
+                    } else {
+                        (invite.label.clone(), format!("{} · {place} · bis {until}", words::role(invite.role)))
+                    };
+                    let (cid, clabel) = (invite.id.clone(), invite.label.clone());
                     view! {
                         <li class="list-item two">
                             <span class="list-lead primary"><Icon name=IconName::Link /></span>
-                            <span class="list-text">
-                                <span class="list-headline">{words::role(invite.role)}</span>
+                            <button type="button" class="list-text state invite-open" aria-label=format!("Einladung ändern: {headline}") on:click=move |_| {
+                                changing.set(Some((cid.clone(), clabel.clone())));
+                            }>
+                                <span class="list-headline">{headline.clone()}</span>
                                 <span class="list-support">{support}</span>
-                            </span>
+                            </button>
                             <span class="list-trail">
                                 {(!code.is_empty()).then(|| {
                                     let code = code.clone();
@@ -116,6 +159,7 @@ pub fn InviteSheet(core: Core, ui: Ui) -> impl IntoView {
         offers.with_value(|o| o.iter().find(|(x, _)| *x == r).map(|(_, s)| s.clone()).unwrap_or_default())
     });
     let find = RwSignal::new(String::new());
+    let label = RwSignal::new(String::new());
     let made = RwSignal::new(None::<Invite>);
     let (list, invites) = (RwSignal::new(Vec::<Person>::new()), RwSignal::new(Vec::<Invite>::new()));
     if let Ok(p) = core.people(PeopleAsk::List) {
@@ -124,7 +168,7 @@ pub fn InviteSheet(core: Core, ui: Ui) -> impl IntoView {
     let make = move |()| {
         let Some(scope) = places.with_untracked(|p| p.get(place.get_untracked()).cloned()) else { return };
         let before: Vec<String> = invites.with_untracked(|l| l.iter().map(|i| i.id.clone()).collect());
-        ask(core, ui, list, invites, PeopleAsk::Invite { role: role.get_untracked(), scope }, "");
+        ask(core, ui, list, invites, PeopleAsk::Invite { role: role.get_untracked(), scope, label: label.get_untracked().trim().to_string() }, "");
         made.set(invites.with_untracked(|l| l.iter().find(|i| !before.contains(&i.id) && !i.code.is_empty()).cloned()));
     };
     view! {
@@ -176,6 +220,7 @@ pub fn InviteSheet(core: Core, ui: Ui) -> impl IntoView {
                                 .collect_view()}
                         </ul>
                     </Show>
+                    <TextField label="Name" value=label on_input=move |v| label.set(v) max=60u32 />
                     <Button label="Code erstellen" tone=Tone::Filled size=Size::M block=true icon=IconName::Plus on_click=make />
                 </div>
             }

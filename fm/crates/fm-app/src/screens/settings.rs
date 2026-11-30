@@ -38,6 +38,7 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                 />
             </div>
             <AktionName core=core ui=ui />
+            <crate::screens::vorlage::Vorlage core=core ui=ui />
             <Show when=move || core.is_remote() && crate::core::passkey::available()>
                 <Button
                     label="Passkey für dieses Gerät anlegen"

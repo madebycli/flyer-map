@@ -105,7 +105,7 @@ fn share_link(core: Core, ui: Ui, gebiet: &GebietId, name: String) {
         return;
     };
     let before: Vec<String> = core.people(PeopleAsk::List).map(|p| p.invites.into_iter().map(|i| i.id).collect()).unwrap_or_default();
-    match core.people(PeopleAsk::Invite { role: Role::Member, scope }) {
+    match core.people(PeopleAsk::Invite { role: Role::Member, scope, label: "Link zum Lauf".into() }) {
         // the new invitation is the one that was not there before (the try-out answers at once; a real Aktion a moment later, see `follow`)
         Ok(p) => match p.invites.into_iter().find(|i| !before.contains(&i.id) && !i.code.is_empty()) {
             Some(inv) => {

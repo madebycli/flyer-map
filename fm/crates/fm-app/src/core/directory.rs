@@ -151,6 +151,7 @@ pub fn refresh(core: Core) {
                         scope,
                         not_after: row["not_after"].as_u64().unwrap_or(0),
                         by: row["created_by"].as_str().unwrap_or_default().into(),
+                        label: row["label"].as_str().filter(|l| *l != "Einladung").unwrap_or_default().into(),
                     });
                 }
             }
@@ -173,7 +174,11 @@ pub fn ask(core: Core, ask: PeopleAsk) {
     wasm_bindgen_futures::spawn_local(async move {
         let answer = match ask {
             PeopleAsk::List => Ok((200, Value::Null)),
-            PeopleAsk::Invite { role, scope } => net::json("POST", "/v6/invites", Some(json!({ "role": role, "scope": scope, "label": "Einladung" }))).await,
+            PeopleAsk::Invite { role, scope, label } => net::json("POST", "/v6/invites", Some(json!({ "role": role, "scope": scope, "label": label }))).await,
+            PeopleAsk::Change { id, label, valid_days } => {
+                let hours = valid_days.map(|d| d * 24);
+                net::json("PATCH", &format!("/v6/invites/{id}"), Some(json!({ "label": label, "valid_hours": hours }))).await
+            }
             PeopleAsk::Withdraw { id } => net::json("DELETE", &format!("/v6/invites/{id}"), None).await,
             PeopleAsk::Revoke { .. } => match grant_of {
                 Some(id) => net::json("DELETE", &format!("/v6/grants/{id}"), None).await,

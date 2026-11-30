@@ -3,4 +3,5 @@ pub mod activity;
 pub mod lauf;
 pub mod overview;
 pub mod search;
+pub mod template;
 pub mod words;

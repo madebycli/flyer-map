@@ -1007,9 +1007,25 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.locator('.sheet.open ul[aria-label="Rolle"]').getByRole('radio', { name: /^Gruppenleitung/ }).click();
   await page.locator('.sheet.open ul[aria-label="Für"]').getByRole('radio').nth(1).click();
   await page.locator('.sheet.open ul[aria-label="Rolle"]').getByRole('radio', { name: /^Leitung der Aktion/ }).click();
+  await page.locator('.sheet.open').getByLabel('Name').fill('Flur');
   await page.getByRole('button', { name: 'Code erstellen' }).click();
   const made = await page.locator('.invite-made .label').waitFor({ timeout: 3000 }).then(() => page.locator('.invite-made .label').textContent(), () => '');
   ok(made === 'Leitung der Aktion · ganze Aktion', `invite: another role, its own place (${made})`);
+  // a name leads its row; a tap on it changes the name and how long it holds
+  await page.locator('.invite-made').getByRole('button', { name: 'Fertig' }).click();
+  await page.waitForTimeout(400);
+  const named = page.locator('.page ul[aria-label="Offene Einladungen"] .list-item', { hasText: 'Flur' });
+  const was = await named.textContent();
+  ok(await named.locator('.list-headline').textContent() === 'Flur' && /Leitung der Aktion · ganze Aktion · bis/.test(was), `invite: its name leads the row (${was})`);
+  await named.getByRole('button', { name: /^Einladung ändern/ }).click();
+  const change = page.locator('.dialog.open');
+  await change.getByLabel('Name').fill('Treppenhaus');
+  await change.getByRole('radio', { name: '4 Wochen' }).click();
+  await change.getByRole('button', { name: 'Speichern' }).click();
+  await page.waitForTimeout(400);
+  const now = page.locator('.page ul[aria-label="Offene Einladungen"] .list-item', { hasText: 'Treppenhaus' });
+  const until = (t) => /bis (.*)$/.exec(t)?.[1];
+  ok(await now.count() === 1 && until(await now.textContent()) !== until(was), `invite: renamed and holding longer (${await now.textContent()})`);
   ok(errors.length === 0, `invite: no errors: ${errors.join(' | ')}`);
   await context.close();
   // a Gruppenleitung hands out members and viewers only
@@ -1108,6 +1124,7 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   const blue = await page.evaluate(() => { const d = document.createElement('div'); d.style.color = 'var(--primary)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
   ok(await primary() !== green && /rgb\(\d+, \d+, (\d+)\)/.exec(blue) && Number(/rgb\((\d+), (\d+), (\d+)\)/.exec(blue)[3]) > Number(/rgb\((\d+), (\d+), (\d+)\)/.exec(blue)[1]), `settings: an accent colour (${blue})`);
   ok(await page.getByRole('radio', { name: 'Blau' }).getAttribute('aria-checked') === 'true', 'settings: the chosen colour is marked');
+  ok(await page.locator('.sheet.open ul[aria-label="Vorlage"]').count() === 0, 'settings: templates only for who manages the Aktion');
   await page.locator('.accent-swatch.own input').evaluate((el) => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.documentElement.style.getPropertyValue('--ah')) === '0' && await page.locator('.accent-swatch.own').getAttribute('aria-checked') === 'true', 'settings: a colour of one\'s own');
@@ -1436,6 +1453,58 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(errors.length === 0, `pin: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
+
+// 26. Vorlagen (Plan 064 P11, as v5): who manages the Aktion saves its map as a file and loads one; loading shows the plan as a list first;
+//     the same file again plans nothing; a new Gruppe and a new Gebiet from a file are made; a foreign file is refused.
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  await page.getByRole('button', { name: 'Konto und Einstellungen' }).click();
+  const rows = page.locator('.sheet.open ul[aria-label="Vorlage"]');
+  await rows.waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), rows.getByRole('button', { name: 'Als Vorlage speichern' }).click()]);
+  const text = await readFile(await download.path(), 'utf8');
+  const t = JSON.parse(text);
+  ok(t.format === 'verteil-flyer-action-template' && t.version === 1 && t.areas.length >= 3 && t.teams.length >= 1 && /\.aktion\.json$/.test(download.suggestedFilename()),
+    `vorlage: saved as a file (${t.areas.length} Gebiete, ${t.teams.length} Gruppen, ${download.suggestedFilename()})`);
+  ok(!/"(marks|notes|houses|by)"/.test(text), 'vorlage: no progress and no people in it');
+  const load = async (body) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), rows.getByRole('button', { name: 'Vorlage laden' }).click()]);
+    await chooser.setFiles({ name: 'v.aktion.json', mimeType: 'application/json', buffer: Buffer.from(body) });
+    await page.waitForTimeout(500);
+  };
+  const plan = async () => Object.fromEntries(await page.locator('.dialog.open ul[aria-label="Plan"] .list-item').evaluateAll((items) =>
+    items.map((i) => [i.querySelector('.list-headline').textContent, i.querySelector('.list-support').textContent])));
+  await load(text);
+  const same = await plan();
+  // a window over a sheet stands in the middle of the screen, not in the sheet (the sheet moves with transform)
+  const box = await page.locator('.dialog.open').boundingBox();
+  ok(Math.abs(box.y + box.height / 2 - 844 / 2) < 24 && Math.abs(box.x - (390 - box.x - box.width)) < 2,
+    `vorlage: the window stands in the middle of the screen (${Math.round(box.x)}, ${Math.round(box.y)}, ${Math.round(box.width)} × ${Math.round(box.height)})`);
+  ok(same['Neue Gebiete'] === '0' && same['Neuer Umriss'] === '0' && same['Unverändert'] === String(t.areas.length), `vorlage: the same file again plans nothing (${JSON.stringify(same)})`);
+  ok(await page.locator('.dialog.open').getByRole('button', { name: 'Übernehmen' }).isDisabled(), 'vorlage: and there is nothing to take over');
+  await page.locator('.dialog.open').getByRole('button', { name: 'Abbrechen' }).click();
+  // a new Gruppe and a new Gebiet far from the others
+  const [x, y] = t.areas[0].ring[0];
+  const far = [[x + 0.05, y + 0.05], [x + 0.052, y + 0.05], [x + 0.052, y + 0.052], [x + 0.05, y + 0.052], [x + 0.05, y + 0.05]];
+  const more = { ...t, teams: [...t.teams, { name: 'Westgruppe', color: '#2cba3a' }], areas: [...t.areas, { name: 'Neuland', team: 'Westgruppe', ring: far }] };
+  await load(JSON.stringify(more));
+  const fresh = await plan();
+  ok(fresh['Neue Gruppen'] === '1' && fresh['Neue Gebiete'] === '1' && fresh['Unverändert'] === String(t.areas.length), `vorlage: the plan as a list (${JSON.stringify(fresh)})`);
+  await page.locator('.dialog.open').getByRole('button', { name: 'Übernehmen' }).click();
+  await page.waitForTimeout(800);
+  const said = await page.evaluate(() => [...document.querySelectorAll('.note.open, .snackbar.open')].map((n) => n.textContent).join(' '));
+  ok(/Vorlage übernommen · 2 Schritte/.test(said), `vorlage: taken over (${said})`);
+  await load(JSON.stringify(more));
+  const again = await plan();
+  ok(again['Neue Gruppen'] === '0' && again['Neue Gebiete'] === '0', `vorlage: and is there now (${JSON.stringify(again)})`);
+  await page.locator('.dialog.open').getByRole('button', { name: 'Abbrechen' }).click();
+  await load('{"format":"something-else"}');
+  const told = await page.evaluate(() => [...document.querySelectorAll('.snackbar.open')].map((n) => n.textContent).join(' '));
+  ok(/keine Vorlage/.test(told) && await page.locator('.dialog.open ul[aria-label="Plan"]').count() === 0, `vorlage: a foreign file is refused (${told})`);
+  ok(errors.length === 0, `vorlage: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
 // 3. a viewer: only how far, and done
 {
   const { context, page, errors } = await open(390, 844, 'Zuschauen');

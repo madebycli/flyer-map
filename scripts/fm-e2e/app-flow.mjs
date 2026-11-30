@@ -223,6 +223,20 @@ const listed = (await call('GET', '/v6/aktionen', { cookie: owner })).json.aktio
 ok(listed === 'Frühling', `and the directory has the new name (${listed})`);
 await renameTo('Frühjahr');
 
+// an invitation renamed from the team list (Plan 064 P5): the directory keeps the new name
+const named = await call('POST', '/v6/invites', { body: { role: 'viewer', scope: { kind: 'gruppe', org, aktion, gruppe: 'nord' }, label: 'Flur' }, cookie: owner });
+if (await lea.page.locator('.panel').count()) await lea.page.getByRole('button', { name: 'Team', exact: true }).click();
+await lea.page.getByRole('button', { name: 'Team', exact: true }).click();
+const flur = lea.page.locator('ul[aria-label="Offene Einladungen"] .list-item', { hasText: 'Flur' });
+await flur.waitFor({ timeout: 8000 });
+await flur.getByRole('button', { name: /^Einladung ändern/ }).click();
+await lea.page.locator('.dialog.open').getByLabel('Name').fill('Treppenhaus');
+await lea.page.locator('.dialog.open').getByRole('button', { name: 'Speichern' }).click();
+await sleep(1200);
+const renamed = (await call('GET', `/v6/invites?aktion=${aktion}`, { cookie: owner })).json.invites.find((i) => i.id === named.json.invite.id)?.label;
+ok(renamed === 'Treppenhaus', `an invitation renamed from the team list, kept by the directory (${renamed})`);
+ok(await lea.page.locator('ul[aria-label="Offene Einladungen"] .list-item', { hasText: 'Treppenhaus' }).count() === 1, 'and the list shows it');
+
 // 5. a passkey: added on the desktop, then signing in without a password
 const cdp = await lea.context.newCDPSession(lea.page);
 await cdp.send('WebAuthn.enable');

@@ -192,7 +192,7 @@ Stand 2026-11-29 (Schritt 4, zum Testen):
   „Mit Einladung beitreten“ zuerst.
 - **P5/U8 (Teil)** Einladen: Rollen als Liste mit dem, was sie dürfen, „Für“ nur dort, wo die Rolle passt, der neue Code groß mit
   „Link teilen“ und „Code kopieren“, darunter die offenen Einladungen mit Ort (Gebiete und Gruppen mit Namen), bis wann, teilen und
-  zurückziehen. Offen aus P5: Name an einer Einladung und Eigenschaften ändern (braucht eine Spalte im Verzeichnis und eine Regel).
+  zurückziehen. Name und Ändern: Schritt 8 (die frühere Angabe hier, dafür fehle eine Spalte, war falsch: `invites.label` gab es schon).
 
 Stand 2026-11-29 (Schritt 5, zum Testen):
 - **Diagnose wie v5 (P1, Wunsch des Eigentümers: „Diagnose für alles“)**: `fm-diag` ist die v5-Crate `flyermap-diag` (Ringpuffer,
@@ -242,6 +242,29 @@ Stand 2026-11-30 (Schritt 7, zum Testen):
   auf der Karte ein Punkt in der Farbe des Status (v5-Farben), solange im Gebiet gearbeitet wird; in den Hinweisen des Gebiets eine
   eigene Art. Abweichung von v5: kein freier Punkt außerhalb der Gebiete und keine frei eingegebene Adresse; der Marker sitzt an einem
   Haus oder einer Straße eines Gebiets (in 7 gehören Notizen zum Blatt eines Gebiets), die Adresse ist die des Hauses.
+
+Stand 2026-11-30 (Schritt 8, zum Testen):
+- **P11 Vorlagen** (wie v5, gleiches Dateiformat `verteil-flyer-action-template` Version 1, eine Vorlage aus v5 lässt sich laden):
+  Einstellungen → „Als Vorlage speichern“ lädt die Karte der Aktion als Datei herunter (Gruppen mit Farbe, Gebiete zum Verteilen mit
+  Gruppe und Umriss; kein Fortschritt, keine Notizen, keine Personen; doppelte Namen bekommen eine Nummer). „Vorlage laden“ liest eine
+  Datei (als fremde Eingabe geprüft: Größe, Anzahl, Namen, Farben, Koordinaten) und zeigt den Plan als Liste: neue Gruppen, neue
+  Gebiete, neuer Umriss, unverändert, nicht in der Vorlage. „Übernehmen“ führt ihn Schritt für Schritt aus, jeder Schritt wird von den
+  Regeln beurteilt; die Karten der neuen und geänderten Gebiete werden neu gemacht. Namen entscheiden, was dasselbe ist; nichts wird
+  gelöscht oder in eine andere Gruppe verschoben; dieselbe Datei noch einmal plant nichts. Eine Farbe aus v5 wird die nächste der
+  Palette. Sichtbar für wer die Aktion verwaltet (nach den Rechten des Geräts). Abweichungen von v5: keine Vorschau der Umrisse auf der
+  Karte vor dem Übernehmen; Sammelgebiete (Abholen) gehören nicht zur Vorlage; „Nur mit Häusern“ ist in 8 eine Einstellung des Geräts und
+  wird beim Laden nicht übernommen.
+- Die Punkte der Sonder-Marker gehen nur noch an die Karte, wenn sie sich ändern (vorher bei jeder Markierung).
+- **P5 (Rest)** Eine Einladung bekommt beim Anlegen einen Namen (für wen, wo sie hängt); in der Liste der offenen Einladungen steht er
+  vorn, die Rolle in der zweiten Zeile. Ein Tipp öffnet „Einladung ändern“: Name, und „Gültig ab jetzt“ als Liste (wie bisher, 1 Tag,
+  3 Tage, 1 Woche, 4 Wochen). Im Verzeichnis neu: `PATCH /v6/invites/:id` (`label`, `valid_hours`, `max_uses`; wer sie zurückziehen
+  darf, darf sie ändern; nie weniger Nutzungen als schon gebraucht; eine zurückgezogene bleibt zurückgezogen; Audit „invite.change“).
+  Die Zahl der Nutzungen kann das Verzeichnis ändern, die App bietet es noch nicht an.
+- **Fenster über Blättern** standen im Blatt statt in der Mitte des Bildschirms (das Blatt bewegt sich mit `transform`, das macht es zum
+  Bezugsrahmen für `position: fixed`) und ragten auf dem Desktop aus der 400 px breiten Seitenleiste (gefunden von design-check an den
+  Einstellungen). Jedes Fenster (`Dialog`) wird jetzt über ein Portal direkt in die Seite gehängt; bench-flow prüft, dass es mittig steht.
+- Messung „Tippen bis Farbe“ (measure, 4-fach gedrosselt, je ein Lauf): vor den Sonder-Markern Median 54 ms, mit ihnen 71 ms, mit dem
+  Zwischenspeicher 57 ms. Einzelne Läufe streuen; die Richtung passt zur Ursache.
 
 ## S: Später, nicht in 8
 

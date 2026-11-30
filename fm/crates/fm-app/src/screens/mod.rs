@@ -24,3 +24,4 @@ pub mod start;
 pub mod startfeld;
 pub mod studio;
 pub mod topbar;
+pub mod vorlage;

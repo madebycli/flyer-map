@@ -56,6 +56,9 @@ pub struct Invite {
     /// Until when the code can be used (ms).
     pub not_after: u64,
     pub by: String,
+    /// What it is called (P5: who it is for, where it hangs); empty when it was given no name.
+    #[serde(default)]
+    pub label: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,6 +76,14 @@ pub enum PeopleAsk {
     Invite {
         role: Role,
         scope: Scope,
+        #[serde(default)]
+        label: String,
+    },
+    /// Give an open invitation another name; with `valid_days`, it holds from now for so many days.
+    Change {
+        id: String,
+        label: String,
+        valid_days: Option<u32>,
     },
     /// Take an open invitation back.
     Withdraw {

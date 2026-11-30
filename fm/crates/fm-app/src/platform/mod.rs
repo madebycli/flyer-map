@@ -19,6 +19,18 @@ extern "C" {
     fn code_from_link() -> String;
     #[wasm_bindgen(js_name = copyText)]
     fn copy_text(text: &str) -> js_sys::Promise;
+    #[wasm_bindgen(js_name = pickFile)]
+    fn pick_file(accept: &str, max_bytes: u32) -> js_sys::Promise;
+}
+
+/// A file the person picked, read as text: `None` when nothing was picked, `Some(Err)` when it is far larger than `max_bytes`. Call it
+/// from a tap: a browser opens its picker only then.
+pub fn open_file(accept: &str, max_bytes: u32, done: impl FnOnce(Option<Result<String, ()>>) + 'static) {
+    let promise = pick_file(accept, max_bytes);
+    wasm_bindgen_futures::spawn_local(async move {
+        let text = wasm_bindgen_futures::JsFuture::from(promise).await.ok().and_then(|v| v.as_string());
+        done(text.map(|t| if t == "\0" { Err(()) } else { Ok(t) }));
+    });
 }
 
 /// Copy text to the clipboard; `done` hears whether it worked.

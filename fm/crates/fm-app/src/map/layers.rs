@@ -63,7 +63,6 @@ pub const DARK: Colors = Colors {
     me: "#7aa7ff",
 };
 
-/// The colours of the Gruppen: twelve hues that stay apart in light and dark, cycled for higher numbers.
 /// The colours of the Gruppen: twelve to choose from by sight, then twenty hues every 18° for a colour of one's own (U7: a colour field picks
 /// the nearest of them). `fm_domain::limits::COLORS` (32) is how many there may be.
 pub const GRUPPE_COLORS: [&str; 32] = [

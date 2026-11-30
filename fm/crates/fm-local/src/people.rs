@@ -64,6 +64,11 @@ pub(crate) fn caller_of(people: &[Person], principal: &str) -> Caller {
     Caller::new(principal, AccessSet::new(grants))
 }
 
+/// The name of an invitation as the directory keeps it: trimmed, at most 60 characters.
+fn name_of(label: &str) -> String {
+    label.trim().chars().filter(|c| !c.is_control()).take(60).collect()
+}
+
 /// An invitation is good for a week.
 const INVITE_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 
@@ -83,14 +88,25 @@ impl Local {
         let no = || Reason::Forbidden { why: Why::MissingCapability };
         match ask {
             PeopleAsk::List => {}
-            PeopleAsk::Invite { role, scope } => {
+            PeopleAsk::Invite { role, scope, label } => {
                 if !may_grant(&self.me().access, now, role, &scope).is_allowed() {
                     return Err(no());
                 }
                 let letters = fm_protocol::CODE_LETTERS.as_bytes();
                 let code: String = (0..fm_protocol::CODE_LEN).map(|_| letters[self.roll(letters.len() as u64) as usize] as char).collect();
                 let by = self.me().principal.clone();
-                self.invites.push(Invite { id: code.clone(), code, role, scope, not_after: now + INVITE_MS, by });
+                self.invites.push(Invite { id: code.clone(), code, role, scope, not_after: now + INVITE_MS, by, label: name_of(&label) });
+            }
+            PeopleAsk::Change { id, label, valid_days } => {
+                let Some(at) = self.invites.iter().position(|i| i.id == id && i.not_after > now) else { return Err(Reason::NotFound) };
+                if !self.manages(&self.invites[at].scope, now) {
+                    return Err(no());
+                }
+                let invite = &mut self.invites[at];
+                invite.label = name_of(&label);
+                if let Some(days) = valid_days.filter(|d| (1..=365).contains(d)) {
+                    invite.not_after = now + u64::from(days) * 24 * 60 * 60 * 1000;
+                }
             }
             PeopleAsk::Withdraw { id } => {
                 let Some(at) = self.invites.iter().position(|i| i.id == id) else { return Err(Reason::NotFound) };
@@ -116,5 +132,29 @@ impl Local {
             }
         }
         Ok(self.list(now))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_invitation_in_another_gruppe_is_not_the_leads_to_change() {
+        let now = 1_800_000_000_000;
+        let mut lead = Local::new(Persona::Lead, now);
+        let sued = Scope::Gruppe { org: crate::org(), aktion: crate::aktion(), gruppe: fm_domain::GruppeId::new("sued") };
+        lead.invites.push(Invite {
+            id: "i1".into(),
+            code: String::new(),
+            role: Role::Member,
+            scope: sued,
+            not_after: now + 10,
+            by: "p-kim".into(),
+            label: "Süd".into(),
+        });
+        let asked = lead.people(PeopleAsk::Change { id: "i1".into(), label: "mein".into(), valid_days: None }, now);
+        assert!(matches!(asked, Err(Reason::Forbidden { .. })), "{asked:?}");
+        assert_eq!(lead.invites[0].label, "Süd");
     }
 }

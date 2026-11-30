@@ -206,3 +206,32 @@ fn the_audit_log_is_for_owners_and_holds_no_secrets() {
     assert!(!text.contains(&code.replace('-', "")) && !text.contains("correct horse"), "the log holds a secret");
     assert!(entries[0]["seq"].as_u64() > entries[1]["seq"].as_u64(), "newest first");
 }
+
+/// P5 (as v5): an open invitation gets another name, holds for more uses or longer, by who may withdraw it; never below what it had.
+#[test]
+fn an_open_invitation_is_changed_by_who_may_withdraw_it() {
+    let s = setup();
+    let made = invite(&s, &s.owner, "viewer", gruppe(&s, "nord"), json!({ "label": "Flur", "max_uses": 1 }));
+    let (id, code) = (made.json["invite"]["id"].as_str().unwrap().to_string(), made.json["code"].as_str().unwrap().to_string());
+    let path = format!("/v6/invites/{id}");
+    let change = |body: Value, cookie: &str| s.w.call("PATCH", &path, Some(body), Some(cookie));
+    let changed = change(json!({ "label": " Treppenhaus ", "max_uses": 2, "valid_hours": 5 }), &s.owner);
+    assert_eq!(changed.status, 200, "{:?}", changed.json);
+    let i = &changed.json["invite"];
+    assert_eq!((i["label"].as_str(), i["max_uses"].as_u64()), (Some("Treppenhaus"), Some(2)));
+    assert!(i["not_after"].as_u64().unwrap() > i["created_at"].as_u64().unwrap() + 4 * 3_600_000);
+    let listed = s.w.get(&format!("/v6/invites?aktion={}", s.aktion), &s.owner).json;
+    assert_eq!(listed["invites"][0]["label"], "Treppenhaus", "the list says so");
+    assert_eq!(redeem(&s, &code, None).status, 200);
+    let guest = redeem(&s, &code, None);
+    assert_eq!(guest.status, 200, "used twice now");
+    assert_eq!(redeem(&s, &code, None).code(), "invite_invalid");
+    assert_eq!(change(json!({ "max_uses": 1 }), &s.owner).code(), "invalid_request", "never below what it had");
+    let cleaned = change(json!({ "label": "<b>Hof</b>" }), &s.owner);
+    assert_eq!(cleaned.json["invite"]["label"], "bHof/b", "a name is cleaned as every name is");
+    assert_eq!(change(json!({ "label": "x" }), &guest.cookie.unwrap()).code(), "forbidden", "a viewer changes nothing");
+    let audit = s.w.get(&format!("/v6/audit?org={}", s.org), &s.owner).json.to_string();
+    assert!(audit.contains("invite.change"), "{audit}");
+    assert_eq!(s.w.call("DELETE", &path, None, Some(&s.owner)).status, 200);
+    assert_eq!(change(json!({ "label": "y" }), &s.owner).code(), "not_found", "a withdrawn one stays withdrawn");
+}

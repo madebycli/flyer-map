@@ -48,8 +48,9 @@ pub fn basemap(ui: crate::app::state::Ui, epoch: leptos::prelude::RwSignal<u32>)
 /// change.
 pub fn notes(core: crate::core::Core, ui: crate::app::state::Ui, drawn: leptos::prelude::RwSignal<u32>) {
     use leptos::prelude::*;
-    Effect::new(move |_| {
-        drawn.track();
+    // the points go to the map only when they changed (or the map was drawn anew): not with every mark
+    Effect::new(move |last: Option<(u32, String)>| {
+        let epoch = drawn.get();
         core.rev.track();
         let worked = ui.working.get();
         let sheet = worked.as_ref().and_then(|g| core.peek(|i| i.device.sheet(g)).flatten());
@@ -57,7 +58,9 @@ pub fn notes(core: crate::core::Core, ui: crate::app::state::Ui, drawn: leptos::
             (Some(s), Some(ground)) => super::layers::pins(&ground.field, s.notes.values()),
             _ => super::layers::pins(&fm_field::Field::default(), []),
         };
-        with(|h| bridge::set_data(&h.map, super::layers::PINS, &pins));
+        if last.as_ref() != Some(&(epoch, pins.clone())) {
+            with(|h| bridge::set_data(&h.map, super::layers::PINS, &pins));
+        }
         let keys: Vec<fm_domain::Key> = sheet
             .map(|s| {
                 let mut k: Vec<_> = s.notes.values().filter(|n| !n.deleted).map(|n| n.key.clone()).collect();
@@ -67,5 +70,6 @@ pub fn notes(core: crate::core::Core, ui: crate::app::state::Ui, drawn: leptos::
             })
             .unwrap_or_default();
         with(|h| h.note.set(&h.map, "note", keys));
+        (epoch, pins)
     });
 }
