@@ -16,10 +16,12 @@ pub enum Persona {
     Member,
     /// Looks only.
     Viewer,
+    /// Collects: takes parts of a collecting area over (Abholen).
+    Helper,
 }
 
 impl Persona {
-    pub const ALL: [Persona; 4] = [Persona::Admin, Persona::Lead, Persona::Member, Persona::Viewer];
+    pub const ALL: [Persona; 5] = [Persona::Admin, Persona::Lead, Persona::Member, Persona::Helper, Persona::Viewer];
 
     pub fn principal(self) -> &'static str {
         match self {
@@ -27,6 +29,7 @@ impl Persona {
             Persona::Lead => "p-lea",
             Persona::Member => "p-mio",
             Persona::Viewer => "p-vera",
+            Persona::Helper => "p-jo",
         }
     }
 }

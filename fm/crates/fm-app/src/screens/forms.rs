@@ -36,7 +36,10 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
         .unwrap_or_default()
     });
     let gruppe = RwSignal::new(None::<GruppeId>);
-    let art = RwSignal::new(Art::Austeilen);
+    // a part of a collecting area is Abholen and belongs to it (P9)
+    let part_of = ui.part_of.get_untracked();
+    let art = RwSignal::new(if part_of.is_some() { Art::Abholen } else { Art::Austeilen });
+    let parent = part_of.clone();
     let tail = crate::core::now();
     // the Gebiete already there: a drawing that begins and ends on one of them takes its border in between (Plan 064 B1)
     let others = Memo::new(move |_| {
@@ -57,7 +60,7 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
                 id: GebietId::new(id_from(&n, tail)),
                 art: art.get(),
                 gruppe: if art.get() == Art::Austeilen { gruppe.get() } else { None },
-                parent: None,
+                parent: parent.clone(),
                 name: n.trim().to_string(),
                 ring,
                 base_rev: 0,
@@ -102,8 +105,10 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
     view! {
         <div class="stack">
             <TextField autofocus=true label="Name des Gebiets" value=name on_input=move |v| name.set(v) icon=IconName::Pen max=80u32 placeholder="z. B. Lindenviertel" on_enter=move |()| save.with_value(|f| f()) />
-            <h3 class="title-s">"Art"</h3>
-            <Choice label="Art" tonal=true options=vec![(Art::Austeilen, "Austeilen", Some(IconName::Send)), (Art::Abholen, "Abholen", Some(IconName::Hand))] value=art on_change=move |a| art.set(a) />
+            {part_of.is_none().then(|| view! {
+                <h3 class="title-s">"Art"</h3>
+                <Choice label="Art" tonal=true options=vec![(Art::Austeilen, "Austeilen", Some(IconName::Send)), (Art::Abholen, "Abholen", Some(IconName::Hand))] value=art on_change=move |a| art.set(a) />
+            })}
             <Show when=move || art.get() == Art::Austeilen>
                 <h3 class="title-s">"Gruppe"</h3>
                 <ul class="list" role="radiogroup" aria-label="Gruppe">

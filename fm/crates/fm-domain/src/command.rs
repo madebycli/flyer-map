@@ -119,6 +119,11 @@ pub enum Body {
     RunEnd {
         id: LaufId,
     },
+    /// Go on with an ended Lauf (Plan 064 D1, "nachtragen"): it runs again, and what was marked since its end counts with it. Only within a day
+    /// of its end, and only while no other Lauf runs in its Gebiet.
+    RunResume {
+        id: LaufId,
+    },
     /// Remove marks and notes of a Gebiet for good (tombstones remain). Without `keys`: every orphan of a deleted Gebiet; with `keys`: those of a
     /// live or deleted Gebiet. `expect` must equal what would be removed: the person has seen the numbers and agreed to them.
     Cleanup {
@@ -156,6 +161,7 @@ impl Body {
             Body::RunStart { .. } => "run-start",
             Body::RunUpdate { .. } => "run-update",
             Body::RunEnd { .. } => "run-end",
+            Body::RunResume { .. } => "run-resume",
             Body::Cleanup { .. } => "cleanup",
             Body::Move { .. } => "move",
             Body::MapPin { .. } => "map-pin",

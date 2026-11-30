@@ -284,3 +284,41 @@ fn joining_a_lauf_just_started_on_this_device_counts_once_the_server_has_it() {
     assert!(rig.device.world().laeufe.contains_key(&l1), "the Lauf is stored");
     assert!(rig.device.online().iter().any(|o| o.principal == "lea" && o.lauf.as_ref() == Some(&l1)), "and she is in it: {:?}", rig.device.online());
 }
+
+/// A sheet let go while a command that needs it is still on its way (the page of a Lauf closed right after "Lauf beenden"): the device keeps
+/// showing what the command does, and lets the sheet go once the server has it (found in the browser: the Lauf showed as running again).
+#[test]
+fn a_sheet_let_go_while_a_command_needs_it_keeps_the_command_shown() {
+    let mut rig = Rig::live(lead());
+    let l1 = fm_domain::LaufId::new("l1");
+    let a1 = fm_domain::GebietId::new("a1");
+    // the page of the Lauf holds the sheet of its Gebiet
+    let dos = rig.device.open(&a1, rig.now);
+    rig.run(dos);
+    rig.bring();
+    assert!(rig.device.sheet(&a1).is_some(), "the sheet is brought");
+    let (_, dos) = rig.device.act(run_start("l1", "a1"), rig.now);
+    rig.run(dos);
+    rig.beat();
+    rig.tick(PACE);
+    rig.beat();
+    rig.beat();
+    assert!(rig.device.opened().contains(&a1), "the sheet is held");
+    let (_, dos) = rig.device.act(Body::RunEnd { id: l1.clone() }, rig.now);
+    rig.run(dos);
+    let dos = rig.device.close(&a1);
+    rig.run(dos);
+    // the device judges again before the server answers (here: the person does something else)
+    let other = Body::Gruppe { gruppe: GruppeIn { id: fm_domain::GruppeId::new("y"), name: "Y".into(), color: 2, base_rev: 0 } };
+    let (_, dos) = rig.device.act(other, rig.now);
+    rig.run(dos);
+    let ended = |rig: &Rig| rig.device.world().laeufe.get(&l1).map(|l| l.status);
+    assert_eq!(ended(&rig), Some(fm_domain::LaufStatus::Ended), "shown ended while it is on its way");
+    rig.beat();
+    assert_eq!(ended(&rig), Some(fm_domain::LaufStatus::Ended), "and while it settles");
+    rig.tick(PACE);
+    rig.beat();
+    rig.beat();
+    assert_eq!(ended(&rig), Some(fm_domain::LaufStatus::Ended), "and once the server has it");
+    assert!(!rig.device.opened().contains(&a1), "then the sheet is let go");
+}

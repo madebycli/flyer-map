@@ -32,12 +32,14 @@ struct Spot {
     /// The Lauf under way in it: its id, since when, how many are out, and whether the person may be in it.
     run: Option<(LaufId, String, usize, bool)>,
     may_start: bool,
+    /// A Lauf that ended within a day, to go on with (D1): its id and when it began.
+    resume: Option<(LaufId, String)>,
 }
 
 impl Spot {
     /// What can be chosen for it besides "Ohne Lauf".
     fn has_choice(&self) -> bool {
-        self.run.as_ref().is_some_and(|r| r.3) || (self.run.is_none() && self.may_start)
+        self.run.as_ref().is_some_and(|r| r.3) || (self.run.is_none() && (self.may_start || self.resume.is_some()))
     }
 }
 
@@ -59,7 +61,10 @@ fn spots(core: Core) -> Vec<Spot> {
                     });
                     let may_start = g.art == Art::Austeilen && i.device.may(Action::StartRun, &g.id, now);
                     let percent = Progress::of(&i.device.tally(&g.id), overview::houses(g)).percent();
-                    Spot { id: g.id.clone(), name: g.name.clone(), percent, run, may_start }
+                    let resume = (run.is_none() && i.device.may(Action::StartRun, &g.id, now))
+                        .then(|| overview::resumable(world, &g.id, now).map(|l| (l.id.clone(), overview::clock(l.started_at, offset))))
+                        .flatten();
+                    Spot { id: g.id.clone(), name: g.name.clone(), percent, run, may_start, resume }
                 })
                 .collect()
         })
@@ -187,6 +192,8 @@ pub fn Marker(core: Core, ui: Ui) -> impl IntoView {
                                 let (g1, g2, g3) = (g.clone(), g.clone(), g.clone());
                                 let join = s.run.as_ref().filter(|r| r.3).map(|r| (r.0.clone(), format!("Lauf seit {} · {} unterwegs", r.1, r.2)));
                                 let start = s.run.is_none() && s.may_start;
+                                let resume = s.resume.clone();
+                                let g4 = g.clone();
                                 view! {
                                     <header class="marker-head">
                                         <Show when=several>
@@ -197,6 +204,13 @@ pub fn Marker(core: Core, ui: Ui) -> impl IntoView {
                                     <ul class="list marker-list">
                                         {join.map(|(id, line)| view! {
                                             <Row headline="Mitmachen" support=line lead=Lead::Primary(IconName::Flag) on_click=move |()| go(core, ui, &g1, Some(id.clone())) />
+                                        })}
+                                        {resume.map(|(id, since)| view! {
+                                            <Row headline="Weitermachen" support=format!("Lauf von {since}") lead=Lead::Primary(IconName::Repeat) on_click=move |()| {
+                                                if crate::screens::gebiet::act_ok(core, ui, fm_domain::Body::RunResume { id: id.clone() }) {
+                                                    go(core, ui, &g4, Some(id.clone()));
+                                                }
+                                            } />
                                         })}
                                         {start.then(|| view! {
                                             <Row
@@ -238,7 +252,7 @@ mod tests {
     use fm_domain::{GebietId, LaufId};
 
     fn spot(run: Option<bool>, may_start: bool) -> Spot {
-        Spot { id: GebietId::new("g"), name: "G".into(), percent: 0, run: run.map(|may| (LaufId::new("l"), "10:00".into(), 2, may)), may_start }
+        Spot { id: GebietId::new("g"), name: "G".into(), percent: 0, run: run.map(|may| (LaufId::new("l"), "10:00".into(), 2, may)), may_start, resume: None }
     }
 
     #[test]
@@ -247,5 +261,7 @@ mod tests {
         assert!(!spot(Some(false), true).has_choice(), "a Lauf one may not be in, and no second one can start in the same Gebiet");
         assert!(spot(None, true).has_choice(), "no Lauf, may start one");
         assert!(!spot(None, false).has_choice(), "nothing to choose: straight to work");
+        let ended = Spot { resume: Some((LaufId::new("l"), "9:00".into())), ..spot(None, false) };
+        assert!(ended.has_choice(), "a Lauf of today to go on with (D1)");
     }
 }

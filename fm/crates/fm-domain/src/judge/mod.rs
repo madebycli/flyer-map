@@ -12,7 +12,7 @@ mod marks;
 mod notes;
 pub mod validate;
 
-pub use lauf::may_join;
+pub use lauf::{may_join, RESUME_WITHIN_MS};
 
 use crate::{
     answer::{Reason, Refused},
@@ -134,6 +134,7 @@ pub fn judge(world: &World, sheets: &impl Sheets, cx: &Ctx, clock: &mut ClockSta
         Body::RunStart { run } => lauf::start(world, sheets, cx, run),
         Body::RunUpdate { id, persons, join } => Ok(lauf::update(world, cx, id, *persons, *join)?),
         Body::RunEnd { id } => lauf::end(world, sheets, cx, id),
+        Body::RunResume { id } => lauf::resume(world, sheets, cx, id),
         Body::Cleanup { gebiet, keys, expect } => cleanup::clean(world, sheets, cx, clock, gebiet, keys.as_deref(), *expect),
         Body::Move { from, to, keys } => cleanup::hand_over(world, sheets, cx, clock, from, to, keys),
         Body::MapPin { gebiet, base_rev, map } => Ok(gebiet::pin(world, cx, gebiet, *base_rev, map)?),

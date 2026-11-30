@@ -8,17 +8,7 @@ use crate::{
 use fm_domain::{note::Flag, Action, GebietId, Key, NoteId, Notiz, Status};
 use leptos::prelude::*;
 
-fn flag_icon(flag: Flag) -> IconName {
-    match flag {
-        Flag::Locked => IconName::Lock,
-        Flag::Nope => IconName::NoAds,
-        Flag::Full => IconName::Mailbox,
-        Flag::Again => IconName::Repeat,
-        Flag::Info => IconName::Info,
-        Flag::Dog => IconName::Paw,
-        Flag::Danger => IconName::Warning,
-    }
-}
+use crate::screens::notes::flag_icon;
 
 #[component]
 pub fn HouseSheet(core: Core, ui: Ui, gebiet: GebietId, key: Key) -> impl IntoView {
@@ -73,36 +63,40 @@ pub fn HouseSheet(core: Core, ui: Ui, gebiet: GebietId, key: Key) -> impl IntoVi
                 <Banner icon=IconName::Eye text="Nur ansehen: hier darfst du nichts markieren." kind=BannerKind::Quiet />
             </Show>
             <h3 class="title" hidden=move || !may.get().1 && notes.with(Vec::is_empty)>"Hinweise"</h3>
-            <div class="chips" hidden=move || !may.get().1>
+            // the hints as a list of switches (design manifest §2: no row of five chips); who may only look sees those given
+            <ul class="list" aria-label="Hinweise" hidden=move || !may.get().1>
                 {Flag::OFFERED
                     .into_iter()
                     .map(|flag| {
                         let on = Signal::derive(move || notes.with(|n| n.iter().any(|x| x.flag == Some(flag))));
                         view! {
-                            <Chip
-                                label=words::flag(flag)
-                                icon=flag_icon(flag)
-                                selected=on
-                                on_click=move |()| {
-                                    if !may.get_untracked().1 {
-                                        return ui.say("Hier darfst du keine Hinweise geben.");
+                            <li>
+                                <button
+                                    type="button"
+                                    class="list-item state pick-row"
+                                    role="checkbox"
+                                    aria-checked=move || on.get().to_string()
+                                    on:click=move |_| {
+                                        let old = notes.with_untracked(|n| n.iter().find(|x| x.flag == Some(flag)).map(|x| x.id.clone()));
+                                        save_note.with_value(|f| match old {
+                                            Some(id) => f(Some(flag), String::new(), Some(id), true),
+                                            None => f(Some(flag), String::new(), None, false),
+                                        })
                                     }
-                                    let old = notes.with_untracked(|n| n.iter().find(|x| x.flag == Some(flag)).map(|x| x.id.clone()));
-                                    save_note.with_value(|f| match old {
-                                        Some(id) => f(Some(flag), String::new(), Some(id), true),
-                                        None => f(Some(flag), String::new(), None, false),
-                                    })
-                                }
-                            />
+                                >
+                                    <span class="check-box" aria-hidden="true"><Icon name=IconName::Check /></span>
+                                    <span class="list-lead"><Icon name=flag_icon(flag) /></span>
+                                    <span class="list-text"><span class="list-headline">{words::flag(flag)}</span></span>
+                                </button>
+                            </li>
                         }
                     })
                     .collect_view()}
-            </div>
-            // what others noted, for those who may only look
+            </ul>
             <Show when=move || !may.get().1>
-                <div class="chips">
-                    {move || notes.get().into_iter().filter_map(|n| n.flag).map(|f| view! { <Chip label=words::flag(f) icon=flag_icon(f) /> }).collect_view()}
-                </div>
+                <ul class="list" aria-label="Hinweise">
+                    {move || notes.get().into_iter().filter_map(|n| n.flag).map(|f| view! { <Row headline=words::flag(f) lead=Lead::Icon(flag_icon(f)) /> }).collect_view()}
+                </ul>
             </Show>
             <ul class="list">
                 <For each=texts key=|n| (n.id.clone(), n.rev.clone()) let:note>

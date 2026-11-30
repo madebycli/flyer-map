@@ -65,6 +65,8 @@ pub enum StudioTab {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Place {
     Gebiet(GebietId),
+    /// The notes of a Gebiet (P8).
+    Notes(GebietId),
     /// The window of a Gruppe (P2).
     Gruppe(fm_domain::GruppeId),
     /// The page of a Lauf (Plan 064 P6).
@@ -148,6 +150,8 @@ pub struct Ui {
     pub drawing: RwSignal<Option<Vec<[f64; 2]>>>,
     /// The drawing is a new outline of this Gebiet (P4), not a new Gebiet.
     pub reshaping: RwSignal<Option<GebietId>>,
+    /// The drawing is a part of this collecting area (Abholen, P9).
+    pub part_of: RwSignal<Option<GebietId>>,
     /// Strecke (as in v5): the street pieces tapped, in order, and houses tapped one by one (their keys). The way between the pieces and
     /// their houses are shown, and set together with "Setzen".
     pub walk: RwSignal<Vec<Key>>,
@@ -203,6 +207,7 @@ impl Ui {
             place: RwSignal::new(None),
             drawing: RwSignal::new(None),
             reshaping: RwSignal::new(None),
+            part_of: RwSignal::new(None),
             walk: RwSignal::new(Vec::new()),
             selected: RwSignal::new(None),
             undo: RwSignal::new(Vec::new()),
@@ -263,6 +268,13 @@ impl Ui {
         let kind = format!("{place:?}");
         fm_diag::breadcrumb(&format!("open.{}", kind.split(['(', ' ', '{']).next().unwrap_or("").to_lowercase()), None);
         self.place.set(Some(place));
+    }
+
+    /// Fold or unfold the bench.
+    pub fn pick(self, p: Option<Picker>) {
+        if self.picker.get_untracked() != p {
+            self.picker.set(p);
+        }
     }
 
     pub fn close(self) {

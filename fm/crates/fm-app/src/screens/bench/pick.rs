@@ -41,7 +41,7 @@ pub(super) fn take(ui: Ui, pick: Pick) {
             ui.walk.set(Vec::new());
         }
     }
-    ui.picker.set(None);
+    ui.pick(None);
     crate::platform::tick();
 }
 
@@ -72,7 +72,7 @@ pub(super) fn trigger(ui: Ui, picker: Picker, slide: StoredValue<Option<Slide>>,
             let _ = t.set_pointer_capture(e.pointer_id());
         }
         let open = ui.picker.get_untracked() == Some(picker);
-        ui.picker.set(if open { None } else { Some(picker) });
+        ui.pick(if open { None } else { Some(picker) });
         slide.set_value((!open).then_some(Slide { x: f64::from(e.client_x()), y: f64::from(e.client_y()), slid: false }));
     };
     let moved = move |e: ev::PointerEvent| {
@@ -99,7 +99,7 @@ pub(super) fn trigger(ui: Ui, picker: Picker, slide: StoredValue<Option<Slide>>,
             match pick_at(f64::from(e.client_x()), f64::from(e.client_y())) {
                 Some(p) => take(ui, p),
                 // let go away from every choice: nothing is taken
-                None => ui.picker.set(None),
+                None => ui.pick(None),
             }
         }
     };

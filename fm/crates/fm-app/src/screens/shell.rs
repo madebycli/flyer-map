@@ -48,6 +48,7 @@ fn title(core: Core, place: &Place) -> String {
         Place::Settings => "Einstellungen".into(),
         Place::Help => "Hilfe".into(),
         Place::Diagnose => "Diagnose".into(),
+        Place::Notes(_) => "Hinweise".into(),
         Place::Gruppe(g) => core.read(|i| i.device.world().gruppe(g).map(|x| format!("Gruppe {}", x.name))).flatten().unwrap_or_else(|| "Gruppe".into()),
         Place::Invite => "Einladen".into(),
         Place::SaveDrawing => "Neues Gebiet".into(),
@@ -113,7 +114,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             } else if ui.choosing.get_untracked() {
                 ui.choosing.set(false);
             } else if ui.picker.with_untracked(Option::is_some) {
-                ui.picker.set(None);
+                ui.pick(None);
             } else if ui.walk.with_untracked(|w| !w.is_empty()) && ui.place.with_untracked(Option::is_none) {
                 ui.walk.set(Vec::new());
             } else if ui.drawing.with_untracked(Option::is_some) && ui.place.with_untracked(Option::is_none) {
@@ -156,7 +157,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             if ui.tool.get_untracked() == Tool::Look {
                 ui.tool.set(Tool::Tap);
             }
-            ui.picker.set(None);
+            ui.pick(None);
             return;
         }
         let tool = match key.to_ascii_lowercase().as_str() {
@@ -170,7 +171,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
         if let Some(t) = tool {
             ui.tool.set(t);
             ui.walk.set(Vec::new());
-            ui.picker.set(None);
+            ui.pick(None);
         }
     });
     on_cleanup(move || keys.remove());
@@ -240,6 +241,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 Place::Settings => view! { <Settings core=core ui=ui /> }.into_any(),
                 Place::Help => view! { <Help /> }.into_any(),
                 Place::Diagnose => view! { <crate::screens::diag::Diagnose core=core ui=ui /> }.into_any(),
+                Place::Notes(g) => view! { <crate::screens::notes::NotesSheet core=core ui=ui gebiet=g /> }.into_any(),
                 Place::Gruppe(g) => view! { <crate::screens::gruppe::GruppeSheet core=core ui=ui gruppe=g /> }.into_any(),
                 Place::Invite => view! { <crate::screens::access::InviteSheet core=core ui=ui /> }.into_any(),
                 Place::SaveDrawing => view! { <SaveDrawing core=core ui=ui /> }.into_any(),
@@ -248,6 +250,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             let back = match place {
                 Place::StartLauf { gebiet, then_mark: false } => Some(Callback::new(move |()| ui.show(Place::Gebiet(gebiet.clone())))),
                 Place::Help | Place::Diagnose => Some(Callback::new(move |()| ui.show(Place::Settings))),
+                Place::Notes(g) => Some(Callback::new(move |()| ui.show(Place::Gebiet(g.clone())))),
                 _ => None,
             };
             match back {

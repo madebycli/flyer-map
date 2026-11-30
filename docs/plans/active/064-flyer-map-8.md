@@ -211,6 +211,29 @@ Stand 2026-11-29 (Schritt 5, zum Testen):
   abgleichen“ (echte Aktion), App- und Protokollversion. Ungeprüft im Browser: Straßenkarte aus (die Probe-Aktion hat keine Grundkarte,
   workerd lädt keine).
 
+Stand 2026-11-30 (Schritt 6, zum Testen):
+- **D1** Ein beendeter Lauf kann innerhalb eines Tages fortgesetzt werden (`Body::RunResume`, Regel in `fm-domain`: wer dort einen Lauf
+  starten darf, solange dort keiner läuft); was seitdem markiert wurde, zählt mit (die Häuser werden aus dem Zeitfenster neu gezählt).
+  „Fortsetzen“ auf der Lauf-Seite, „Weitermachen“ im Marker-Knopf. Gefunden dabei: wer die Lauf-Seite schloss, während „Lauf beenden“
+  noch unterwegs war, sah den Lauf wieder als laufend (das Gerät gab das Blatt frei, das die Regel des Befehls liest). Ein Blatt bleibt
+  jetzt gehalten, bis kein Befehl der Welt mehr unterwegs ist (`fm-client`, Test mit Gegenprobe).
+- **P7** Team-Seite: je Person „heute N Häuser“ und wann zuletzt, darunter „Zuletzt“ (die letzten acht Änderungen); die Seite lädt dafür
+  die Blätter aller lesbaren Gebiete, solange sie offen ist. Gezählt wird, was das Gerät hält; wer eine Markierung zuletzt setzte, dem
+  zählt sie.
+- **P8 (Teil)** Hinweise am Haus als Liste von Schaltern und eine Notiz; das Haus bekommt einen Ring auf der Karte. „Hinweise“ im Gebiet:
+  alle Hinweise und Notizen als Liste (neueste zuerst, Filter nach Art, Tipp zeigt das Haus), „Nochmal“ ist eine Aufgabe zum Abhaken,
+  eine Notiz zum ganzen Gebiet. Offen: Sonder-Marker (freie Punkte mit Titel und Status) brauchen eine eigene Schlüsselart in
+  `fm-domain`.
+- **P9** Abholen: ein Sammelgebiet listet seine Teilgebiete (frei, bei dir, übernommen, wie weit) und bietet „Teilgebiet zeichnen“ (die
+  Zeichnung wird ein Teil davon, ohne Wahl der Art); ein Helfer übernimmt einen Teil, setzt mit „Gebiet erledigt“ alle offenen Häuser in
+  einem Schritt (ein Rückgängig nimmt es zurück) und gibt ihn zurück. Neue Person im Ausprobieren: „Helfer“.
+  Ungeprüft: dass „Gebiet erledigt“ auf das Blatt wartet (im Bench-Flow ist es beim Tippen immer schon geladen).
+- **B5** Die aufgeklappte Werkbank-Zeile lässt jedem Knopf 4 px Platz in ihrem Ausschnitt.
+- **B12** Die Welle steht still, beginnt auf der Mittellinie und ihre Länge rastet auf halbe Wellen ein, beide Enden sitzen auf der Linie.
+- **B6** hier nicht nachgestellt: das Auf- und Zuklappen bei 4-fach gedrosselter CPU misst im Median 16,7 ms und im 95. Perzentil 33 ms je
+  Bild. Ein Versuch mit View Transitions blockierte Tipps auf die Karte und ist zurückgenommen. Offen, bis es auf dem Telefon des
+  Eigentümers gemessen ist (Diagnose, Karte: Bilder pro Sekunde).
+
 ## S: Später, nicht in 8
 
 - Standorte der anderen im Lauf (nur mit Zustimmung), Statistik mit Verlauf/Diagramm/Kilometern, Standort-Verlauf eines Laufs.

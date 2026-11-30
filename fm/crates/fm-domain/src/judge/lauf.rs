@@ -102,3 +102,27 @@ pub(super) fn end(world: &World, sheets: &impl Sheets, cx: &Ctx, id: &LaufId) ->
     let ended = Lauf { status: LaufStatus::Ended, ended_at: Some(ended_at), houses, rev: lauf.rev + 1, ..lauf.clone() };
     Ok(Judged::one(Event::LaufEnded { lauf: ended }))
 }
+
+/// How long after its end a Lauf can be gone on with (ms): a day.
+pub const RESUME_WITHIN_MS: u64 = 24 * 60 * 60 * 1000;
+
+/// Go on with an ended Lauf: who may start one in its Gebiet, within a day of its end, while no other runs there.
+pub(super) fn resume(world: &World, sheets: &impl Sheets, cx: &Ctx, id: &LaufId) -> J<Judged> {
+    let (lauf, resource) = find(world, cx, id)?;
+    cx.require(Action::StartRun, &resource)?;
+    if active(lauf) {
+        return Err(Reason::RunActive.into());
+    }
+    if lauf.ended_at.is_none_or(|end| cx.now.saturating_sub(end) > RESUME_WITHIN_MS) {
+        return Err(Reason::RunEnded.into());
+    }
+    if world.laeufe.values().any(|l| active(l) && l.gebiet == lauf.gebiet) {
+        return Err(Reason::RunActive.into());
+    }
+    if world.laeufe.values().filter(|l| active(l)).count() as u32 >= cx.limits.max_active_runs {
+        return Err(Reason::LimitReached { limit: cx.limits.max_active_runs }.into());
+    }
+    let houses = sheet(sheets, &lauf.gebiet)?.done_between(lauf.started_at, None);
+    let going = Lauf { status: LaufStatus::Active, ended_at: None, houses, rev: lauf.rev + 1, ..lauf.clone() };
+    Ok(Judged::one(Event::LaufSet { lauf: going }))
+}

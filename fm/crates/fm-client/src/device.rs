@@ -84,6 +84,9 @@ pub struct Device {
     pub(crate) seen: World,
     /// Gebiete whose sheet is being fetched, and the entries about them that came meanwhile.
     pub(crate) opening: BTreeMap<GebietId, Vec<Entry>>,
+    /// Let go by the person while a pending command may still need them (the rules of some commands read the sheet): kept until nothing is
+    /// pending, so that what such a command does stays shown.
+    pub(crate) closing: BTreeSet<GebietId>,
     /// What was asked of the host and not answered, and when: `None` is the snapshot.
     pub(crate) asked: BTreeMap<Option<GebietId>, u64>,
     pub(crate) link: Link,
@@ -121,6 +124,7 @@ impl Device {
             out,
             seen: World::default(),
             opening: BTreeMap::new(),
+            closing: BTreeSet::new(),
             asked: BTreeMap::new(),
             fresh,
             pace_ms: 4_000,
@@ -164,6 +168,17 @@ impl Device {
             let _ = handle(&mut seen, &mut Looking(&self.base.sheets), &self.frame, &self.me, &mut clock, self.server_time(now), &command.body);
         }
         self.seen = seen;
+        // nothing is pending any more that could need a sheet the person let go: now it goes
+        if !self.closing.is_empty() && !self.world_pending() {
+            for g in std::mem::take(&mut self.closing) {
+                self.base.sheets.remove(&g);
+            }
+        }
+    }
+
+    /// Is a command of the world still on its way (queued, sent, or answered and not yet in the copy)?
+    fn world_pending(&self) -> bool {
+        self.out.settling.iter().map(|(_, c)| c).chain(&self.out.inflight).chain(&self.out.queue).any(|c| of_world(&c.body))
     }
 
     pub(crate) fn relay(&mut self) {
@@ -246,6 +261,7 @@ impl Device {
 
     /// Start to hold the marks and notes of a Gebiet (the person opened it).
     pub fn open(&mut self, gebiet: &GebietId, now: u64) -> Vec<Do> {
+        self.closing.remove(gebiet);
         if self.base.sheets.contains_key(gebiet) || self.opening.contains_key(gebiet) || validate::id(gebiet.as_str()).is_err() {
             return Vec::new();
         }
@@ -258,6 +274,10 @@ impl Device {
     pub fn close(&mut self, gebiet: &GebietId) -> Vec<Do> {
         self.opening.remove(gebiet);
         self.asked.remove(&Some(gebiet.clone()));
+        if self.base.sheets.contains_key(gebiet) && self.world_pending() {
+            self.closing.insert(gebiet.clone());
+            return Vec::new();
+        }
         if self.base.sheets.remove(gebiet).is_some() {
             return vec![Do::SaveBase];
         }

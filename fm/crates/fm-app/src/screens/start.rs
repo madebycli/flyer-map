@@ -19,6 +19,7 @@ fn about(p: Persona) -> (Role, &'static str, IconName) {
         Persona::Lead => (Role::Lead, "Die Gruppe Nord führen: Gebiete, Läufe, Leute einladen", IconName::Flag),
         Persona::Member => (Role::Member, "In den Gebieten der Gruppe Nord verteilen und markieren", IconName::Tap),
         Persona::Viewer => (Role::Viewer, "Zusehen, wie weit alles ist, ohne etwas zu ändern", IconName::Eye),
+        Persona::Helper => (Role::Helper, "Teile eines Sammelbezirks übernehmen und abholen", IconName::Hand),
     }
 }
 

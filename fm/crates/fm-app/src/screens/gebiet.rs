@@ -65,6 +65,20 @@ fn seen(core: Core, ui: Ui, g: &GebietId) -> Option<Seen> {
     .flatten()
 }
 
+/// Do it if the rules allow; answers whether it was done.
+pub(crate) fn act_ok(core: Core, ui: Ui, body: Body) -> bool {
+    match core.check(&body) {
+        Ok(()) => {
+            core.act(body);
+            true
+        }
+        Err(reason) => {
+            ui.say(format!("Geht nicht: {}", words::reason(&reason)));
+            false
+        }
+    }
+}
+
 pub(crate) fn act(core: Core, ui: Ui, body: Body, done: &'static str) {
     match core.check(&body) {
         Ok(()) => {
@@ -80,6 +94,7 @@ pub(crate) fn act(core: Core, ui: Ui, body: Body, done: &'static str) {
 
 #[component]
 pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
+    let gebiet2 = gebiet.clone();
     let g = gebiet.clone();
     let info = Memo::new(move |_| seen(core, ui, &g));
     let g = gebiet.clone();
@@ -187,11 +202,19 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                             </Show>
                         </ButtonGroup>
                     </div>
-
+                    <ul class="list" aria-label="Mehr">
+                        <Row headline="Hinweise" lead=Lead::Icon(IconName::Message) on_click={
+                            let g = g.clone();
+                            move |()| ui.show(Place::Notes(g.clone()))
+                        } />
+                    </ul>
                 </div>
             }
             .into_any()
         }}
+        <Show when=move || info.with(|i| i.as_ref().is_some_and(|s| s.may_read && s.art == Art::Abholen))>
+            <crate::screens::abholen::Abholen core=core ui=ui gebiet=gebiet2.clone() />
+        </Show>
         // outside the part that is drawn anew with every mark (its windows would close): shown while the person may draw
         <Show when=move || info.with(|i| i.as_ref().is_some_and(|s| s.may_read && s.may_draw))>
             <crate::screens::gebiet_edit::Manage core=core ui=ui gebiet=gebiet.clone() />

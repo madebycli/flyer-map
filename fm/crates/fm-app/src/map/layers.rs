@@ -90,6 +90,9 @@ mod colors {
     }
 }
 
+/// The ring of a house with a hint or note on it (P8): violet, apart from every status colour.
+pub const NOTE: &str = "#8e44ec";
+
 pub fn gruppe_color(index: u8) -> &'static str {
     GRUPPE_COLORS[usize::from(index) % GRUPPE_COLORS.len()]
 }
@@ -149,11 +152,12 @@ pub fn layers(c: &Colors) -> Vec<Value> {
             "paint": {"line-color": c.ink, "line-opacity": ["case", flag("hint"), 0.5, 0], "line-width": width(3.0, 16.0)}}),
         json!({"id": "dots", "type": "circle", "source": DOTS, "maxzoom": 16,
             "paint": {"circle-color": by_status(c), "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 1.5, 16, 5],
-                "circle-stroke-width": ["case", flag("sel"), 2.5, flag("hint"), 1.5, 0], "circle-stroke-color": c.ink}}),
+                "circle-stroke-width": ["case", flag("sel"), 2.5, flag("hint"), 1.5, flag("note"), 1.5, 0],
+                "circle-stroke-color": ["case", ["all", flag("note"), ["!", flag("sel")], ["!", flag("hint")]], NOTE, c.ink]}}),
         json!({"id": "houses-fill", "type": "fill", "source": HOUSES, "minzoom": 16,
             "paint": {"fill-color": by_status(c), "fill-opacity": ["case", ["==", ["coalesce", ["feature-state", "s"], 0], 0], 0.45, 0.92]}}),
         json!({"id": "houses-line", "type": "line", "source": HOUSES, "minzoom": 16,
-            "paint": {"line-color": ["case", ["any", flag("sel"), flag("hint")], c.ink, c.halo], "line-width": ["case", flag("sel"), 3.5, ["case", flag("hint"), 2.5, 1]]}}),
+            "paint": {"line-color": ["case", ["any", flag("sel"), flag("hint")], c.ink, flag("note"), NOTE, c.halo], "line-width": ["case", flag("sel"), 3.5, ["case", flag("hint"), 2.5, flag("note"), 2.5, 1]]}}),
         json!({"id": "ink-fill", "type": "fill", "source": INK, "filter": ["==", ["geometry-type"], "Polygon"],
             "paint": {"fill-color": c.ink, "fill-opacity": 0.12}}),
         json!({"id": "ink-line", "type": "line", "source": INK, "filter": ["!=", ["geometry-type"], "Point"], "layout": {"line-cap": "round", "line-join": "round"},

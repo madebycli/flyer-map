@@ -32,8 +32,14 @@ pub fn start(core: Core, ui: Ui, g: &GebietId) {
 /// The drawing ended without saving: no longer reshaping.
 pub fn watch(ui: Ui) {
     Effect::new(move |_| {
-        if ui.drawing.with(Option::is_none) && ui.reshaping.with_untracked(Option::is_some) {
-            ui.reshaping.set(None);
+        if ui.drawing.with(Option::is_none) {
+            if ui.reshaping.with_untracked(Option::is_some) {
+                ui.reshaping.set(None);
+            }
+            // a part of a collecting area, saved or given up (P9)
+            if ui.part_of.with_untracked(Option::is_some) && ui.place.with_untracked(|p| !matches!(p, Some(super::state::Place::SaveDrawing))) {
+                ui.part_of.set(None);
+            }
         }
     });
 }

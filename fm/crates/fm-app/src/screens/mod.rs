@@ -1,4 +1,5 @@
 //! The places of the app.
+pub mod abholen;
 pub mod access;
 pub mod bench;
 pub mod controls;
@@ -14,6 +15,7 @@ pub mod lauf;
 pub mod live;
 pub mod marker;
 pub mod nav;
+pub mod notes;
 pub mod people;
 pub mod settings;
 pub mod shell;

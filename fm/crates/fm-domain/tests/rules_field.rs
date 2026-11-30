@@ -136,6 +136,33 @@ fn a_lauf_counts_the_houses_done_in_its_window_from_the_marks() {
     assert_eq!(b.ok(&lead(), run_start("l2", "a1")), (1, 0), "the Gebiet is free for the next Lauf");
 }
 
+/// Going on with an ended Lauf (Plan 064 D1, "nachtragen"): within a day of its end, while no other runs in its Gebiet, by who may start one;
+/// what was marked since its end counts with it.
+#[test]
+fn an_ended_lauf_is_gone_on_with_and_what_was_marked_since_counts() {
+    let mut b = Bench::furnished();
+    let lauf = |b: &Bench| b.world.laeufe[&LaufId::new("l1")].clone();
+    let resume = || Body::RunResume { id: LaufId::new("l1") };
+    b.ok(&lead(), run_start("l1", "a1"));
+    assert_eq!(b.no(&lead(), resume()), Reason::RunActive, "it runs");
+    b.now = NOW + 1_000;
+    b.ok(&lead(), Body::RunEnd { id: LaufId::new("l1") });
+    b.ok(&anna(), one("a1", 1, Status::Completed, NOW + 2_000, "anna"));
+    assert_eq!(lauf(&b).houses, 0, "after its end: not counted");
+    assert_eq!(b.no(&viewer(), resume()), forbidden(Why::MissingCapability));
+    b.now = NOW + 3_000;
+    assert_eq!(b.ok(&anna(), resume()), (1, 0), "a member may, as for starting");
+    assert_eq!((lauf(&b).status, lauf(&b).ended_at, lauf(&b).houses), (LaufStatus::Active, None, 1), "runs again; what was marked counts");
+    // another one in the Gebiet: the ended one waits
+    b.ok(&lead(), Body::RunEnd { id: LaufId::new("l1") });
+    b.ok(&lead(), run_start("l2", "a1"));
+    assert_eq!(b.no(&lead(), resume()), Reason::RunActive, "another Lauf runs in the Gebiet");
+    b.ok(&lead(), Body::RunEnd { id: LaufId::new("l2") });
+    // too late: a day after its end
+    b.now += fm_domain::judge::RESUME_WITHIN_MS + 1;
+    assert_eq!(b.no(&lead(), resume()), Reason::RunEnded, "more than a day ago");
+}
+
 #[test]
 fn a_clean_up_removes_what_was_agreed_to_and_it_stays_removed() {
     let mut b = Bench::furnished();

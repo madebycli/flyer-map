@@ -142,6 +142,14 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(await unfolded(page), `${w}: the status unfolds`);
   const row = await rect(page, '.bench');
   ok(row.h <= 56.5 && row.w <= w - 16, `${w}: unfolded it is still one row inside the screen (${Math.round(row.w)} px)`);
+  // B5: a lit or pressed status is not cut off: every button sits with room inside the clip of its row
+  const room = await page.evaluate(() => {
+    const clip = document.querySelector('.fold.open .fold-in').getBoundingClientRect();
+    const gaps = [...document.querySelectorAll('.fold.open .fold-in [role="radio"]')].map((b) => b.getBoundingClientRect())
+      .flatMap((r) => [r.top - clip.top, clip.bottom - r.bottom, r.left - clip.left, clip.right - r.right]);
+    return Math.min(...gaps);
+  });
+  ok(room >= 3, `${w}: a pressed status is not cut off at the edge of its row (${room.toFixed(1)} px room)`);
   await shot(page, `bench-${w}-status`);
   await page.getByRole('radio', { name: 'Später' }).click();
   await page.waitForTimeout(500);
@@ -919,6 +927,25 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.locator('.dialog.open').getByRole('button', { name: 'Beenden' }).click();
   const ended = await page.waitForFunction(() => / bis /.test(document.querySelector('.lauf-sheet .body')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
   ok(ended && await page.getByRole('button', { name: 'Lauf beenden' }).count() === 0, 'lauf: ended, it says until when');
+  // gone on with (D1): within a day it runs again, what was marked since counts with it
+  await page.getByRole('button', { name: 'Fortsetzen' }).click();
+  const again = await page.waitForFunction(() => / seit /.test(document.querySelector('.lauf-sheet .body')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
+  ok(again && await page.getByRole('button', { name: 'Lauf beenden' }).count() === 1, 'lauf: an ended Lauf is gone on with');
+  await page.getByRole('button', { name: 'Lauf beenden' }).click();
+  await page.locator('.dialog.open').getByRole('button', { name: 'Beenden' }).click();
+  await page.waitForFunction(() => / bis /.test(document.querySelector('.lauf-sheet .body')?.textContent ?? ''), null, { timeout: 5000 });
+  // and from the button at the bottom: the Gebiet offers to go on with it
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Markieren' }).click();
+  await page.locator('.marker-card').getByRole('button', { name: /^Nordstadt/ }).click();
+  ok(await page.locator('.marker-card').getByRole('button', { name: /^Weitermachen/ }).count() === 1, 'lauf: the button at the bottom offers to go on with it');
+  const outBefore = await page.locator('.top .searchbar .live-pill').count();
+  await page.locator('.marker-card').getByRole('button', { name: /^Weitermachen/ }).click();
+  await page.waitForSelector('.bench');
+  const outAfter = await page.waitForFunction(() => !!document.querySelector('.top .searchbar .live-pill'), null, { timeout: 5000 }).then(() => true, () => false);
+  ok(outBefore === 0 && outAfter, 'lauf: it runs again, and the person is out with it');
+  await page.getByRole('button', { name: 'Fertig' }).click().catch(() => {});
   // the link is an invitation as a member of this Gebiet, listed with the Gebiet by its name
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
@@ -1172,6 +1199,22 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
     await page.locator('.gebiet-sheet').waitFor();
   };
   await sheetOf('Nordstadt');
+  // B12: the wave of how far stands still and ends on the middle line: its length is whole half waves (1.25rem)
+  const wave = await page.evaluate(() => {
+    const bar = document.querySelector('.gebiet-sheet .progress');
+    // at 37 % (the Gebiet of the try-out may be at 0 %, where the bar is a flat line)
+    bar.classList.remove('flat');
+    bar.style.setProperty('--value', '37');
+    const done = bar.querySelector('.progress-done');
+    done.style.transition = 'none';
+    const half = 1.25 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const w = done.getBoundingClientRect().width;
+    return { w, half, whole: bar.getBoundingClientRect().width, still: getComputedStyle(done).animationName };
+  });
+  const rest = wave.w % wave.half;
+  ok(wave.still === 'none', `gebiet: the wave stands still (${wave.still})`);
+  ok((rest < 0.5 || wave.half - rest < 0.5) && wave.w <= wave.whole * 0.37 + 0.5 && wave.w > wave.whole * 0.37 - wave.half,
+    `gebiet: the wave ends on the middle line (${wave.w.toFixed(1)} px of ${wave.whole.toFixed(0)} at 37 %)`);
   const manage = page.locator('.sheet.open ul[aria-label="Verwalten"]');
   ok((await manage.locator('.list-headline').allTextContents()).join('|') === 'Umbenennen|Gruppe|Umriss bearbeiten|Löschen', 'gebiet: what can be done, as a list');
   await manage.getByRole('button', { name: /^Gruppe/ }).click();
@@ -1210,6 +1253,119 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(saved && await ringOf() === 5 && await page.locator('.bench').count() === 0, `gebiet: the new outline is saved and its houses found again (${await ringOf()} points)`);
   ok(errors.length === 0, `gebiet: no errors: ${errors.join(' | ')}`);
   await context.close();
+}
+
+// 22. hints and notes (Plan 064 P8, as v5): on a house as a list of switches and a note; the house gets a ring on the map; all of a Gebiet
+//     in one window, by kind, a tap shows the house; "Nochmal" is a task that is ticked off; a note on the whole Gebiet.
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied');
+  await page.getByRole('button', { name: 'Markieren' }).tap();
+  await page.locator('.marker-card').getByRole('button', { name: /^Nordstadt/ }).tap();
+  await page.locator('.marker-card').getByRole('button', { name: /^Ohne Lauf/ }).tap();
+  await page.waitForSelector('.bench');
+  await page.waitForFunction(() => ['fm-houses', 'fm-dots'].some((s) => window.__fmMap.querySourceFeatures(s).length > 0), null, { timeout: 15000 });
+  await page.evaluate(() => window.__fmMap.jumpTo({ zoom: 17.5 }));
+  await page.waitForTimeout(800);
+  await page.keyboard.press('a');
+  await page.locator('.bench-tool').tap();
+  await page.getByRole('radio', { name: 'Ansehen' }).tap();
+  const house = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const f = m.queryRenderedFeatures({ layers: ['houses-fill'] }).find((f) => { const p = m.project(f.geometry.coordinates[0][0]); return p.x > 60 && p.x < c.width - 60 && p.y > 200 && p.y < c.height - 250; });
+    const r = f.geometry.coordinates[0]; const p = m.project([(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]);
+    return { key: f.properties.key, x: c.x + p.x, y: c.y + p.y };
+  });
+  await page.mouse.click(house.x, house.y);
+  await page.locator('.sheet.open ul[aria-label="Hinweise"]').waitFor();
+  ok(await page.locator('.sheet.open ul[aria-label="Hinweise"] [role="checkbox"]').count() === 5, 'notes: the hints of a house as a list of switches');
+  await page.locator('.sheet.open ul[aria-label="Hinweise"]').getByRole('checkbox', { name: /Nochmal/ }).click();
+  await page.waitForTimeout(400);
+  ok(await page.locator('.sheet.open ul[aria-label="Hinweise"]').getByRole('checkbox', { name: /Nochmal/ }).getAttribute('aria-checked') === 'true', 'notes: a hint given');
+  ok(await page.evaluate((k) => window.__fmMap.getFeatureState({ source: 'fm-houses', id: k }).note === true, house.key), 'notes: the house carries a ring on the map');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  // the window of the Gebiet
+  await page.locator('.bench-ring').tap();
+  await page.locator('.gebiet-sheet').waitFor();
+  await page.locator('.sheet.open ul[aria-label="Mehr"]').getByRole('button', { name: 'Hinweise' }).click();
+  await page.locator('.notes-sheet ul[aria-label="Hinweise"]').waitFor();
+  const rows = await page.locator('.notes-sheet ul[aria-label="Hinweise"] .list-item').count();
+  ok(rows >= 1 && await page.locator('.notes-sheet .list-item', { hasText: 'Nochmal' }).count() >= 1, `notes: all of the Gebiet in one window (${rows})`);
+  await page.locator('.notes-sheet select').selectOption('info');
+  await page.waitForTimeout(300);
+  ok(await page.locator('.notes-sheet .list-item', { hasText: 'Nochmal' }).count() === 0, 'notes: by kind');
+  await page.locator('.notes-sheet select').selectOption('');
+  await page.locator('.notes-sheet input').fill('Hof hinten über das Tor');
+  await page.locator('.notes-sheet').getByRole('button', { name: 'Speichern' }).click();
+  await page.waitForTimeout(400);
+  ok(await page.locator('.notes-sheet .list-item', { hasText: 'Hof hinten' }).count() === 1 && /ganzes Gebiet/.test(await page.locator('.notes-sheet .list-item', { hasText: 'Hof hinten' }).textContent()), 'notes: a note on the whole Gebiet');
+  const before = await page.locator('.notes-sheet .list-item', { hasText: 'Nochmal' }).count();
+  await page.locator('.notes-sheet .list-item', { hasText: 'Nochmal' }).first().getByRole('button', { name: 'Erledigt' }).click();
+  await page.waitForTimeout(400);
+  ok(await page.locator('.notes-sheet .list-item', { hasText: 'Nochmal' }).count() === before - 1, '"Nochmal" is a task, ticked off');
+  ok(errors.length === 0, `notes: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 23. what the team did (Plan 064 P7, as v5): on the team page, per person how many houses today, and the latest changes.
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  // the others of the try-out mark now and then: wait for some of it
+  await page.waitForTimeout(4000);
+  await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+  await page.locator('.startfeld').waitFor();
+  await page.locator('.start-place', { hasText: 'Team' }).click();
+  await page.waitForSelector('.page');
+  const today = await page.waitForFunction(() => [...document.querySelectorAll('.page .list-support')].some((s) => /^heute \d+ (Haus|Häuser)/.test(s.textContent)), null, { timeout: 15000 }).then(() => true, () => false);
+  ok(today, 'team: how many houses each did today');
+  const last = await page.locator('.page ul[aria-label="Zuletzt"] .list-item').count();
+  ok(last >= 1 && last <= 8, `team: the latest changes (${last})`);
+  ok(errors.length === 0, `team: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 24. Abholen (Plan 064 P9, as v5): a collecting area lists its parts and offers to draw one (the drawing then is a part of it: no choice of
+//     kind); a helper takes a part over, says it is done (every house of it done in one step) and gives it back.
+{
+  const { context, page, errors } = await open(390, 844, 'Helfer');
+  const sheetOf = async (p, name) => {
+    await p.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+    await p.locator('.startfeld').waitFor();
+    await p.locator('.start-place', { hasText: 'Gebiete' }).click();
+    await p.waitForSelector('.page');
+    await p.locator('.page .list-item', { hasText: name }).first().click();
+    await p.locator('.gebiet-sheet').waitFor();
+  };
+  await sheetOf(page, 'Ost 1');
+  await page.getByRole('button', { name: 'Übernehmen' }).click();
+  await page.locator('.sheet.open').getByRole('button', { name: 'Gebiet erledigt' }).waitFor({ timeout: 5000 });
+  ok(true, 'abholen: a helper takes a part over');
+  let said = '';
+  for (let i = 0; i < 10 && !/Gebiet erledigt ·/.test(said); i++) {
+    await page.locator('.sheet.open').getByRole('button', { name: 'Gebiet erledigt' }).click();
+    await page.waitForTimeout(700);
+    said = await page.evaluate(() => [...document.querySelectorAll('.note.open, .snackbar.open')].map((n) => n.textContent).join(' '));
+  }
+  ok(/Gebiet erledigt · \d+/.test(said), `abholen: done, every house of it at once (${said})`);
+  const pct = await page.locator('.gebiet-sheet .title.tabular').textContent();
+  ok(/100 %/.test(pct), `abholen: the part is done (${pct})`);
+  await page.getByRole('button', { name: 'Zurückgeben' }).click();
+  await page.waitForTimeout(500);
+  ok(await page.getByRole('button', { name: 'Übernehmen' }).count() === 1, 'abholen: and given back');
+  ok(errors.length === 0, `abholen: no errors: ${errors.join(' | ')}`);
+  await context.close();
+  const lead = await open(390, 844, 'Leitung der Aktion');
+  await sheetOf(lead.page, 'Sammelbezirk Ost');
+  const parts = await lead.page.locator('.sheet.open ul[aria-label="Teilgebiete"] .list-headline').allTextContents();
+  ok(parts.join('|') === 'Ost 1|Ost 2|Teilgebiet zeichnen', `abholen: a collecting area lists its parts (${parts.join('|')})`);
+  await lead.page.locator('.sheet.open ul[aria-label="Teilgebiete"]').getByRole('button', { name: 'Teilgebiet zeichnen' }).click();
+  await lead.page.waitForSelector('.bench .bench-count');
+  const c = await lead.page.evaluate(() => { const r = document.querySelector('.map').getBoundingClientRect(); return [r.width / 2, r.height / 2]; });
+  for (const [dx, dy] of [[-40, -40], [40, -40], [40, 40]]) { await lead.page.mouse.click(c[0] + dx, c[1] + dy); await lead.page.waitForTimeout(150); }
+  await lead.page.getByRole('button', { name: 'Fertig' }).click();
+  await lead.page.locator('.sheet.open').waitFor();
+  ok(await lead.page.locator('.sheet.open').getByRole('radio', { name: 'Austeilen' }).count() === 0, 'abholen: a part is drawn as a part of it, no choice of kind');
+  await lead.context.close();
 }
 
 // 3. a viewer: only how far, and done

@@ -24,9 +24,11 @@
 .bench :focus-visible { outline-offset: -0.1875rem; }
 
 /* the three rows of one pill: only the open one has width */
+/* B5: the row keeps 4 px of room inside its clip (and gives it back outside), so a pressed or lit button is not cut off at its top or the
+   round ends of the row. */
 .fold { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns var(--move-fast), opacity var(--fade-fast); }
 .fold.open { grid-template-columns: 1fr; opacity: 1; transition: grid-template-columns var(--move-fast), opacity var(--fade) 60ms; }
-.fold-in { display: flex; align-items: center; gap: 0.25rem; min-width: 0; overflow: hidden; }
+.fold-in { display: flex; align-items: center; gap: 0.25rem; min-width: 0; overflow: hidden; padding: 0.25rem; margin: -0.25rem; }
 
 /* a round slot */
 .bench-btn {

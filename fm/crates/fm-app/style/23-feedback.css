@@ -1,9 +1,11 @@
 /* How far, and that something is happening. Progress is a wave that runs while it grows; waiting is a shape that keeps changing. */
 .progress { --value: 0; --wave: 0.1875rem; position: relative; display: flex; align-items: center; gap: 0.25rem; height: 0.75rem; }
 .progress-done {
-  flex: 0 0 auto; width: calc(var(--value) * 1%); min-width: 0.25rem; height: 100%; background: var(--primary);
+  /* B12: the wave stands still, begins on the middle line and its length snaps to half waves (1.25rem), so both its ends sit on the middle
+     line where the rest of the bar begins; it was running, and its ends came out above or below the line */
+  flex: 0 0 auto; width: round(down, calc(var(--value) * 1%), 1.25rem); min-width: 0.25rem; height: 100%; background: var(--primary);
   -webkit-mask: var(--wave-mask) 0 50% / 2.5rem 100% repeat-x; mask: var(--wave-mask) 0 50% / 2.5rem 100% repeat-x;
-  animation: wave-run 1.6s linear infinite; transition: width var(--move);
+  transition: width var(--move);
 }
 .progress-rest { flex: 1 1 0; position: relative; height: 0.25rem; border-radius: 0.125rem; background: var(--secondary-container); }
 .progress-rest::after { content: ""; position: absolute; inset-inline-end: 0; top: 0; width: 0.25rem; height: 0.25rem; border-radius: 50%; background: var(--primary); }

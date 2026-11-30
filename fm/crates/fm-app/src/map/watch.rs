@@ -43,3 +43,24 @@ pub fn basemap(ui: crate::app::state::Ui, epoch: leptos::prelude::RwSignal<u32>)
         with(|h| bridge::basemap(&h.map, on));
     });
 }
+
+/// The houses with a hint or note on them carry a ring (P8): again whenever the notes or the houses change.
+pub fn notes(core: crate::core::Core, ui: crate::app::state::Ui, drawn: leptos::prelude::RwSignal<u32>) {
+    use leptos::prelude::*;
+    Effect::new(move |_| {
+        drawn.track();
+        core.rev.track();
+        let keys: Vec<fm_domain::Key> = ui
+            .working
+            .get()
+            .and_then(|g| core.peek(|i| i.device.sheet(&g)).flatten())
+            .map(|s| {
+                let mut k: Vec<_> = s.notes.values().filter(|n| !n.deleted).map(|n| n.key.clone()).collect();
+                k.sort();
+                k.dedup();
+                k
+            })
+            .unwrap_or_default();
+        with(|h| h.note.set(&h.map, "note", keys));
+    });
+}

@@ -19,6 +19,14 @@ pub(super) struct Held {
     painted: Painted,
     sel: Marked,
     hint: Marked,
+    pub(super) note: Marked,
+}
+
+impl Held {
+    /// The marked houses of a style or field that is gone.
+    fn forget_marked(&mut self) {
+        [&mut self.sel, &mut self.hint, &mut self.note].into_iter().for_each(Marked::forget);
+    }
 }
 
 thread_local! {
@@ -117,8 +125,7 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
                 with(|h| {
                     install(&h.map, dark.get_untracked());
                     h.painted.forget();
-                    h.sel.forget();
-                    h.hint.forget();
+                    h.forget_marked();
                     if !real {
                         base_streets(&h.map);
                     }
@@ -133,7 +140,7 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             // a finger drags the map: the bars step back, and an unfolded bar folds (the map is what the person turned to)
             listen(&map, "dragstart", move || {
                 ui.gesture.set(true);
-                ui.picker.set(None);
+                ui.pick(None);
                 crate::app::locate::moved(ui);
             });
             listen(&map, "dragend", move || ui.gesture.set(false));
@@ -159,7 +166,9 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             bridge::on(&map, "click", tap.as_ref().unchecked_ref());
             tap.forget();
             super::strokes::wire(&map, ui, stroke, on_stroke);
-            MAP.with(|m| *m.borrow_mut() = Some(Held { map, painted: Painted::default(), sel: Marked::default(), hint: Marked::default() }));
+            MAP.with(|m| {
+                *m.borrow_mut() = Some(Held { map, painted: Painted::default(), sel: Marked::default(), hint: Marked::default(), note: Marked::default() })
+            });
         });
     });
 
@@ -209,8 +218,7 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
             bridge::set_data(&h.map, layers::STREETS, &layers::streets(field, bare));
             bridge::set_data(&h.map, layers::HOUSES, &layers::houses(field));
             bridge::set_data(&h.map, layers::DOTS, &layers::dots(field));
-            h.sel.forget();
-            h.hint.forget();
+            h.forget_marked();
         });
         drawn.update(|d| *d += 1);
     });
@@ -247,6 +255,7 @@ pub fn MapView(core: Core, ui: Ui, #[prop(into)] on_tap: Callback<(LngLat, f64)>
     // a drawing or a stroke in progress; the street map under ours
     super::ink::follow(ui, stroke, epoch);
     super::watch::basemap(ui, epoch);
+    super::watch::notes(core, ui, drawn);
 
     // where the device is
     Effect::new(move |_| {

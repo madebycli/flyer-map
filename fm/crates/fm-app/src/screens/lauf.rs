@@ -32,6 +32,8 @@ struct Seen {
     may_run: bool,
     may_join: bool,
     may_link: bool,
+    /// Ended within a day, nothing else runs in its Gebiet, and the person may start one: it can be gone on with (D1).
+    may_resume: bool,
     working_here: bool,
 }
 
@@ -82,6 +84,10 @@ fn seen(core: Core, ui: Ui, id: &LaufId) -> Option<Seen> {
             held,
             may_run: active && i.device.may(Action::StartRun, &l.gebiet, now),
             may_join: active && i.device.may_join(id, now),
+            may_resume: !active
+                && i.device.may(Action::StartRun, &l.gebiet, now)
+                && overview::running_in(world, &l.gebiet).is_none()
+                && overview::resumable(world, &l.gebiet, now).is_some_and(|r| &r.id == id),
             may_link: active && may_grant(&i.device.me().access, now, Role::Member, &scope).is_allowed(),
             working_here: working.as_ref() == Some(&l.gebiet),
         })
@@ -201,6 +207,9 @@ pub fn LaufSheet(core: Core, ui: Ui, lauf: LaufId) -> impl IntoView {
                         />
                     </Show>
                     <div class="stack">
+                        <Show when=move || s.may_resume>
+                            <Button label="Fortsetzen" tone=Tone::Filled size=Size::M block=true icon=IconName::Repeat on_click=move |()| act(core, ui, Body::RunResume { id: lauf_id.get_value() }, "Lauf geht weiter") />
+                        </Show>
                         <Show when=move || s.may_join && !s.working_here>
                             <Button label="Mitmachen" tone=Tone::Filled size=Size::M block=true icon=IconName::Tap on_click={
                                 let (g, id) = (g1.clone(), id.clone());

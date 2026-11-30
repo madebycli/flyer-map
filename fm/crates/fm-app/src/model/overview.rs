@@ -53,6 +53,17 @@ pub fn running(world: &World) -> Vec<&Lauf> {
     v
 }
 
+/// The Lauf of a Gebiet that ended last, if it ended within a day of `now` (it can be gone on with, Plan 064 D1).
+pub fn resumable<'w>(world: &'w World, gebiet: &GebietId, now: u64) -> Option<&'w Lauf> {
+    world
+        .laeufe
+        .values()
+        .filter(|l| {
+            &l.gebiet == gebiet && l.status == LaufStatus::Ended && l.ended_at.is_some_and(|e| now.saturating_sub(e) <= fm_domain::judge::RESUME_WITHIN_MS)
+        })
+        .max_by_key(|l| l.ended_at)
+}
+
 /// The Lauf under way in a Gebiet.
 pub fn running_in<'w>(world: &'w World, gebiet: &GebietId) -> Option<&'w Lauf> {
     world.laeufe.values().find(|l| &l.gebiet == gebiet && l.status == LaufStatus::Active)

@@ -49,7 +49,7 @@ pub fn work_in(core: Core, ui: Ui, gebiet: &GebietId) {
     ui.walk.set(Vec::new());
     let may = core.peek(|i| i.device.may(Action::Mark, gebiet, crate::core::now())).unwrap_or(false);
     ui.tool.set(if may { Tool::Tap } else { Tool::Look });
-    ui.picker.set(None);
+    ui.pick(None);
     show_gebiet(core, ui, gebiet);
 }
 
@@ -61,7 +61,7 @@ pub fn stop_working(core: Core, ui: Ui) {
     core.join_lauf(None);
     ui.working.set(None);
     ui.walk.set(Vec::new());
-    ui.picker.set(None);
+    ui.pick(None);
     ui.tool.set(Tool::Look);
 }
 
@@ -126,7 +126,7 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
         return;
     }
     if ui.picker.get_untracked().is_some() {
-        ui.picker.set(None);
+        ui.pick(None);
         return;
     }
     if ui.drawing.with_untracked(Option::is_some) {
