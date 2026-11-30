@@ -3,6 +3,7 @@
 // keeps its edits and delivers them when it is back.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -57,7 +58,7 @@ async function device(width, height) {
   page.on('pageerror', (e) => errors.push(String(e)));
   // every refused request is looked at: only "who is signed in?" before signing in may answer 401
   page.on('console', (m) => { if (m.text().includes('panicked')) errors.push(m.text()); });
-  page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 401 && r.url().endsWith('/v6/me')) && !r.url().includes('passkey-options')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && !(r.status() === 401 && r.url().endsWith('/v6/me')) && !r.url().includes('passkey-options') && !r.url().includes('/api/interpreter')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   await page.goto(pageBase + '/?debug');
   await page.waitForSelector('#splash', { state: 'detached' });
   return { context, page };
@@ -126,11 +127,15 @@ ok(true, 'the member sees the mark of the other device');
 
 // 3. Mio offline: marks are kept on the phone and go out when it is back
 await mio.context.setOffline(true);
-const second = await lea.page.evaluate((skip) => {
+// a house both devices have loaded (the desktop shows more of the map than the phone; a house only the desktop has is no test of the phone)
+const onPhone = await mio.page.evaluate(() => window.__fmMap.querySourceFeatures('fm-houses').map((x) => x.properties.key));
+const second = await lea.page.evaluate(([skip, phone]) => {
   const m = window.__fmMap;
-  const f = m.querySourceFeatures('fm-houses').find((x) => x.properties.key !== skip && !(m.getFeatureState({ source: 'fm-houses', id: x.properties.key }).s));
+  const f = m.querySourceFeatures('fm-houses').find((x) => x.properties.key !== skip && phone.includes(x.properties.key) && !(m.getFeatureState({ source: 'fm-houses', id: x.properties.key }).s));
+  if (!f) return { none: true, phone: phone.length, desk: m.querySourceFeatures('fm-houses').length, free: m.querySourceFeatures('fm-houses').filter((x) => !m.getFeatureState({ source: 'fm-houses', id: x.properties.key }).s).length, both: m.querySourceFeatures('fm-houses').filter((x) => phone.includes(x.properties.key)).length };
   return f.properties.key;
-}, target.key);
+}, [target.key, onPhone]);
+if (typeof second !== 'string') console.log('  no house on both:', JSON.stringify(second));
 const where = await mio.page.evaluate((k) => {
   const m = window.__fmMap; const f = m.querySourceFeatures('fm-houses').find((x) => x.properties.key === k); const r = f.geometry.coordinates[0];
   m.jumpTo({ center: [(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2], zoom: 17.5 }); return true;
@@ -237,6 +242,55 @@ const renamed = (await call('GET', `/v6/invites?aktion=${aktion}`, { cookie: own
 ok(renamed === 'Treppenhaus', `an invitation renamed from the team list, kept by the directory (${renamed})`);
 ok(await lea.page.locator('ul[aria-label="Offene Einladungen"] .list-item', { hasText: 'Treppenhaus' }).count() === 1, 'and the list shows it');
 
+// the street map of a new Gebiet, made on this device (as v5; on the owner's phone, 2026-11-30, the one Overpass server answered 502, no
+// map was made and nothing was said): the first server answers 502, the next one gives the data; under the search bar the Gebiet is named
+// as one without a map, "Kartendaten laden" makes it and the step shows meanwhile; then its houses are there
+const asked = [];
+await lea.context.route(/\/api\/interpreter/, async (route) => {
+  const host = new URL(route.request().url()).hostname;
+  asked.push(host);
+  const cors = { 'access-control-allow-origin': '*' };
+  if (host === 'overpass-api.de') return route.fulfill({ status: 502, body: 'Bad Gateway', headers: cors });
+  const query = decodeURIComponent((route.request().postData() || '').replace(/^data=/, ''));
+  const box = /\((-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)\)/.exec(query);
+  await sleep(1500);
+  return route.fulfill({ status: 200, body: execFileSync(process.env.OVERPASS_BIN, box.slice(1, 5), { maxBuffer: 256 * 1024 * 1024 }), headers: { ...cors, 'content-type': 'application/json' } });
+});
+const added = await call('POST', `/v6/aktionen/${aktion}/push`, { cookie: owner, body: { commands: [
+  command({ t: 'gebiet', gebiet: { id: 'neubau', art: 'austeilen', gruppe: 'nord', name: 'Neubau', ring: PIECE.beside, base_rev: 0 } }),
+] } });
+ok(added.json.answers.every((a) => a.verdict.t === 'accepted'), 'a Gebiet without a map');
+const mapStatus = lea.page.locator('.map-status');
+await mapStatus.locator('.map-job', { hasText: 'Ohne Karte' }).waitFor({ timeout: 15000 });
+ok(/Neubau/.test(await mapStatus.textContent()), 'it is named under the search bar as one without a map');
+await mapStatus.getByRole('button', { name: 'Kartendaten laden' }).click();
+await mapStatus.locator('.map-job .progress').waitFor({ timeout: 5000 });
+const step = await mapStatus.textContent();
+ok(/Neubau/.test(step) && /Kartendaten laden · lz4\.overpass-api\.de|Straßen berechnen|Hochladen|Häuser zählen/.test(step), `the step shows while it is made (${step})`);
+let ready = '';
+await until('the map of the Neubau', async () => {
+  ready = await lea.page.evaluate(() => [...document.querySelectorAll('.note.open, .bench-flash.quiet')].map((n) => n.textContent).join(' ')) || ready;
+  return /Karte bereit · Neubau · \d+ Häuser/.test(ready) && (await mapStatus.locator('.map-job').count()) === 0;
+}, 30000);
+ok(Number(/(\d+) Häuser/.exec(ready)[1]) > 0, `made, with its houses (${ready})`);
+ok(asked[0] === 'overpass-api.de' && asked[1] === 'lz4.overpass-api.de', `the next server is asked when one fails (${asked.join(', ')})`);
+await lea.context.unroute(/\/api\/interpreter/);
+// and what pinned it is at the server: nothing of hers waits in this Aktion
+const waitingOf = () => lea.page.evaluate((a) => {
+  const k = Object.keys(localStorage).find((x) => x.startsWith('fm7/out/') && x.endsWith(`/${a}`));
+  const o = k ? JSON.parse(localStorage.getItem(k)) : {};
+  const marks = Object.values(o.marks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0);
+  return { marks, notes: Object.keys(o.notes ?? {}).length, queue: (o.queue ?? []).map((c) => c.body?.t), inflight: (o.inflight ?? []).map((c) => c.body?.t), settling: (o.settling ?? []).length, what: (o.settling ?? []).map(([at, c]) => `${c.body?.t}@${at}`) };
+}, aktion);
+let waits = await waitingOf();
+for (let i = 0; i < 100 && (waits.marks + waits.notes + waits.queue.length + waits.inflight.length + waits.settling) > 0; i++) { await sleep(150); waits = await waitingOf(); }
+if (waits.marks + waits.notes + waits.queue.length + waits.inflight.length + waits.settling > 0) {
+  const told = JSON.parse(await lea.page.evaluate(() => window.__fmDiag()));
+  console.log('her log:', JSON.stringify(told.events.filter((e) => ['sync', 'net', 'map', 'page'].includes(e.area)).slice(-30)));
+  console.log('her sync:', JSON.stringify(told.probes?.sync), JSON.stringify(waits.what));
+}
+ok(waits.marks + waits.notes + waits.queue.length + waits.inflight.length + waits.settling === 0, `the map pinned is at the server, nothing of hers waits (${JSON.stringify(waits)})`);
+
 // 5. a passkey: added on the desktop, then signing in without a password
 const cdp = await lea.context.newCDPSession(lea.page);
 await cdp.send('WebAuthn.enable');
@@ -255,7 +309,8 @@ ok(unsent, 'an outbox with an unsent edit to sign out with');
 await lea.page.evaluate(([id, out]) => localStorage.setItem(`fm7/out/${id}/a_other`, JSON.stringify(out)), [leaId, unsent]);
 await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).click();
 await lea.page.locator('.dialog.open').getByText('Noch nicht gesendet').waitFor();
-ok(/Eine Änderung ist noch nicht beim Server/.test(await lea.page.locator('.dialog.open').textContent()), 'signing out with an unsent edit asks first');
+const asks = await lea.page.locator('.dialog.open').textContent();
+ok(/Eine Änderung ist noch nicht beim Server/.test(asks), `signing out with an unsent edit asks first (${asks})`);
 await lea.page.locator('.dialog.open').getByRole('button', { name: 'Abbrechen' }).click();
 ok(await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).isVisible() && await lea.page.evaluate((id) => !!localStorage.getItem(`fm7/out/${id}/a_other`), leaId), 'cancelled: still signed in, nothing deleted');
 await lea.page.getByRole('button', { name: 'Abmelden', exact: true }).click();

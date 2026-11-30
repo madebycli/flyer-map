@@ -55,6 +55,15 @@ pub fn findings(f: &Facts) -> Vec<Finding> {
     if c(f, "engine.ground.failed") + c(f, "engine.derive.failed") > 0 {
         say(Level::Error, "engine.failed", "Die Häuser eines Gebiets ließen sich nicht ermitteln. Straßen und Häuser fehlen dort auf der Karte.".into());
     }
+    // the map source (Overpass) refused or did not answer: Gebiete stay without streets and houses until it is asked again
+    let source = c(f, "map.source.failed") + sum(f, "net.POST extern.4xx") + sum(f, "net.POST extern.5xx");
+    if source > 0 {
+        say(
+            Level::Error,
+            "map.source",
+            format!("Die Kartendatenquelle war {source}× nicht erreichbar oder überlastet. Betroffene Gebiete haben noch keine Straßen und Häuser: unter der Suchleiste „Kartendaten laden“."),
+        );
+    }
     if c(f, "map.error") > 0 {
         say(
             Level::Warn,
@@ -71,6 +80,14 @@ pub fn findings(f: &Facts) -> Vec<Finding> {
             Level::Warn,
             "sync.rejected",
             format!("Der Server hat {rejected} Änderungen abgelehnt (keine Rechte mehr oder überholt). Sie sind zurückgenommen."),
+        );
+    }
+    let drops = c(f, "sync.live.closed");
+    if drops >= 3 {
+        say(
+            Level::Warn,
+            "sync.unstable",
+            format!("Die Live-Verbindung ist {drops}× abgerissen (schwaches Netz oder Datensparen). Änderungen anderer kommen verzögert; eigene werden gespeichert und nachgesendet."),
         );
     }
     if !f.live && f.online && f.waiting > 0 {
@@ -138,6 +155,23 @@ mod tests {
         let all = findings(&f);
         assert_eq!(all.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(), ["net.offline"]);
         assert_eq!(all[0].level, Level::Info);
+    }
+
+    /// Found on the owner's phone (2026-11-30): the map source answered 502, the live channel dropped seven times, and the panel said
+    /// "Alles unauffällig".
+    #[test]
+    fn a_failing_map_source_and_a_shaky_live_channel_are_said() {
+        let mut f = Facts { live: true, online: true, ..Facts::default() };
+        f.counters.insert("net.POST extern.5xx".into(), 1);
+        f.counters.insert("sync.live.closed".into(), 7);
+        let all = findings(&f);
+        assert_eq!(all.iter().map(|x| x.code.as_str()).collect::<Vec<_>>(), ["map.source", "sync.unstable"]);
+        assert_eq!(all[0].level, Level::Error);
+        assert!(all[0].detail.contains("Kartendaten laden"), "{}", all[0].detail);
+        f.counters.clear();
+        f.counters.insert("map.source.failed".into(), 2);
+        f.counters.insert("sync.live.closed".into(), 2);
+        assert_eq!(codes(&f), ["map.source"], "two drops are no finding yet");
     }
 
     #[test]

@@ -36,6 +36,37 @@ pub fn watch() {
     });
     watch_errors(&fault);
     fault.forget();
+    let hidden_at = std::cell::Cell::new(0.0_f64);
+    let page = Closure::<dyn Fn(String, String)>::new(move |kind: String, detail: String| {
+        let at = now();
+        let (code, text): (&str, &str) = match kind.as_str() {
+            "hidden" => {
+                hidden_at.set(at);
+                ("page.hidden", "Seite im Hintergrund")
+            }
+            "visible" => ("page.visible", "Seite wieder sichtbar"),
+            "online" => ("page.online", "Netz wieder da"),
+            "offline" => ("page.offline", "Netz weg"),
+            "network" => ("page.network", "Netzart gewechselt"),
+            "pagehide" => ("page.pagehide", "Seite verlassen"),
+            "pageshow" => ("page.pageshow", "Seite aus dem Zwischenspeicher zurück"),
+            "freeze" => ("page.freeze", "Seite vom Browser eingefroren"),
+            "resume" => ("page.resume", "Seite läuft wieder"),
+            _ => return,
+        };
+        fm_diag::count(code, 1);
+        let mut fields: Vec<(&str, fm_diag::Value)> = Vec::new();
+        if !detail.is_empty() {
+            fields.push(("net", detail.into()));
+        }
+        if kind == "visible" && hidden_at.get() > 0.0 {
+            fields.push(("hidden_ms", (at - hidden_at.get()).round().into()));
+        }
+        let level = if kind == "offline" || kind == "freeze" { Level::Warn } else { Level::Info };
+        fm_diag::emit(level, "page", Some(code), text, &fields);
+    });
+    super::js_watch_page(&page);
+    page.forget();
 }
 
 /// Someone looks at the frame rate (the panel, the readout): count frames while anybody does.

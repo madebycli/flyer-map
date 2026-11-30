@@ -128,12 +128,19 @@ fn write_base() {
         if !stale {
             let _ = s.remove_item(&stale_key);
         }
-        // the stored outbox may now let go of what this copy holds (at its next write)
+        // the stored outbox may now let go of what this copy holds: written again at once when it still holds something settled (else it
+        // says so until the next edit, and signing out would ask about an edit that is at the server)
         INNER.with(|i| {
             if let Ok(mut guard) = i.try_borrow_mut() {
-                if let Some(Inner { server: Server::Remote(r), .. }) = guard.as_mut() {
+                if let Some(Inner { server: Server::Remote(r), device, .. }) = guard.as_mut() {
                     if r.key("base") == key {
                         r.stored_cursor = cursor;
+                        if r.stored_settling.iter().any(|(at, _)| *at <= cursor) {
+                            let out = device.outbox().keeping(&r.stored_settling, r.stored_cursor);
+                            if keep_outbox(&r.key("out"), &serde_json::to_string(&out).unwrap_or_default()).is_ok() {
+                                r.stored_settling = out.settling;
+                            }
+                        }
                     }
                 }
             }

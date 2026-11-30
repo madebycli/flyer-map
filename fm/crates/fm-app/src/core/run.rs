@@ -4,9 +4,6 @@ use super::{net, remote, Core, Heard, Inner, Server};
 use fm_client::{Do, Notice};
 use fm_domain::{map::CellId, GebietId, Reason};
 
-/// The source of raw map data a device asks when it makes the map of a Gebiet (Plan 062 §5: the device, never the edge).
-const OVERPASS: &str = "https://overpass-api.de/api/interpreter";
-
 fn heard(notice: Notice) -> Heard {
     match notice {
         Notice::Rejected { reason, .. } | Notice::Refused { reason, .. } => Heard::No(reason),
@@ -96,17 +93,32 @@ fn note(notice: &fm_client::Notice) {
 }
 
 /// Make the map of a Gebiet on the real server: the raw data of each cell from the source, derived here, uploaded to R2 by name, pinned.
-pub async fn prepare_remote(core: Core, gebiet: GebietId, ring: Vec<[f64; 2]>, rev: u64, cells: Vec<CellId>) -> Result<u32, Reason> {
+/// The raw data comes from the map source (Plan 062 §5: the device asks it, never the edge; several servers, see `source`). `report` hears
+/// each step of each part.
+pub async fn prepare_remote(
+    core: Core,
+    gebiet: GebietId,
+    ring: Vec<[f64; 2]>,
+    rev: u64,
+    cells: Vec<CellId>,
+    report: &impl Fn(u32, crate::model::making::Step),
+) -> Result<u32, Reason> {
+    use crate::model::making::Step;
     let mut named = Vec::new();
-    for cell in cells {
+    for (n, cell) in cells.into_iter().enumerate() {
+        let part = n as u32 + 1;
         let query = fm_maps::overpass_query(cell);
-        let body = format!("data={}", js_sys::encode_uri_component(&query));
-        let (status, bytes) = net::call("POST", OVERPASS, Some(body.into_bytes()), false).await.map_err(|_| Reason::Storage)?;
-        if status != 200 {
-            return Err(Reason::Storage);
-        }
+        let bytes = match super::source::fetch(&query, |host| report(part, Step::Asking(host.to_string()))).await {
+            Ok(bytes) => bytes,
+            Err(why) => {
+                report(part, Step::Failed(why));
+                return Err(Reason::Storage);
+            }
+        };
+        report(part, Step::Deriving);
         // parsing, the street engine and the hash run on the background thread
         let (bytes, name) = super::derive::sealed(Some(&bytes), cell).await.map_err(|_| Reason::BadValue)?;
+        report(part, Step::Uploading);
         let bytes = std::rc::Rc::new(bytes);
         match net::call("PUT", &format!("/v7/pieces/{name}"), Some(bytes.to_vec()), false).await {
             Ok((200 | 201, _)) => {
@@ -121,5 +133,6 @@ pub async fn prepare_remote(core: Core, gebiet: GebietId, ring: Vec<[f64; 2]>, r
             _ => return Err(Reason::Storage),
         }
     }
+    report(named.len() as u32, Step::Pinning);
     core.pin(&gebiet, &ring, rev, &named).await
 }

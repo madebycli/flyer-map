@@ -9,6 +9,7 @@ mod net;
 pub mod passkey;
 pub mod remote;
 mod run;
+pub mod source;
 pub(crate) mod store;
 
 use fm_client::{Device, Do};
@@ -71,6 +72,8 @@ pub struct Core {
     pub persona: RwSignal<Option<Persona>>,
     /// An Aktion is open (tried or real).
     pub running: RwSignal<bool>,
+    /// The maps being made on this device, and those that failed (shown until tried again or left).
+    pub making: RwSignal<std::collections::BTreeMap<GebietId, crate::model::making::Making>>,
 }
 
 pub fn now() -> u64 {
@@ -79,7 +82,13 @@ pub fn now() -> u64 {
 
 impl Core {
     pub fn new() -> Core {
-        Core { rev: RwSignal::new(0), heard: RwSignal::new(None), persona: RwSignal::new(None), running: RwSignal::new(false) }
+        Core {
+            rev: RwSignal::new(0),
+            heard: RwSignal::new(None),
+            persona: RwSignal::new(None),
+            running: RwSignal::new(false),
+            making: RwSignal::new(Default::default()),
+        }
     }
 
     /// Start (or start over) as `persona`: a fresh try-out Aktion and a fresh device.
@@ -297,10 +306,59 @@ impl Core {
         let Some(cells) = fm_domain::map::cells_of(&ring) else { return done(Err(Reason::TooLarge { limit: fm_domain::map::MAX_PINS as u32 })) };
         let gebiet = gebiet.clone();
         if self.is_remote() {
-            wasm_bindgen_futures::spawn_local(async move { done(run::prepare_remote(self, gebiet, ring, rev, cells).await) });
+            let name = self.peek(|i| i.device.world().gebiet(&gebiet).map(|g| g.name.clone())).flatten().unwrap_or_default();
+            let parts = cells.len() as u32;
+            let (g, making) = (gebiet.clone(), self.making);
+            let started = crate::diag::now();
+            let last = std::cell::Cell::new(started);
+            // every step in the log too: which part of how many, which step (and server), how long the step before took; no names
+            let report = move |part: u32, step: crate::model::making::Step| {
+                let at = crate::diag::now();
+                let (what, host, level) = match &step {
+                    crate::model::making::Step::Asking(h) => ("fragt Kartendatenquelle", h.clone(), fm_diag::Level::Info),
+                    crate::model::making::Step::Deriving => ("berechnet Straßen", String::new(), fm_diag::Level::Info),
+                    crate::model::making::Step::Uploading => ("lädt hoch", String::new(), fm_diag::Level::Info),
+                    crate::model::making::Step::Pinning => ("zählt Häuser", String::new(), fm_diag::Level::Info),
+                    crate::model::making::Step::Failed(why) => ("gescheitert", why.clone(), fm_diag::Level::Warn),
+                };
+                let mut fields = vec![("part", part.into()), ("parts", parts.into()), ("before_ms", (at - last.replace(at)).round().into())];
+                if !host.is_empty() {
+                    fields.push(("detail", host.into()));
+                }
+                fm_diag::emit(level, "map", Some("map.make"), &format!("Karte: {what}"), &fields);
+                making.update(|m| {
+                    m.insert(g.clone(), crate::model::making::Making { name: name.clone(), part, parts, step });
+                });
+            };
+            wasm_bindgen_futures::spawn_local(async move {
+                let out = run::prepare_remote(self, gebiet.clone(), ring, rev, cells, &report).await;
+                match &out {
+                    Ok(houses) => {
+                        fm_diag::observe("map.make_ms", crate::diag::now() - started);
+                        fm_diag::emit(
+                            fm_diag::Level::Info,
+                            "map",
+                            Some("map.made"),
+                            "Karte gemacht",
+                            &[("houses", (*houses).into()), ("parts", parts.into()), ("ms", (crate::diag::now() - started).round().into())],
+                        );
+                        making.update(|m| {
+                            m.remove(&gebiet);
+                        })
+                    }
+                    // a reason the source gave is said already; anything else in plain words
+                    Err(reason) => {
+                        if !making.with_untracked(|m| m.get(&gebiet).is_some_and(crate::model::making::Making::failed)) {
+                            report(1, crate::model::making::Step::Failed(format!("Karte nicht gemacht: {}", crate::model::words::reason(reason))));
+                        }
+                    }
+                }
+                done(out)
+            });
             return;
         }
-        // the try-out Aktion: the made-up source, derived on the background thread, kept by the server in memory
+        // the try-out Aktion: the made-up source, derived on the background thread, kept by the server in memory (about a second: no steps
+        // are shown for it, they would cost the main thread more than they tell)
         wasm_bindgen_futures::spawn_local(async move {
             let mut named = Vec::new();
             for cell in cells {

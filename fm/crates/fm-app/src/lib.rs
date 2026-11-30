@@ -84,6 +84,10 @@ pub fn start() {
         let fault = Closure::<dyn Fn()>::new(|| panic!("asked to fail"));
         let _ = js_sys::Reflect::set(&window(), &"__fmFail".into(), fault.as_ref());
         fault.forget();
+        // and the diagnostics report, for a check that fails to say what the device went through
+        let report = Closure::<dyn Fn() -> String>::new(|| diag::report(&diag::version(), Vec::new()));
+        let _ = js_sys::Reflect::set(&window(), &"__fmDiag".into(), report.as_ref());
+        report.forget();
     }
     let gallery = window().location().search().is_ok_and(|s| s.contains("baukasten"));
     ui::theme::apply(ui::theme::stored());

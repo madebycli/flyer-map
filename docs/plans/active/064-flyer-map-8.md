@@ -266,6 +266,40 @@ Stand 2026-11-30 (Schritt 8, zum Testen):
 - Messung „Tippen bis Farbe“ (measure, 4-fach gedrosselt, je ein Lauf): vor den Sonder-Markern Median 54 ms, mit ihnen 71 ms, mit dem
   Zwischenspeicher 57 ms. Einzelne Läufe streuen; die Richtung passt zur Ursache.
 
+Stand 2026-11-30 (Schritt 9, zum Testen; Meldung des Eigentümers: „Straßen-Engine geht nicht, keine Straßen“, Version 18):
+- **Ursache (aus seinem Diagnose-Bericht):** die App fragte für die Rohdaten genau einen Overpass-Server (`overpass-api.de`), bekam 502
+  und gab sofort auf; das Gebiet blieb ohne Karte, gesagt wurde nichts Verständliches, und die Diagnose meldete „Alles unauffällig“.
+  Kein Browser-Test ging den echten Weg (Overpass vom Gerät); die Probe-Aktion nimmt eine erfundene Quelle.
+- **Wie v5:** fünf Server nacheinander (v5-Liste), weiter bei 429, 5xx, Zeitüberschreitung (45 s je Server) oder keiner Antwort; eine
+  Antwort, die nur ein Teil ist (`remark` über Zeit/Speicher), gilt als Fehler; ein 4xx bricht ab. Die Meldung nennt, was jeder Server
+  sagte („overpass-api.de 502 · lz4.overpass-api.de Zeitüberschreitung“). Anfrage als Formular (`application/x-www-form-urlencoded`) ohne
+  Cookies.
+- **Fortschritt wie v5, unter der Suchleiste:** je Gebiet eine Zeile mit Name, Schritt („Kartendaten laden · Teil 2 von 4 · Server“,
+  „Straßen berechnen“, „Hochladen“, „Häuser zählen“) und Balken; schlägt es fehl, die Meldung, „Noch einmal“ und „Ausblenden“. Gebiete
+  ohne Karte, die die Person machen darf, stehen dort als „Ohne Karte: …“ mit „Kartendaten laden“ (eines nach dem anderen).
+- **Diagnose:** neue Befunde „Kartendatenquelle nicht erreichbar“ (Fehler, auch aus den Zählern älterer Versionen) und „Live-Verbindung
+  ist N× abgerissen“ (ab 3).
+- **Geprüft:** Unit-Tests (Quelle, Fortschritt, Befunde) mit 6 roten Gegenproben; App-Flow in workerd: ein Gebiet ohne Karte wird unter
+  der Suchleiste genannt, „Kartendaten laden“, der erste Server antwortet 502, der zweite liefert, der Schritt ist sichtbar, danach hat
+  das Gebiet Häuser. **Ungeprüft:** ob die anderen Overpass-Server Anfragen aus dem Browser zulassen (CORS); hier nicht erreichbar.
+  Lässt einer sie nicht zu, gilt er als „keine Antwort“ und der nächste wird gefragt.
+- **Genauere Logs (Meldung des Eigentümers: „Logs sehr grob“):** Seite im Hintergrund/sichtbar (mit Dauer), Netz weg/da, Netzart
+  gewechselt, eingefroren/fortgesetzt; jeder Verbindungsversuch (Nummer, wie lange getrennt, Seite sichtbar, Netz da); beim Abbruch der
+  Code, ob sauber, wie lange offen; ein Netzfehler mit seiner Art (abgebrochen, Zeitüberschreitung, kein Netz/CORS) statt eines
+  geschwärzten Texts; jeder Schritt beim Kartenmachen mit Teil, Server und Dauer, am Ende Häuser und Gesamtzeit. Keine Namen, keine Orte.
+- **Gefunden dabei (App-Flow, mit den neuen Logs):** der gespeicherte Postausgang behielt einen angenommenen Befehl (`settling`), bis
+  zufällig die nächste Änderung kam; „Abmelden“ fragte dann nach einer Änderung, die längst beim Server war. Jetzt wird er neu
+  geschrieben, sobald die gespeicherte Kopie der Aktion den Stand hat. Und ein Test wählte „ein zweites Haus“ aus dem, was der Desktop
+  geladen hatte, nicht das Telefon; er nimmt jetzt eines, das beide haben.
+- measure (4-fach gedrosselt, „neues Gebiet“, längste Blockade des Haupt-Threads, Grenze 150 ms): mit der Statuszeile auch im
+  Ausprobieren 137/195/156 ms, ohne sie 115/95/135 ms. Im Ausprobieren entsteht die Karte lokal in etwa einer Sekunde; dort zeigt die
+  Zeile keine Schritte mehr und „Ohne Karte“ wird nicht berechnet: 104/109/108 ms. Auf dem echten Weg (Overpass) bleibt der Fortschritt.
+- **JS-Logik nach Rust (Wunsch des Eigentümers): folgt als eigener Schritt.** Geplant: `share.js`, `sound.js`, `wake.js`, `locate.js`,
+  `store.js`, `diag.js`, `derive.js`, `passkey.js` nach Rust; doppelt ist heute der Code aus dem Link (JS-Muster statt
+  `fm_protocol::normalize_code`). Bleiben: `map.js` (MapLibre), `web/derive-worker.js`, `web-sw/sw.js`.
+- Zum zweiten Bericht (nach „Lauf beenden“): der Lauf war beendet (`laeufe_active` 0). Die Live-Verbindung riss 7× ab (1006) und war
+  erst gut 6 Minuten später wieder offen; ob das an der App im Hintergrund lag oder ein Fehler ist, ist aus dem Bericht nicht zu sagen.
+
 ## S: Später, nicht in 8
 
 - Standorte der anderen im Lauf (nur mit Zustimmung), Statistik mit Verlauf/Diagramm/Kilometern, Standort-Verlauf eines Laufs.

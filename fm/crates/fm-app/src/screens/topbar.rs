@@ -211,6 +211,9 @@ pub fn TopBar(core: Core, ui: Ui) -> impl IntoView {
                     <IconButton icon=IconName::Close label="Suche schließen" on_click=move |()| shut() />
                 </Show>
             </div>
+            <Show when=move || !ui.searching.get()>
+                <crate::screens::making::MapStatus core=core ui=ui />
+            </Show>
             <Show when=move || ui.searching.get()>
                 <Show
                     when=move || start.get()

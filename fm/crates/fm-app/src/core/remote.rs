@@ -41,9 +41,17 @@ pub struct Remote {
 
 type Handler = Closure<dyn FnMut(web_sys::Event)>;
 
+/// The live channel as the log tells it: when it last went down, and how many tries since it was last open.
+#[derive(Default)]
+struct Live {
+    closed_at: f64,
+    attempts: u16,
+}
+
 thread_local! {
     /// The handlers of the socket: kept as long as it lives.
     static HANDLERS: RefCell<Vec<Handler>> = const { RefCell::new(Vec::new()) };
+    static LIVE: RefCell<Live> = RefCell::new(Live::default());
 }
 
 fn storage() -> Option<web_sys::Storage> {
@@ -115,10 +123,28 @@ impl Remote {
             return;
         };
         let opening = crate::diag::now();
+        // which attempt this is since the channel was last open, and how long it has been down (for the log: a drop, the tries after it)
+        let (attempt, down_ms) = LIVE.with(|l| {
+            let mut l = l.borrow_mut();
+            l.attempts += 1;
+            (l.attempts, if l.closed_at > 0.0 { (opening - l.closed_at).round() } else { 0.0 })
+        });
+        if attempt > 1 || down_ms > 0.0 {
+            let mut fields = vec![("attempt", u32::from(attempt).into()), ("down_ms", down_ms.into())];
+            fields.extend(crate::diag::page_fields());
+            fm_diag::emit(fm_diag::Level::Info, "sync", Some("sync.live.try"), "Neuer Verbindungsversuch", &fields);
+        }
+        let opened = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
+        let opened_set = opened.clone();
         let on_open = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            let at = crate::diag::now();
+            opened_set.set(at);
+            LIVE.with(|l| l.borrow_mut().attempts = 0);
             fm_diag::count("sync.live.open", 1);
-            fm_diag::observe("sync.live.open_ms", crate::diag::now() - opening);
-            fm_diag::emit(fm_diag::Level::Info, "sync", None, "Live-Verbindung offen", &[]);
+            fm_diag::observe("sync.live.open_ms", at - opening);
+            let mut fields = vec![("attempt", u32::from(attempt).into()), ("ms", (at - opening).round().into()), ("down_ms", down_ms.into())];
+            fields.extend(crate::diag::page_fields());
+            fm_diag::emit(fm_diag::Level::Info, "sync", Some("sync.live.open"), "Live-Verbindung offen", &fields);
             core.feed(|inner, _| inner.device.connected())
         });
         let on_message = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
@@ -140,9 +166,18 @@ impl Remote {
             }
         });
         let on_close = Closure::<dyn FnMut(web_sys::Event)>::new(move |e: web_sys::Event| {
-            let code = e.dyn_ref::<web_sys::CloseEvent>().map_or(0, web_sys::CloseEvent::code);
+            let close = e.dyn_ref::<web_sys::CloseEvent>();
+            let (code, clean) = (close.map_or(0, web_sys::CloseEvent::code), close.is_some_and(web_sys::CloseEvent::was_clean));
+            let at = crate::diag::now();
+            LIVE.with(|l| l.borrow_mut().closed_at = at);
+            // open for how long; 0: it never opened (this attempt failed)
+            let open_ms = if opened.get() > 0.0 { (at - opened.get()).round() } else { 0.0 };
             fm_diag::count("sync.live.closed", 1);
-            fm_diag::emit(fm_diag::Level::Warn, "sync", Some("sync.live.closed"), "Live-Verbindung getrennt", &[("code", u32::from(code).into())]);
+            let mut fields =
+                vec![("code", u32::from(code).into()), ("clean", clean.into()), ("open_ms", open_ms.into()), ("attempt", u32::from(attempt).into())];
+            fields.extend(crate::diag::page_fields());
+            let text = if open_ms > 0.0 { "Live-Verbindung getrennt" } else { "Live-Verbindung kam nicht zustande" };
+            fm_diag::emit(fm_diag::Level::Warn, "sync", Some("sync.live.closed"), text, &fields);
             core.feed(|inner, at| inner.device.disconnected(at))
         });
         ws.set_onopen(Some(on_open.as_ref().unchecked_ref()));

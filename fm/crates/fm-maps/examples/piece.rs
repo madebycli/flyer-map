@@ -9,5 +9,7 @@ fn main() {
     let (bytes, name) = fm_maps::derive(&fm_maps::made_up::for_cell(cell), cell).expect("derives").seal();
     std::fs::write(&args[3], bytes).expect("written");
     let ring = fm_maps::made_up::blocks(0, 0, 2, 2, 2.0);
-    println!("{}", serde_json::json!({ "cell": cell, "name": name, "ring": ring }));
+    // a second Gebiet next to it, one block apart, whose map the app makes itself
+    let beside = fm_maps::made_up::blocks(3, 0, 2, 2, 2.0);
+    println!("{}", serde_json::json!({ "cell": cell, "name": name, "ring": ring, "beside": beside }));
 }

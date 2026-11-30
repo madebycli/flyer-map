@@ -260,3 +260,15 @@ body:has(.shell .bench) :is(.snackbar, .note) { --snack-lift: 4.25rem; }
 .pick-row .radio-dot { flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 2px solid var(--outline); display: grid; place-items: center; }
 .pick-row[aria-checked="true"] .radio-dot { border-color: var(--primary); }
 .pick-row[aria-checked="true"] .radio-dot::after { content: ""; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--primary); }
+
+/* The maps being made, and those missing (under the search bar, as v5): one row each, the name over the step, a bar while it runs. */
+.map-status { display: flex; flex-direction: column; gap: 0.5rem; }
+.map-status:empty { display: none; }
+.map-job { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: var(--shape-lg);
+  background: var(--surface-high); color: var(--on-surface); box-shadow: var(--elev-2); }
+.map-job.failed { background: var(--error-container); color: var(--on-error-container); }
+.map-job > .icon { flex: none; }
+.map-job-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.map-job-name { font: var(--type-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-job-step { font: var(--type-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-job.failed .map-job-step { white-space: normal; }

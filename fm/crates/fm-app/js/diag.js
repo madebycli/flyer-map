@@ -61,3 +61,22 @@ export function download(name, text) {
   a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// the life of the page: hidden or shown (an app in the background stops its timers and its connections), the network gone or back, the
+// kind of network changed, the page frozen or put back; `onState(kind, detail)` hears each
+export function watchPage(onState) {
+  const net = () => { const c = navigator.connection; return c ? `${c.effectiveType || ''}${c.saveData ? ' sparen' : ''}` : ''; };
+  document.addEventListener('visibilitychange', () => onState(document.visibilityState === 'hidden' ? 'hidden' : 'visible', ''));
+  addEventListener('online', () => onState('online', net()));
+  addEventListener('offline', () => onState('offline', ''));
+  addEventListener('pagehide', (e) => onState('pagehide', e.persisted ? 'bfcache' : ''));
+  addEventListener('pageshow', (e) => { if (e.persisted) onState('pageshow', 'bfcache'); });
+  document.addEventListener('freeze', () => onState('freeze', ''));
+  document.addEventListener('resume', () => onState('resume', ''));
+  if (navigator.connection) navigator.connection.addEventListener('change', () => onState('network', net()));
+}
+
+// what the page is now: shown, and with a network
+export function pageNow() {
+  return [document.visibilityState !== 'hidden', navigator.onLine];
+}

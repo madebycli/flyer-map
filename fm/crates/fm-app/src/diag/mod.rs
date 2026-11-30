@@ -30,6 +30,10 @@ extern "C" {
     pub(crate) fn js_watch_errors(on_error: &Closure<dyn Fn(String, String, String)>);
     #[wasm_bindgen(js_name = now)]
     fn js_now() -> f64;
+    #[wasm_bindgen(js_name = watchPage)]
+    pub(crate) fn js_watch_page(on_state: &Closure<dyn Fn(String, String)>);
+    #[wasm_bindgen(js_name = pageNow)]
+    fn js_page_now() -> js_sys::Array;
     #[wasm_bindgen(js_name = download)]
     fn js_download(name: &str, text: &str);
 }
@@ -44,6 +48,18 @@ thread_local! {
     static REC: RefCell<Option<Rc<MemoryRecorder>>> = const { RefCell::new(None) };
     static PREVIOUS: RefCell<Vec<Event>> = const { RefCell::new(Vec::new()) };
     static STARTED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// Whether the page is shown and the browser has a network, now (for the fields of a log line).
+pub fn page_now() -> (bool, bool) {
+    let a = js_page_now();
+    (a.get(0).as_bool().unwrap_or(true), a.get(1).as_bool().unwrap_or(true))
+}
+
+/// The fields every line about the connection carries: shown, online.
+pub fn page_fields() -> [(&'static str, fm_diag::Value); 2] {
+    let (shown, online) = page_now();
+    [("shown", shown.into()), ("online", online.into())]
 }
 
 /// Milliseconds since the page started, to the fraction (for timings).
