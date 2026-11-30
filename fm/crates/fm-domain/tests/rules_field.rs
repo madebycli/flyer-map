@@ -1,7 +1,10 @@
 //! The rules of the field work, one scenario per kind of command: who may, what is refused and why, what is counted.
 mod support;
 
-use fm_domain::{note::Flag, Art, Body, Counts, Event, Key, LaufId, LaufStatus, NoteId, NoteIn, Reason, Refused, Status, Verdict, Why};
+use fm_domain::{
+    note::{Flag, Pin, PinStatus},
+    Art, Body, Counts, Event, Key, LaufId, LaufStatus, NoteId, NoteIn, Reason, Refused, Status, Verdict, Why,
+};
 use support::*;
 
 fn forbidden(why: Why) -> Reason {
@@ -59,7 +62,35 @@ fn each_edit_of_a_batch_is_judged_on_its_own_and_sending_it_again_changes_nothin
 }
 
 fn note(id: &str, key: Key, g: &str, text: &str, flag: Option<Flag>, wall: u64, deleted: bool) -> Body {
-    Body::Note { note: NoteIn { id: NoteId::new(id), key, gebiet: gebiet(g), flag, text: text.into(), rev: stamp(wall, "anna"), deleted } }
+    Body::Note { note: NoteIn { id: NoteId::new(id), key, gebiet: gebiet(g), flag, text: text.into(), rev: stamp(wall, "anna"), deleted, pin: None } }
+}
+
+fn pin(id: &str, key: Key, title: &str, status: PinStatus, wall: u64) -> Body {
+    let pin = Some(Pin { title: title.into(), status });
+    Body::Note {
+        note: NoteIn { id: NoteId::new(id), key, gebiet: gebiet("a1"), flag: None, text: " Hinterhof ".into(), rev: stamp(wall, "anna"), deleted: false, pin },
+    }
+}
+
+#[test]
+fn a_sonder_marker_sits_at_a_house_or_a_street_has_a_title_and_stays_one() {
+    let mut b = Bench::furnished();
+    assert_eq!(b.ok(&anna(), pin("p1", house(1), " Altpapier ", PinStatus::Open, NOW)), (1, 0));
+    let held = &b.sheet("a1").notes[&NoteId::new("p1")];
+    assert_eq!((held.pin.clone(), held.text.as_str()), (Some(Pin { title: "Altpapier".into(), status: PinStatus::Open }), "Hinterhof"));
+    assert_eq!(b.ok(&anna(), pin("p1", house(1), "Altpapier", PinStatus::Collected, NOW + 1)), (1, 0), "its status is an edit");
+    assert_eq!(b.sheet("a1").notes[&NoteId::new("p1")].pin.as_ref().map(|p| p.status), Some(PinStatus::Collected));
+    assert_eq!(b.ok(&anna(), pin("p2", Key::segment("1"), "Kiste", PinStatus::Open, NOW)), (1, 0), "on a street piece too");
+    assert_eq!(b.no(&anna(), pin("p3", Key::new("a:a1"), "Kiste", PinStatus::Open, NOW)), Reason::BadKey, "not on the whole Gebiet");
+    assert_eq!(b.no(&anna(), pin("p3", house(1), " \t ", PinStatus::Open, NOW)), Reason::BadText, "a title is needed");
+    assert_eq!(b.no(&anna(), note("p1", house(1), "a1", "nur Text", None, NOW + 2, false)), Reason::Exists, "a Sonder-Marker stays one");
+    assert_eq!(b.no(&viewer(), pin("p4", house(1), "x", PinStatus::Open, NOW)), forbidden(Why::MissingCapability), "who only looks sets none");
+    let mut gone = pin("p1", house(1), "Altpapier", PinStatus::Open, NOW + 3);
+    if let Body::Note { note } = &mut gone {
+        note.deleted = true;
+    }
+    assert_eq!(b.ok(&anna(), gone), (1, 0), "deleted as any note");
+    assert!(b.sheet("a1").notes[&NoteId::new("p1")].pin.is_none());
 }
 
 #[test]
@@ -208,6 +239,7 @@ fn marks_handed_to_another_gebiet_keep_their_stamp_and_author() {
                 text: "Klingel".into(),
                 rev: stamp(NOW, "anna"),
                 deleted: false,
+                pin: None,
             },
         },
     );

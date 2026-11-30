@@ -10,6 +10,8 @@ pub const BASE: &str = "fm-base";
 pub const STREETS: &str = "fm-streets";
 pub const HOUSES: &str = "fm-houses";
 pub const DOTS: &str = "fm-dots";
+/// The Sonder-Marker of the Gebiet worked in (P8).
+pub const PINS: &str = "fm-pins";
 pub const INK: &str = "fm-ink";
 /// Where the device is.
 pub const ME: &str = "fm-me";
@@ -129,7 +131,7 @@ pub fn style(c: &Colors, real: bool, dark: bool) -> String {
 }
 
 pub fn sources() -> Vec<(&'static str, Value)> {
-    vec![(BASE, empty()), (AREAS, empty()), (STREETS, empty()), (HOUSES, empty()), (DOTS, empty()), (INK, empty()), (ME, empty())]
+    vec![(BASE, empty()), (AREAS, empty()), (STREETS, empty()), (HOUSES, empty()), (DOTS, empty()), (PINS, empty()), (INK, empty()), (ME, empty())]
 }
 
 pub fn layers(c: &Colors) -> Vec<Value> {
@@ -158,6 +160,9 @@ pub fn layers(c: &Colors) -> Vec<Value> {
             "paint": {"fill-color": by_status(c), "fill-opacity": ["case", ["==", ["coalesce", ["feature-state", "s"], 0], 0], 0.45, 0.92]}}),
         json!({"id": "houses-line", "type": "line", "source": HOUSES, "minzoom": 16,
             "paint": {"line-color": ["case", ["any", flag("sel"), flag("hint")], c.ink, flag("note"), NOTE, c.halo], "line-width": ["case", flag("sel"), 3.5, ["case", flag("hint"), 2.5, flag("note"), 2.5, 1]]}}),
+        json!({"id": "pins", "type": "circle", "source": PINS,
+            "paint": {"circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 5, 18, 9],
+                "circle-stroke-color": c.halo, "circle-stroke-width": 2.5}}),
         json!({"id": "ink-fill", "type": "fill", "source": INK, "filter": ["==", ["geometry-type"], "Polygon"],
             "paint": {"fill-color": c.ink, "fill-opacity": 0.12}}),
         json!({"id": "ink-line", "type": "line", "source": INK, "filter": ["!=", ["geometry-type"], "Point"], "layout": {"line-cap": "round", "line-join": "round"},
@@ -245,6 +250,37 @@ pub fn dots(field: &Field) -> String {
     )
 }
 
+/// The colour of a Sonder-Marker's status (v5's).
+pub fn pin_color(status: fm_domain::note::PinStatus) -> &'static str {
+    use fm_domain::note::PinStatus;
+    match status {
+        PinStatus::Open => "#c77dff",
+        PinStatus::Collected => "#3ee0b8",
+        PinStatus::NeedsFollowUp => "#ffd24a",
+        PinStatus::Unavailable => "#8d9bb0",
+    }
+}
+
+/// The Sonder-Marker among these notes as points: at their house, or in the middle of their street piece.
+pub fn pins<'a>(field: &Field, notes: impl IntoIterator<Item = &'a fm_domain::Notiz>) -> String {
+    let at = |key: &fm_domain::Key| {
+        field
+            .houses
+            .iter()
+            .find(|h| &h.key == key)
+            .map(|h| h.at)
+            .or_else(|| field.streets.iter().find(|s| &s.key == key).and_then(|s| s.line.get(s.line.len() / 2).copied()))
+    };
+    collection(
+        notes
+            .into_iter()
+            .filter(|n| !n.deleted)
+            .filter_map(|n| Some((n.pin.as_ref()?, at(&n.key)?, n)))
+            .map(|(pin, at, n)| json!({"type": "Feature", "properties": {"key": n.id.as_str(), "color": pin_color(pin.status)}, "geometry": {"type": "Point", "coordinates": at}}))
+            .collect(),
+    )
+}
+
 /// A stroke or a drawing in progress: the line (closed into a shape when `closed`), and the points when `points`.
 pub fn ink(line: &[[f64; 2]], closed: bool, points: bool) -> String {
     let mut features = Vec::new();
@@ -296,5 +332,47 @@ mod tests {
         assert_eq!(two["features"].as_array().unwrap().len(), 3);
         let none: Value = serde_json::from_str(&ink(&[], false, true)).unwrap();
         assert!(none["features"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_sonder_marker_stands_at_its_house_or_the_middle_of_its_street() {
+        use fm_domain::{
+            note::{Pin, PinStatus},
+            GebietId, Key, NoteId, Notiz, OpId,
+        };
+        let field = Field {
+            houses: vec![fm_field::House { key: Key::house("1"), at: [1.0, 2.0], ring: vec![], street: None, number: "1".into(), addr: None }],
+            streets: vec![fm_field::Street { key: Key::segment("s"), name: "A".into(), line: vec![[0.0, 0.0], [5.0, 5.0], [9.0, 9.0]], path: false }],
+        };
+        let note = |id: &str, key: Key, pin: Option<PinStatus>, deleted: bool| Notiz {
+            id: NoteId::new(id),
+            key,
+            gebiet: GebietId::new("g"),
+            flag: None,
+            text: String::new(),
+            rev: OpId::new("x"),
+            deleted,
+            by: "a".into(),
+            pin: pin.map(|status| Pin { title: "Kiste".into(), status }),
+        };
+        let notes = [
+            note("p1", Key::house("1"), Some(PinStatus::Collected), false),
+            note("p2", Key::segment("s"), Some(PinStatus::Open), false),
+            note("n1", Key::house("1"), None, false),
+            note("p3", Key::house("1"), Some(PinStatus::Open), true),
+            note("p4", Key::house("9"), Some(PinStatus::Open), false),
+        ];
+        let v: Value = serde_json::from_str(&pins(&field, &notes)).unwrap();
+        let got: Vec<(String, Value, String)> = v["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| (f["properties"]["key"].as_str().unwrap().into(), f["geometry"]["coordinates"].clone(), f["properties"]["color"].as_str().unwrap().into()))
+            .collect();
+        assert_eq!(
+            got,
+            [("p1".into(), json!([1.0, 2.0]), pin_color(PinStatus::Collected).into()), ("p2".into(), json!([5.0, 5.0]), pin_color(PinStatus::Open).into())]
+        );
+        assert_ne!(pin_color(PinStatus::Collected), pin_color(PinStatus::Open));
     }
 }

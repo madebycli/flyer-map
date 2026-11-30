@@ -1,4 +1,5 @@
-//! The notes of a Gebiet (Plan 064 P8, as v5): every hint and note in it as one list, newest first, filtered by kind; a tap shows the house.
+//! The notes of a Gebiet (Plan 064 P8, as v5): every hint, note and Sonder-Marker in it as one list, newest first, filtered by kind; a tap
+//! shows the house.
 //! "Nochmal" is a task: ticked off, it is gone. A note on the whole Gebiet is written here. The marks and notes of the Gebiet are fetched
 //! while the window is open (like the page of a Lauf).
 use crate::{
@@ -25,6 +26,15 @@ pub fn flag_icon(flag: Flag) -> IconName {
 /// The key of a note on the whole Gebiet.
 pub fn gebiet_key(g: &GebietId) -> Key {
     Key::new(format!("a:{}", g.as_str()))
+}
+
+/// The kind of a note as the filter names it.
+fn kind_of(n: &Notiz) -> &'static str {
+    if n.pin.is_some() {
+        "pin"
+    } else {
+        n.flag.map_or("notiz", |f| f.as_str())
+    }
 }
 
 /// Where a note sits, in words: the address of its house, the name of its street, or the Gebiet.
@@ -68,14 +78,14 @@ pub fn NotesSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
     let loaded = Memo::new(move |_| core.read(|i| i.device.sheet(&g.get_value()).is_some()).unwrap_or(false));
     let shown = move || {
         let k = kind.get();
-        notes.get().into_iter().filter(|n| k.is_empty() || n.flag.map_or("notiz", |f| f.as_str()) == k).collect::<Vec<_>>()
+        notes.get().into_iter().filter(|n| k.is_empty() || kind_of(n) == k).collect::<Vec<_>>()
     };
     let write = move || {
         let t = text.get_untracked();
         if t.trim().is_empty() {
             return;
         }
-        match core.note(None, &g.get_value(), &gebiet_key(&g.get_value()), None, t.trim(), false) {
+        match core.note(None, &g.get_value(), &gebiet_key(&g.get_value()), None, t.trim(), None, false) {
             Ok(_) => text.set(String::new()),
             Err(r) => ui.say(format!("Geht nicht: {}", words::reason(&r))),
         }
@@ -89,6 +99,7 @@ pub fn NotesSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                     <option value="">"Alle"</option>
                     {Flag::OFFERED.into_iter().map(|f| view! { <option value=f.as_str()>{words::flag(f)}</option> }).collect_view()}
                     <option value="notiz">"Notiz"</option>
+                    <option value="pin">"Sonder-Marker"</option>
                 </select>
             </label>
             {move || {
@@ -106,7 +117,15 @@ pub fn NotesSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                             .map(|n| {
                                 let gid = g.get_value();
                                 let place = place_of(core, &gid, &n.key);
-                                let headline = if n.text.is_empty() { n.flag.map_or("Notiz", words::flag).to_string() } else { n.text.clone() };
+                                let headline = match &n.pin {
+                                    Some(pin) => pin.title.clone(),
+                                    None if n.text.is_empty() => n.flag.map_or("Notiz", words::flag).to_string(),
+                                    None => n.text.clone(),
+                                };
+                                let place = match &n.pin {
+                                    Some(pin) => format!("{} · {place}", pin.status.label()),
+                                    None => place,
+                                };
                                 let when = n.rev.decode().map(|c| format!(" · {}", overview::clock(c.wall, offset))).unwrap_or_default();
                                 let who = if n.by == me { " · du" } else { "" };
                                 let support = format!("{place}{when}{who}");
@@ -115,7 +134,7 @@ pub fn NotesSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                                 let (id, flag) = (n.id.clone(), n.flag);
                                 view! {
                                     <li class="list-item two">
-                                        <span class="list-lead"><Icon name=n.flag.map_or(IconName::Message, flag_icon) /></span>
+                                        <span class="list-lead"><Icon name=if n.pin.is_some() { IconName::MapPin } else { n.flag.map_or(IconName::Message, flag_icon) } /></span>
                                         <button type="button" class="list-text state note-open" on:click=move |_| {
                                             if key.kind() == Some(EntityKind::House) {
                                                 ui.selected.set(Some(key.clone()));
@@ -127,7 +146,7 @@ pub fn NotesSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                                         </button>
                                         {(task && may.get_untracked()).then(|| view! {
                                             <IconButton icon=IconName::Check label="Erledigt" on_click=move |()| {
-                                                let _ = core.note(Some(id.clone()), &g.get_value(), &n.key, flag, "", true);
+                                                let _ = core.note(Some(id.clone()), &g.get_value(), &n.key, flag, "", None, true);
                                             } />
                                         })}
                                     </li>

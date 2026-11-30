@@ -85,7 +85,7 @@ impl Device {
             sheet.put_mark(&mark.key, Mark { status: mark.status, op: mark.op.clone(), by: by.clone(), removed: false });
         }
         for n in self.overlay.notes.values().filter(|n| &n.gebiet == gebiet) {
-            let (flag, text) = if n.deleted { (None, String::new()) } else { (n.flag, n.text.clone()) };
+            let (flag, text, pin) = if n.deleted { (None, String::new(), None) } else { (n.flag, n.text.clone(), n.pin.clone()) };
             sheet.put_note(Notiz {
                 id: n.id.clone(),
                 key: n.key.clone(),
@@ -95,6 +95,7 @@ impl Device {
                 rev: n.rev.clone(),
                 deleted: n.deleted,
                 by: by.clone(),
+                pin,
             });
         }
         Some(sheet)

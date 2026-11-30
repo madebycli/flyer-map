@@ -322,3 +322,21 @@ fn a_sheet_let_go_while_a_command_needs_it_keeps_the_command_shown() {
     assert_eq!(ended(&rig), Some(fm_domain::LaufStatus::Ended), "and once the server has it");
     assert!(!rig.device.opened().contains(&a1), "then the sheet is let go");
 }
+
+#[test]
+fn a_sonder_marker_shows_at_once_and_is_one_once_the_server_has_it() {
+    use fm_domain::note::{Pin, PinStatus};
+    let mut rig = Rig::live(anna());
+    rig.open("a1");
+    let pin = Pin { title: "Altpapier".into(), status: PinStatus::Open };
+    let (id, dos) = rig.device.note(None, &gebiet("a1"), &house(1), None, "Hof", Some(&pin), false, rig.now).expect("taken");
+    rig.run(dos);
+    let shown = |rig: &Rig| rig.device.sheet(&gebiet("a1")).and_then(|s| s.notes.get(&id).and_then(|n| n.pin.clone()));
+    assert_eq!(shown(&rig), Some(pin.clone()), "shown at once");
+    rig.tick(PACE);
+    rig.beat();
+    rig.beat();
+    assert_eq!((rig.device.waiting(), shown(&rig)), (0, Some(pin.clone())), "and as the server has it");
+    let whole = fm_domain::Key::new("a:a1");
+    assert_eq!(rig.device.note(None, &gebiet("a1"), &whole, None, "", Some(&pin), false, rig.now).err(), Some(Reason::BadKey), "not on a whole Gebiet");
+}

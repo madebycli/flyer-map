@@ -222,8 +222,7 @@ Stand 2026-11-30 (Schritt 6, zum Testen):
   zählt sie.
 - **P8 (Teil)** Hinweise am Haus als Liste von Schaltern und eine Notiz; das Haus bekommt einen Ring auf der Karte. „Hinweise“ im Gebiet:
   alle Hinweise und Notizen als Liste (neueste zuerst, Filter nach Art, Tipp zeigt das Haus), „Nochmal“ ist eine Aufgabe zum Abhaken,
-  eine Notiz zum ganzen Gebiet. Offen: Sonder-Marker (freie Punkte mit Titel und Status) brauchen eine eigene Schlüsselart in
-  `fm-domain`.
+  eine Notiz zum ganzen Gebiet. Sonder-Marker: Schritt 7.
 - **P9** Abholen: ein Sammelgebiet listet seine Teilgebiete (frei, bei dir, übernommen, wie weit) und bietet „Teilgebiet zeichnen“ (die
   Zeichnung wird ein Teil davon, ohne Wahl der Art); ein Helfer übernimmt einen Teil, setzt mit „Gebiet erledigt“ alle offenen Häuser in
   einem Schritt (ein Rückgängig nimmt es zurück) und gibt ihn zurück. Neue Person im Ausprobieren: „Helfer“.
@@ -233,6 +232,16 @@ Stand 2026-11-30 (Schritt 6, zum Testen):
 - **B6** hier nicht nachgestellt: das Auf- und Zuklappen bei 4-fach gedrosselter CPU misst im Median 16,7 ms und im 95. Perzentil 33 ms je
   Bild. Ein Versuch mit View Transitions blockierte Tipps auf die Karte und ist zurückgenommen. Offen, bis es auf dem Telefon des
   Eigentümers gemessen ist (Diagnose, Karte: Bilder pro Sekunde).
+
+Stand 2026-11-30 (Schritt 7, zum Testen):
+- **P8 Sonder-Marker** (wie v5: etwas abzuholen, mit Titel, Hinweis und Status Offen/Abgeholt/Nachfassen/Nicht da; zählt nie zum
+  Fortschritt). In `fm-domain` trägt eine Notiz optional einen Pin (`Notiz.pin`: Titel, Status), ihr Text ist der Hinweis; gespeichert
+  wie jede Notiz im Blatt des Gebiets (abwärtsverträglich: das Feld fehlt in alten Notizen). Regeln: nur an einem Haus oder Straßenstück
+  (nicht am ganzen Gebiet), ein Titel ist nötig (bis 160 Zeichen), eine Notiz bleibt, was sie war (Sonder-Marker oder nicht), Löschen wie
+  jede Notiz. Am Haus: Liste und „Sonder-Marker setzen“ (Fenster), ein Tipp öffnet sein Fenster mit dem Status als Liste und „Löschen“;
+  auf der Karte ein Punkt in der Farbe des Status (v5-Farben), solange im Gebiet gearbeitet wird; in den Hinweisen des Gebiets eine
+  eigene Art. Abweichung von v5: kein freier Punkt außerhalb der Gebiete und keine frei eingegebene Adresse; der Marker sitzt an einem
+  Haus oder einer Straße eines Gebiets (in 7 gehören Notizen zum Blatt eines Gebiets), die Adresse ist die des Hauses.
 
 ## S: Später, nicht in 8
 

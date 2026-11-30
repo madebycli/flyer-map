@@ -187,9 +187,10 @@ impl Core {
         key: &Key,
         flag: Option<fm_domain::note::Flag>,
         text: &str,
+        pin: Option<&fm_domain::note::Pin>,
         deleted: bool,
     ) -> Result<NoteId, Reason> {
-        self.change(|inner, at| match inner.device.note(id, gebiet, key, flag, text, deleted, at) {
+        self.change(|inner, at| match inner.device.note(id, gebiet, key, flag, text, pin, deleted, at) {
             Ok((id, dos)) => (Ok(id), dos),
             Err(reason) => (Err(reason), Vec::new()),
         })

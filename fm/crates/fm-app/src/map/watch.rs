@@ -44,16 +44,21 @@ pub fn basemap(ui: crate::app::state::Ui, epoch: leptos::prelude::RwSignal<u32>)
     });
 }
 
-/// The houses with a hint or note on them carry a ring (P8): again whenever the notes or the houses change.
+/// The houses with a hint or note on them carry a ring, and the Sonder-Marker stand as points (P8): again whenever the notes or the houses
+/// change.
 pub fn notes(core: crate::core::Core, ui: crate::app::state::Ui, drawn: leptos::prelude::RwSignal<u32>) {
     use leptos::prelude::*;
     Effect::new(move |_| {
         drawn.track();
         core.rev.track();
-        let keys: Vec<fm_domain::Key> = ui
-            .working
-            .get()
-            .and_then(|g| core.peek(|i| i.device.sheet(&g)).flatten())
+        let worked = ui.working.get();
+        let sheet = worked.as_ref().and_then(|g| core.peek(|i| i.device.sheet(g)).flatten());
+        let pins = match (&sheet, worked.as_ref().and_then(|g| core.ground(g))) {
+            (Some(s), Some(ground)) => super::layers::pins(&ground.field, s.notes.values()),
+            _ => super::layers::pins(&fm_field::Field::default(), []),
+        };
+        with(|h| bridge::set_data(&h.map, super::layers::PINS, &pins));
+        let keys: Vec<fm_domain::Key> = sheet
             .map(|s| {
                 let mut k: Vec<_> = s.notes.values().filter(|n| !n.deleted).map(|n| n.key.clone()).collect();
                 k.sort();

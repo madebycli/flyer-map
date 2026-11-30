@@ -5,7 +5,7 @@ use crate::{
     ids::{CommandId, LaufId, NoteId},
     key::Key,
     model::{Counts, Join, Ring},
-    note::Flag,
+    note::{Flag, Pin},
     status::Status,
 };
 use fm_rights::{Art, GebietId, GruppeId};
@@ -37,6 +37,9 @@ pub struct NoteIn {
     pub rev: OpId,
     #[serde(default)]
     pub deleted: bool,
+    /// A Sonder-Marker (on a house or a street piece only); its hint is the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin: Option<Pin>,
 }
 
 /// Create (`base_rev` 0) or change (`base_rev` is the revision the edit was made on) a Gruppe.

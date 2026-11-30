@@ -3,6 +3,43 @@
 use serde::{Deserialize, Serialize};
 
 pub const NOTE_TEXT_MAX: usize = 500;
+pub const PIN_TITLE_MAX: usize = 160;
+
+/// A Sonder-Marker (Plan 064 P8, as v5): something to fetch at a house or a street piece, with a title and how it stands. It rides on a note
+/// (whose text is its hint) and never counts as progress.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pin {
+    pub title: String,
+    pub status: PinStatus,
+}
+
+/// How a Sonder-Marker stands (v5: open, collected, unavailable, needs-follow-up).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PinStatus {
+    Open,
+    Collected,
+    Unavailable,
+    NeedsFollowUp,
+}
+
+impl PinStatus {
+    pub const ALL: [PinStatus; 4] = [PinStatus::Open, PinStatus::Collected, PinStatus::NeedsFollowUp, PinStatus::Unavailable];
+    pub fn label(self) -> &'static str {
+        match self {
+            PinStatus::Open => "Offen",
+            PinStatus::Collected => "Abgeholt",
+            PinStatus::Unavailable => "Nicht da",
+            PinStatus::NeedsFollowUp => "Nachfassen",
+        }
+    }
+}
+
+/// A pin with its title cleaned as every text is; `None` when no title is left.
+pub fn clean_pin(pin: &Pin) -> Option<Pin> {
+    let title = clean(&pin.title, PIN_TITLE_MAX);
+    (!title.is_empty()).then_some(Pin { title, status: pin.status })
+}
 
 /// What a flag says in one tap. `Dog` and `Danger` are no longer offered but may sit in older notes: they are still read, shown and synced.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -61,6 +98,10 @@ fn is_control(c: char) -> bool {
 
 /// Control characters out, whitespace trimmed, length capped (in UTF-16 units, as JavaScript counts): the same rule on device and server.
 pub fn clean_text(value: &str) -> String {
+    clean(value, NOTE_TEXT_MAX)
+}
+
+fn clean(value: &str, max: usize) -> String {
     let kept: String = value.chars().filter(|c| !is_control(*c)).collect();
     let trimmed = kept.trim_matches(|c: char| c.is_whitespace() || c == '\u{FEFF}');
     let mut units = 0;
@@ -68,7 +109,7 @@ pub fn clean_text(value: &str) -> String {
         .chars()
         .take_while(|c| {
             units += c.len_utf16();
-            units <= NOTE_TEXT_MAX
+            units <= max
         })
         .collect()
 }
@@ -86,5 +127,9 @@ mod tests {
         assert_eq!(clean_text("  hi\u{0007}\tthere \n"), "hi\tthere");
         assert_eq!(clean_text(&"x".repeat(600)).len(), 500);
         assert_eq!(clean_text(&"😀".repeat(300)).chars().count(), 250, "an emoji is two units, as in JavaScript");
+        let pin = |title: &str| Pin { title: title.into(), status: PinStatus::Open };
+        assert_eq!(clean_pin(&pin(" \u{0007} ")), None);
+        assert_eq!(clean_pin(&pin(&"x".repeat(200))).map(|p| p.title.len()), Some(160));
+        assert_eq!(serde_json::to_string(&PinStatus::NeedsFollowUp).unwrap(), "\"needs-follow-up\"");
     }
 }

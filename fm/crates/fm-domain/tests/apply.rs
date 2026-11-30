@@ -101,7 +101,7 @@ fn an_older_edit_never_brings_a_removed_mark_back_and_a_newer_one_does() {
 }
 
 fn note(id: &str, text: &str, rev: OpId) -> Notiz {
-    Notiz { id: NoteId::new(id), key: house(1), gebiet: gebiet("g"), flag: None, text: text.into(), rev, deleted: false, by: "a".into() }
+    Notiz { id: NoteId::new(id), key: house(1), gebiet: gebiet("g"), flag: None, text: text.into(), rev, deleted: false, by: "a".into(), pin: None }
 }
 
 #[test]

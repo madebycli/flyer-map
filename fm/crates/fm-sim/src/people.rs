@@ -46,9 +46,11 @@ impl Sim {
                 }
                 dos
             }
-            Body::Note { note } => {
-                phone.device.note(Some(note.id), &note.gebiet, &note.key, note.flag, &note.text, note.deleted, now).map(|(_, dos)| dos).unwrap_or_default()
-            }
+            Body::Note { note } => phone
+                .device
+                .note(Some(note.id), &note.gebiet, &note.key, note.flag, &note.text, note.pin.as_ref(), note.deleted, now)
+                .map(|(_, dos)| dos)
+                .unwrap_or_default(),
             other => phone.device.act(other, now).1,
         };
         self.count("acts");

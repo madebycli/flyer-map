@@ -1,12 +1,12 @@
-//! Notes: a flag and/or a short text on a house, a street piece or a whole Gebiet. One note is one register, won by the newest stamp; deleting is
-//! an edit like any other.
+//! Notes: a flag and/or a short text on a house, a street piece or a whole Gebiet, or a Sonder-Marker on a house or a street piece. One note is
+//! one register, won by the newest stamp; deleting is an edit like any other.
 use super::{sheet, validate, Judged, J};
 use crate::{
     answer::Reason,
     command::NoteIn,
     event::Event,
     model::Notiz,
-    note::{clean_text, is_note_key},
+    note::{clean_pin, clean_text, is_note_key},
     rights::Ctx,
     state::Sheets,
     world::World,
@@ -24,7 +24,13 @@ pub(super) fn run(world: &World, sheets: &impl Sheets, cx: &Ctx, input: &NoteIn)
     }
     validate::stamp(&input.rev, cx.now, cx.limits)?;
     let text = clean_text(&input.text);
-    if !input.deleted && input.flag.is_none() && text.is_empty() {
+    // a Sonder-Marker sits at a house or on a street, and has a title
+    let pin = match &input.pin {
+        Some(_) if input.key.kind().is_none() => return Err(Reason::BadKey.into()),
+        Some(pin) => Some(clean_pin(pin).ok_or(Reason::BadText)?),
+        None => None,
+    };
+    if !input.deleted && input.flag.is_none() && pin.is_none() && text.is_empty() {
         return Err(Reason::BadText.into());
     }
     let held = cx.visible(world, &input.gebiet)?;
@@ -34,7 +40,8 @@ pub(super) fn run(world: &World, sheets: &impl Sheets, cx: &Ctx, input: &NoteIn)
     cx.require(Action::Annotate, &cx.gebiet_resource(&held.value))?;
     let stored = sheet(sheets, &input.gebiet)?;
     match stored.notes.get(&input.id) {
-        Some(note) if note.key != input.key => return Err(Reason::Exists.into()),
+        // a note stays what it was made as: on its key, a Sonder-Marker or not
+        Some(note) if note.key != input.key || (!input.deleted && note.pin.is_some() != pin.is_some()) => return Err(Reason::Exists.into()),
         Some(note) if note.rev >= input.rev => return Ok(Judged::unchanged()),
         Some(_) => {}
         None => {
@@ -43,7 +50,7 @@ pub(super) fn run(world: &World, sheets: &impl Sheets, cx: &Ctx, input: &NoteIn)
             }
         }
     }
-    let (flag, text) = if input.deleted { (None, String::new()) } else { (input.flag, text) };
+    let (flag, text, pin) = if input.deleted { (None, String::new(), None) } else { (input.flag, text, pin) };
     let note = Notiz {
         id: input.id.clone(),
         key: input.key.clone(),
@@ -53,6 +60,7 @@ pub(super) fn run(world: &World, sheets: &impl Sheets, cx: &Ctx, input: &NoteIn)
         rev: input.rev.clone(),
         deleted: input.deleted,
         by: cx.principal.to_string(),
+        pin,
     };
     Ok(Judged::one(Event::NoteSet { note }))
 }

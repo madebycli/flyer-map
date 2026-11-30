@@ -8,7 +8,7 @@ use fm_domain::{
     clock::{decode_clock, encode_clock, tick, ClockState},
     handle,
     judge::{validate, SERVER},
-    note::{clean_text, is_note_key, Flag},
+    note::{clean_pin, clean_text, is_note_key, Flag, Pin},
     Body, Caller, Command, CommandId, Ctx, Entry, Frame, GebietId, Key, MarkIn, NoteId, NoteIn, Reason, Sheet, Sheets, Status, World,
 };
 use fm_protocol::{ClientMsg, Online};
@@ -202,7 +202,8 @@ impl Device {
         Ok(vec![Do::SaveOutbox])
     }
 
-    /// Write, change or delete a note. `id` is `None` for a new one; the id it got is returned.
+    /// Write, change or delete a note (with `pin`, a Sonder-Marker whose hint is the text). `id` is `None` for a new one; the id it got is
+    /// returned.
     #[allow(clippy::too_many_arguments)]
     pub fn note(
         &mut self,
@@ -211,14 +212,19 @@ impl Device {
         key: &Key,
         flag: Option<Flag>,
         text: &str,
+        pin: Option<&Pin>,
         deleted: bool,
         now: u64,
     ) -> Result<(NoteId, Vec<Do>), Reason> {
-        if !is_note_key(key.as_str()) {
+        if !is_note_key(key.as_str()) || (pin.is_some() && key.kind().is_none()) {
             return Err(Reason::BadKey);
         }
         let text = clean_text(text);
-        if !deleted && flag.is_none() && text.is_empty() {
+        let pin = match pin {
+            Some(p) => Some(clean_pin(p).ok_or(Reason::BadText)?),
+            None => None,
+        };
+        if !deleted && flag.is_none() && pin.is_none() && text.is_empty() {
             return Err(Reason::BadText);
         }
         let cx = self.ctx(now);
@@ -229,7 +235,7 @@ impl Device {
         cx.require(Action::Annotate, &cx.gebiet_resource(&held.value))?;
         let rev = self.stamp(now);
         let id = id.unwrap_or_else(|| NoteId::new(rev.as_str()));
-        self.out.notes.insert(id.clone(), NoteIn { id: id.clone(), key: key.clone(), gebiet: gebiet.clone(), flag, text, rev, deleted });
+        self.out.notes.insert(id.clone(), NoteIn { id: id.clone(), key: key.clone(), gebiet: gebiet.clone(), flag, text, rev, deleted, pin });
         self.relay();
         Ok((id, vec![Do::SaveOutbox]))
     }

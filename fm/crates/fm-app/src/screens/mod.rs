@@ -17,6 +17,7 @@ pub mod marker;
 pub mod nav;
 pub mod notes;
 pub mod people;
+pub mod pins;
 pub mod settings;
 pub mod shell;
 pub mod start;

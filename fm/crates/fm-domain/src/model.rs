@@ -4,7 +4,7 @@ use crate::{
     clock::OpId,
     ids::{LaufId, NoteId},
     key::Key,
-    note::Flag,
+    note::{Flag, Pin},
 };
 use fm_rights::{Art, GebietId, GruppeId};
 use serde::{Deserialize, Serialize};
@@ -101,6 +101,9 @@ pub struct Notiz {
     pub rev: OpId,
     pub deleted: bool,
     pub by: String,
+    /// A Sonder-Marker; its hint is the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin: Option<Pin>,
 }
 
 /// How many marks and notes hang on a Gebiet. The size of an orphan heap, and what a clean-up must confirm.

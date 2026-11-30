@@ -20,13 +20,18 @@ pub fn HouseSheet(core: Core, ui: Ui, gebiet: GebietId, key: Key) -> impl IntoVi
     });
     let (g, k2) = (gebiet.clone(), key.clone());
     let notes = Memo::new(move |_| {
-        core.read(|i| i.device.sheet(&g).map(|s| s.notes.values().filter(|n| n.key == k2 && !n.deleted).cloned().collect::<Vec<Notiz>>()).unwrap_or_default())
-            .unwrap_or_default()
+        core.read(|i| {
+            i.device
+                .sheet(&g)
+                .map(|s| s.notes.values().filter(|n| n.key == k2 && !n.deleted && n.pin.is_none()).cloned().collect::<Vec<Notiz>>())
+                .unwrap_or_default()
+        })
+        .unwrap_or_default()
     });
     let texts = move || notes.with(|n| n.iter().filter(|x| !x.text.is_empty()).cloned().collect::<Vec<Notiz>>());
     let text = RwSignal::new(String::new());
     let (g, k3) = (gebiet.clone(), key.clone());
-    let save_note = move |flag: Option<Flag>, words_: String, id: Option<NoteId>, deleted: bool| match core.note(id, &g, &k3, flag, &words_, deleted) {
+    let save_note = move |flag: Option<Flag>, words_: String, id: Option<NoteId>, deleted: bool| match core.note(id, &g, &k3, flag, &words_, None, deleted) {
         Ok(_) => {
             if !deleted && flag.is_none() {
                 text.set(String::new());
@@ -110,6 +115,7 @@ pub fn HouseSheet(core: Core, ui: Ui, gebiet: GebietId, key: Key) -> impl IntoVi
                     }
                 </For>
             </ul>
+            <crate::screens::pins::Pins core=core ui=ui gebiet=gebiet.clone() key=key.clone() />
             <Show when=move || may.get().1>
                 <TextField
                     label="Notiz"

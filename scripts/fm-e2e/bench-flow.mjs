@@ -1368,6 +1368,74 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await lead.context.close();
 }
 
+// 25. Sonder-Marker (Plan 064 P8, as v5): at a house, set in a window (what is fetched, a hint); a point on the map in the colour of its
+//     status; a tap opens its window, the status chosen from a list; in the list of the Gebiet as its own kind; deleted from its window.
+{
+  const { context, page, errors } = await open(390, 844, 'Mitglied');
+  await page.getByRole('button', { name: 'Markieren' }).tap();
+  await page.locator('.marker-card').getByRole('button', { name: /^Nordstadt/ }).tap();
+  await page.locator('.marker-card').getByRole('button', { name: /^Ohne Lauf/ }).tap();
+  await page.waitForSelector('.bench');
+  await page.waitForFunction(() => ['fm-houses', 'fm-dots'].some((s) => window.__fmMap.querySourceFeatures(s).length > 0), null, { timeout: 15000 });
+  await page.evaluate(() => window.__fmMap.jumpTo({ zoom: 17.5 }));
+  await page.waitForTimeout(800);
+  await page.locator('.bench-tool').tap();
+  await page.getByRole('radio', { name: 'Ansehen' }).tap();
+  const house = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const f = m.queryRenderedFeatures({ layers: ['houses-fill'] }).find((f) => { const p = m.project(f.geometry.coordinates[0][0]); return p.x > 60 && p.x < c.width - 60 && p.y > 200 && p.y < c.height - 250; });
+    const r = f.geometry.coordinates[0]; const p = m.project([(r[0][0] + r[2][0]) / 2, (r[0][1] + r[2][1]) / 2]);
+    return { key: f.properties.key, x: c.x + p.x, y: c.y + p.y };
+  });
+  await page.mouse.click(house.x, house.y);
+  const list = page.locator('.sheet.open ul[aria-label="Sonder-Marker"]');
+  await list.waitFor();
+  const add = async (title, hint) => {
+    await list.getByRole('button', { name: 'Sonder-Marker setzen' }).click();
+    const d = page.locator('.dialog.open');
+    await d.locator('input').nth(0).fill(title);
+    await d.locator('input').nth(1).fill(hint);
+    await d.getByRole('button', { name: 'Setzen' }).click();
+    await page.waitForTimeout(400);
+  };
+  await add('Altpapier', 'Hinterhof');
+  const row = list.locator('.list-item', { hasText: 'Altpapier' });
+  ok(await row.count() === 1 && /Offen · Hinterhof/.test(await row.textContent()), 'pin: set at a house, open, with its hint');
+  ok(await page.locator('.sheet.open .list-item', { hasText: 'Hinterhof' }).count() === 1, 'pin: its hint is not shown again as a note');
+  // a point comes once per tile it lies in: one per Sonder-Marker
+  const color = () => page.evaluate(() => [...new Map(window.__fmMap.querySourceFeatures('fm-pins').map((f) => [f.properties.key, f.properties.color])).values()]);
+  ok(JSON.stringify(await color()) === '["#c77dff"]', `pin: a point on the map in the colour of open (${JSON.stringify(await color())})`);
+  await row.click();
+  const status = page.locator('.dialog.open ul[aria-label="Status"]');
+  await status.waitFor();
+  ok((await status.locator('.list-headline').allTextContents()).join('|') === 'Offen|Abgeholt|Nachfassen|Nicht da', 'pin: its status chosen from a list');
+  await status.getByRole('radio', { name: 'Abgeholt' }).click();
+  await page.waitForTimeout(400);
+  ok(await status.getByRole('radio', { name: 'Abgeholt' }).getAttribute('aria-checked') === 'true', 'pin: collected');
+  await page.locator('.dialog.open').getByRole('button', { name: 'Fertig' }).click();
+  await page.waitForTimeout(300);
+  ok(/Abgeholt/.test(await row.textContent()) && JSON.stringify(await color()) === '["#3ee0b8"]', 'pin: shown so, in the list and on the map');
+  // a second one, deleted again from its window
+  await add('Kiste', '');
+  ok(await list.locator('.list-item', { hasText: 'Kiste' }).count() === 1, 'pin: a second one at the same house');
+  await list.locator('.list-item', { hasText: 'Kiste' }).click();
+  await page.locator('.dialog.open').getByRole('button', { name: 'Löschen' }).click();
+  await page.waitForTimeout(400);
+  ok(await list.locator('.list-item', { hasText: 'Kiste' }).count() === 0 && (await color()).length === 1, 'pin: deleted from its window');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  // in the list of the Gebiet, as its own kind
+  await page.locator('.bench-ring').tap();
+  await page.locator('.gebiet-sheet').waitFor();
+  await page.locator('.sheet.open ul[aria-label="Mehr"]').getByRole('button', { name: 'Hinweise' }).click();
+  await page.locator('.notes-sheet ul[aria-label="Hinweise"]').waitFor();
+  await page.locator('.notes-sheet select').selectOption('pin');
+  await page.waitForTimeout(300);
+  const kinds = await page.locator('.notes-sheet .list-item .list-headline').allTextContents();
+  ok(kinds.join('|') === 'Altpapier' && /Abgeholt/.test(await page.locator('.notes-sheet .list-item').first().textContent()), `pin: in the list of the Gebiet as its own kind (${kinds.join('|')})`);
+  ok(errors.length === 0, `pin: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
 // 3. a viewer: only how far, and done
 {
   const { context, page, errors } = await open(390, 844, 'Zuschauen');
