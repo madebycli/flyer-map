@@ -65,6 +65,8 @@ pub enum StudioTab {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Place {
     Gebiet(GebietId),
+    /// The window of a Gruppe (P2).
+    Gruppe(fm_domain::GruppeId),
     /// The page of a Lauf (Plan 064 P6).
     Lauf(fm_domain::LaufId),
     House(GebietId, Key),
@@ -144,6 +146,8 @@ pub struct Ui {
     pub place: RwSignal<Option<Place>>,
     /// The points of a Gebiet being drawn.
     pub drawing: RwSignal<Option<Vec<[f64; 2]>>>,
+    /// The drawing is a new outline of this Gebiet (P4), not a new Gebiet.
+    pub reshaping: RwSignal<Option<GebietId>>,
     /// Strecke (as in v5): the street pieces tapped, in order, and houses tapped one by one (their keys). The way between the pieces and
     /// their houses are shown, and set together with "Setzen".
     pub walk: RwSignal<Vec<Key>>,
@@ -198,6 +202,7 @@ impl Ui {
             marking: RwSignal::new(super::marking::Marking::kept()),
             place: RwSignal::new(None),
             drawing: RwSignal::new(None),
+            reshaping: RwSignal::new(None),
             walk: RwSignal::new(Vec::new()),
             selected: RwSignal::new(None),
             undo: RwSignal::new(Vec::new()),

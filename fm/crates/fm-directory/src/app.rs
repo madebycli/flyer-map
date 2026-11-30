@@ -138,6 +138,7 @@ impl<D: Db, A: Akteure> App<D, A> {
             (Route::RecoveryCodes, "POST") => recovery::generate(c).await,
             (Route::Aktionen, "POST") => aktionen::create(c).await,
             (Route::Aktionen, "GET") => aktionen::list(c).await,
+            (Route::Aktion(id), "PATCH") => aktionen::rename(c, &id).await,
             (Route::People(id), "GET") => people::list(c, &id).await,
             (Route::Invites, "POST") => invites::create(c).await,
             (Route::Invites, "GET") => invites::list(c).await,

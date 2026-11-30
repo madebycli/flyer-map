@@ -7,6 +7,8 @@ pub mod forms;
 pub mod gallery;
 pub mod gallery_overlays;
 pub mod gebiet;
+pub mod gebiet_edit;
+pub mod gruppe;
 pub mod house;
 pub mod lauf;
 pub mod live;

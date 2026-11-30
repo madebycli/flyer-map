@@ -41,6 +41,10 @@ pub async fn of_org<D: Db>(db: &D, org_id: &str) -> Result<Vec<AktionRow>, DbErr
     decode(db.all(&stmt(format!("SELECT {COLUMNS} FROM aktionen WHERE org_id = ? ORDER BY archived_at IS NOT NULL, created_at, id"), params![org_id])).await?)
 }
 
+pub async fn rename<D: Db>(db: &D, id: &str, name: &str) -> Result<bool, DbError> {
+    Ok(db.batch(&[stmt("UPDATE aktionen SET name = ? WHERE id = ?", params![name, id])]).await?.first() == Some(&1))
+}
+
 pub async fn archive<D: Db>(db: &D, id: &str, now: u64) -> Result<bool, DbError> {
     Ok(db.batch(&[stmt("UPDATE aktionen SET archived_at = ? WHERE id = ? AND archived_at IS NULL", params![now, id])]).await?.first() == Some(&1))
 }

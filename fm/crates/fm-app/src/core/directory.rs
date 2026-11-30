@@ -74,6 +74,34 @@ pub async fn aktionen() -> Vec<AktionRow> {
     }
 }
 
+/// A new Aktion in an Organisation (P3): for who may manage the Aktionen there; the directory decides.
+pub async fn create_aktion(org: &str, name: &str) -> Result<AktionRow, String> {
+    match net::json("POST", "/v6/aktionen", Some(json!({ "org_id": org, "name": name }))).await {
+        Ok((201, v)) => serde_json::from_value(v["aktion"].clone()).map_err(|_| words(&Value::Null)),
+        Ok((_, v)) => Err(words(&v)),
+        Err(_) => Err(words(&Value::Null)),
+    }
+}
+
+/// A new name for an Aktion (P3).
+pub async fn rename_aktion(id: &str, name: &str) -> Result<(), String> {
+    match net::json("PATCH", &format!("/v6/aktionen/{id}"), Some(json!({ "name": name }))).await {
+        Ok((200, _)) => Ok(()),
+        Ok((_, v)) => Err(words(&v)),
+        Err(_) => Err(words(&Value::Null)),
+    }
+}
+
+/// May this person manage the Aktionen of an Organisation, or this Aktion (owner, admin)? A hint for the screens; the directory decides.
+pub fn may_manage(me_access: &fm_rights::AccessSet, org: &str, aktion: Option<&str>) -> bool {
+    let org = fm_rights::OrgId::new(org);
+    let resource = match aktion {
+        Some(a) => fm_rights::Resource::aktion(&org, &fm_rights::AktionId::new(a)),
+        None => fm_rights::Resource::organisation(&org),
+    };
+    fm_rights::decide(me_access, crate::core::now(), fm_rights::Action::ManageAktion, &resource).is_allowed()
+}
+
 /// Load the people of the Aktion and the open invitations, and keep them for the screens.
 pub fn refresh(core: Core) {
     let Some(aktion) = core.peek_remote(|r| r.aktion.clone()) else { return };

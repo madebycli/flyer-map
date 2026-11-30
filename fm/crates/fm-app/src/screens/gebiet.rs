@@ -12,7 +12,7 @@ use crate::{
     },
     ui::*,
 };
-use fm_domain::{Action, Art, Body, GebietId, GebietIn, Join, LaufId};
+use fm_domain::{Action, Art, Body, GebietId, Join, LaufId};
 use leptos::prelude::*;
 
 #[derive(Clone, PartialEq)]
@@ -82,38 +82,6 @@ pub(crate) fn act(core: Core, ui: Ui, body: Body, done: &'static str) {
 pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
     let g = gebiet.clone();
     let info = Memo::new(move |_| seen(core, ui, &g));
-    let renaming = RwSignal::new(false);
-    let deleting = RwSignal::new(false);
-    let new_name = RwSignal::new(String::new());
-    let g = gebiet.clone();
-    let rename = move || {
-        let Some(gb) = core.peek(|i| i.device.world().gebiet(&g).cloned()).flatten() else { return };
-        let body = Body::Gebiet {
-            gebiet: GebietIn {
-                id: gb.id,
-                art: gb.art,
-                gruppe: gb.gruppe,
-                parent: gb.parent,
-                name: new_name.get_untracked().trim().to_string(),
-                ring: gb.ring,
-                base_rev: gb.rev,
-            },
-        };
-        act(core, ui, body, "Umbenannt");
-        renaming.set(false);
-    };
-    let g = gebiet.clone();
-    let delete = move || {
-        let rev = info.with_untracked(|i| i.as_ref().map_or(0, |i| i.rev));
-        act(core, ui, Body::GebietRemove { id: g.clone(), base_rev: rev }, "Gelöscht");
-        deleting.set(false);
-        if ui.working.get_untracked().as_ref() == Some(&g) {
-            actions::stop_working(core, ui);
-        }
-        ui.close();
-    };
-    let rename = StoredValue::new(rename);
-    let delete = StoredValue::new(delete);
     let g = gebiet.clone();
     view! {
         {move || {
@@ -133,7 +101,6 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                 .into_any();
             }
             let meter = if s.progress.percent() >= 100 { Meter::Done } else { Meter::Primary };
-            let name = s.name.clone();
             let (mapped, may_draw) = (s.mapped, s.may_draw);
             let prepare = move |()| {
                 ui.note("Die Häuser werden ermittelt …");
@@ -218,33 +185,16 @@ pub fn GebietSheet(core: Core, ui: Ui, gebiet: GebietId) -> impl IntoView {
                             <Show when=move || s.collected_by_me == Some(true)>
                                 <Button label="Zurückgeben" tone=Tone::Tonal icon=IconName::Undo on_click={ let g = g4.clone(); move |()| act(core, ui, Body::Release { gebiet: g.clone() }, "Zurückgegeben") } />
                             </Show>
-                            <Show when=move || s.may_draw>
-                                <Button label="Umbenennen" tone=Tone::Outlined icon=IconName::Pen on_click={ let n = name.clone(); move |()| { new_name.set(n.clone()); renaming.set(true); } } />
-                                <IconButton icon=IconName::Trash label="Löschen" tone=Tone::Outlined on_click=move |()| deleting.set(true) />
-                            </Show>
                         </ButtonGroup>
                     </div>
+
                 </div>
             }
             .into_any()
         }}
-        <Dialog
-            open=renaming
-            title="Gebiet umbenennen"
-            on_close=move |()| renaming.set(false)
-            body=move || view! { <TextField label="Name" value=new_name on_input=move |v| new_name.set(v) max=80u32 on_enter=move |()| rename.with_value(|f| f()) /> }
-        >
-            <Button label="Abbrechen" tone=Tone::Text on_click=move |()| renaming.set(false) />
-            <Button label="Speichern" tone=Tone::Filled on_click=move |()| rename.with_value(|f| f()) />
-        </Dialog>
-        <Dialog
-            open=deleting
-            title="Gebiet löschen?"
-            text="Das Gebiet verschwindet für alle. Seine Markierungen bleiben erhalten, bis die Leitung sie aufräumt."
-            on_close=move |()| deleting.set(false)
-        >
-            <Button label="Abbrechen" tone=Tone::Text on_click=move |()| deleting.set(false) />
-            <Button label="Löschen" tone=Tone::Danger on_click=move |()| delete.with_value(|f| f()) />
-        </Dialog>
+        // outside the part that is drawn anew with every mark (its windows would close): shown while the person may draw
+        <Show when=move || info.with(|i| i.as_ref().is_some_and(|s| s.may_read && s.may_draw))>
+            <crate::screens::gebiet_edit::Manage core=core ui=ui gebiet=gebiet.clone() />
+        </Show>
     }
 }

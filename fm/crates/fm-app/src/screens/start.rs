@@ -100,6 +100,13 @@ fn Aktionen(core: Core, me: Me, list: Vec<AktionRow>, found: RwSignal<Found>) ->
     // signing out takes what this person kept off the device (it may be shared)
     let person = StoredValue::new(me.id.clone());
     let waiting = RwSignal::new(0usize);
+    // the Organisations in which this person may make Aktionen (owner, admin; P3): a new one goes into the first
+    let mut orgs: Vec<String> = me.access.grants.iter().map(|g| g.scope.org().0.clone()).collect();
+    orgs.sort();
+    orgs.dedup();
+    orgs.retain(|o| directory::may_manage(&me.access, o, None));
+    let org_for_new = StoredValue::new(orgs.first().cloned().unwrap_or_default());
+    let (creating, new_name, failed) = (RwSignal::new(false), RwSignal::new(String::new()), RwSignal::new(None::<String>));
     let leave = move || {
         spawn_local(async move {
             directory::forget();
@@ -131,6 +138,35 @@ fn Aktionen(core: Core, me: Me, list: Vec<AktionRow>, found: RwSignal<Found>) ->
                     })
                     .collect_view()}
             </ul>
+            {move || failed.get().map(|e| view! { <Banner icon=IconName::Warning text=e kind=BannerKind::Quiet /> })}
+            {(!orgs.is_empty()).then(|| view! {
+                <ul class="list" aria-label="Neu">
+                    <Row headline="Neue Aktion" lead=Lead::Icon(IconName::Plus) on_click=move |()| {
+                        new_name.set(String::new());
+                        creating.set(true);
+                    } />
+                </ul>
+            })}
+            <Dialog
+                open=creating
+                title="Neue Aktion"
+                on_close=move |()| creating.set(false)
+                body=move || view! { <TextField label="Name" value=new_name on_input=move |v| new_name.set(v) max=80u32 /> }
+            >
+                <Button label="Abbrechen" tone=Tone::Text on_click=move |()| creating.set(false) />
+                <Button label="Anlegen" tone=Tone::Filled disabled=Signal::derive(move || new_name.with(|n| n.trim().is_empty())) on_click=move |()| {
+                    let (org, name) = (org_for_new.get_value(), new_name.get_untracked().trim().to_string());
+                    creating.set(false);
+                    spawn_local(async move {
+                        match directory::create_aktion(&org, &name).await {
+                            Ok(_) => look(found),
+                            Err(e) => {
+                                failed.set(Some(e));
+                            }
+                        }
+                    });
+                } />
+            </Dialog>
             <Button
                 label="Abmelden"
                 tone=Tone::Text

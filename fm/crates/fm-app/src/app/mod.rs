@@ -2,6 +2,7 @@
 pub mod actions;
 pub mod locate;
 pub mod marking;
+pub mod reshape;
 pub mod rights;
 pub mod state;
 pub mod tools;

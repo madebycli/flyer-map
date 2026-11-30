@@ -134,6 +134,7 @@ pub fn LaufSheet(core: Core, ui: Ui, lauf: LaufId) -> impl IntoView {
         }
     }
     let ending = RwSignal::new(false);
+    let lauf_id = StoredValue::new(lauf.clone());
     let id = lauf.clone();
     view! {
         {move || {
@@ -141,8 +142,8 @@ pub fn LaufSheet(core: Core, ui: Ui, lauf: LaufId) -> impl IntoView {
                 return view! { <Empty icon=IconName::Flag title="Nicht mehr da" text="Diesen Lauf gibt es nicht mehr, oder du siehst ihn nicht." /> }.into_any();
             };
             let id = id.clone();
-            let (g1, g2, g3, g4) = (s.gebiet.clone(), s.gebiet.clone(), s.gebiet.clone(), s.gebiet.clone());
-            let (i1, i2, i3, i4) = (id.clone(), id.clone(), id.clone(), id.clone());
+            let (g1, g2, g3) = (s.gebiet.clone(), s.gebiet.clone(), s.gebiet.clone());
+            let (i1, i2, i3) = (id.clone(), id.clone(), id.clone());
             let persons = s.persons;
             let name = s.name.clone();
             view! {
@@ -229,24 +230,17 @@ pub fn LaufSheet(core: Core, ui: Ui, lauf: LaufId) -> impl IntoView {
                             </Show>
                         </ButtonGroup>
                     </div>
-                    <Dialog
-                        open=ending
-                        title="Lauf beenden?"
-                        text="Danach zählt nichts mehr zu diesem Lauf. Die Markierungen bleiben."
-                        on_close=move |()| ending.set(false)
-                    >
-                        <Button label="Abbrechen" tone=Tone::Text on_click=move |()| ending.set(false) />
-                        <Button label="Beenden" tone=Tone::Danger on_click={
-                            let (id, _g) = (i4.clone(), g4.clone());
-                            move |()| {
-                                ending.set(false);
-                                act(core, ui, Body::RunEnd { id: id.clone() }, "Lauf beendet");
-                            }
-                        } />
-                    </Dialog>
                 </div>
             }
             .into_any()
         }}
+        // outside the part that is drawn anew with every mark (it would close)
+        <Dialog open=ending title="Lauf beenden?" text="Danach zählt nichts mehr zu diesem Lauf. Die Markierungen bleiben." on_close=move |()| ending.set(false)>
+            <Button label="Abbrechen" tone=Tone::Text on_click=move |()| ending.set(false) />
+            <Button label="Beenden" tone=Tone::Danger on_click=move |()| {
+                ending.set(false);
+                act(core, ui, Body::RunEnd { id: lauf_id.get_value() }, "Lauf beendet");
+            } />
+        </Dialog>
     }
 }

@@ -69,6 +69,12 @@ const lea = await device(1440, 900);
 await lea.page.getByLabel('Name').fill('lea');
 await lea.page.getByLabel('Passwort').fill('correct horse battery');
 await lea.page.locator('.start-card .btn.filled').first().click();
+// a new Aktion, from the start page (Plan 064 P3): for who may make one
+await lea.page.locator('.start').getByRole('button', { name: 'Neue Aktion' }).click();
+await lea.page.locator('.dialog.open input').fill('Sommer');
+await lea.page.locator('.dialog.open').getByRole('button', { name: 'Anlegen' }).click();
+const made = await lea.page.waitForFunction(() => [...document.querySelectorAll('.start .list-item')].some((r) => r.textContent.includes('Sommer')), null, { timeout: 10000 }).then(() => true, () => false);
+ok(made, 'a new Aktion is made from the start page');
 await lea.page.locator('.start .list-item:has-text("Frühjahr")').click();
 await lea.page.waitForSelector('.shell.desktop');
 ok(true, 'signed in and in the Aktion');
@@ -200,6 +206,22 @@ const netText = await mio.page.locator('.diag').textContent();
 ok(/net\.(GET|POST|PUT) \/v\d+\/[a-z]+\/:id/.test(netText) && !netText.includes(aktion), `the network part times the routes as templates, without the id of the Aktion (${netText.includes(aktion) ? 'id found' : 'no id'})`);
 await mio.page.keyboard.press('Escape');
 await mio.page.waitForTimeout(300);
+
+// renaming the Aktion, from the settings (Plan 064 P3), and back
+const renameTo = async (name) => {
+  await lea.page.getByRole('button', { name: 'Einstellungen' }).first().click();
+  await lea.page.locator('.sheet.open ul[aria-label="Aktion"]').getByRole('button').click();
+  await lea.page.locator('.dialog.open input').fill(name);
+  await lea.page.locator('.dialog.open').getByRole('button', { name: 'Speichern' }).click();
+  await sleep(800);
+  const shown = await lea.page.locator('.sheet.open ul[aria-label="Aktion"] .list-support').textContent();
+  await lea.page.keyboard.press('Escape');
+  return shown;
+};
+ok(await renameTo('Frühling') === 'Frühling', 'the Aktion is renamed in the settings');
+const listed = (await call('GET', '/v6/aktionen', { cookie: owner })).json.aktionen.find((a) => a.id === aktion)?.name;
+ok(listed === 'Frühling', `and the directory has the new name (${listed})`);
+await renameTo('Frühjahr');
 
 // 5. a passkey: added on the desktop, then signing in without a password
 const cdp = await lea.context.newCDPSession(lea.page);

@@ -45,6 +45,8 @@ pub enum Route {
     Totp,
     RecoveryCodes,
     Aktionen,
+    /// One Aktion: renaming it (P3).
+    Aktion(String),
     People(String),
     Akteur(String, Part),
     Invites,
@@ -81,6 +83,7 @@ pub fn route(path: &str) -> Option<Route> {
         ["totp"] => Route::Totp,
         ["recovery-codes"] => Route::RecoveryCodes,
         ["aktionen"] => Route::Aktionen,
+        ["aktionen", a] => Route::Aktion(id(a)?),
         ["aktionen", a, "people"] => Route::People(id(a)?),
         ["aktionen", a, "push"] => Route::Akteur(id(a)?, Part::Push),
         ["aktionen", a, "snapshot"] => Route::Akteur(id(a)?, Part::Snapshot),
@@ -119,6 +122,7 @@ impl Route {
             Route::Totp => "/v6/totp",
             Route::RecoveryCodes => "/v6/recovery-codes",
             Route::Aktionen => "/v6/aktionen",
+            Route::Aktion(_) => "/v6/aktionen/:id",
             Route::People(_) => "/v6/aktionen/:id/people",
             Route::Akteur(_, Part::Push) => "/v6/aktionen/:id/push",
             Route::Akteur(_, Part::Snapshot) => "/v6/aktionen/:id/snapshot",
@@ -148,7 +152,8 @@ mod tests {
         assert_eq!(route("/v6/aktionen/a1/push"), Some(Route::Akteur("a1".into(), Part::Push)));
         assert_eq!(route("/v6/aktionen/a1/live"), Some(Route::Akteur("a1".into(), Part::Live)));
         assert_eq!(route("/v6/devices/"), Some(Route::Devices), "a trailing slash is tolerated");
-        for bad in ["/v5/me", "/v6/", "/v6/nope", "/v6/devices/a b", "/v6/aktionen/a1", "/v6/me/x/y"] {
+        assert_eq!(route("/v6/aktionen/a1"), Some(Route::Aktion("a1".into())), "one Aktion (renaming it)");
+        for bad in ["/v5/me", "/v6/", "/v6/nope", "/v6/devices/a b", "/v6/aktionen/a b", "/v6/me/x/y"] {
             assert_eq!(route(bad), None, "{bad}");
         }
     }

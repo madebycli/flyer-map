@@ -194,8 +194,7 @@ pub fn tap(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
 /// A corner of a Gebiet being drawn. Near the border of another Gebiet it snaps onto it (a corner there first), so neighbours share their
 /// border instead of overlapping; a corner that would make the outline cross itself is not set (Plan 064 B1, B3).
 fn draw_corner(core: Core, ui: Ui, at: LngLat, m_per_px: f64) {
-    let others: Vec<Vec<[f64; 2]>> =
-        core.peek(|i| i.device.world().gebiete.values().filter(|h| !h.deleted).map(|h| h.value.ring.clone()).collect()).unwrap_or_default();
+    let others = crate::app::reshape::others(core, ui);
     let snapped = fm_area::snap(at, &others, tools::SNAP_REACH_PX * m_per_px, tools::SNAP_CORNER_PX * m_per_px).point;
     let path = ui.drawing.get_untracked().unwrap_or_default();
     if fm_area::next_crosses(&path, snapped) {

@@ -167,3 +167,24 @@ fn the_maps_of_6_are_gone() {
         assert_eq!(s.w.post(&path, json!({}), Some(&s.owner)).status, 404, "{path}");
     }
 }
+
+/// Renaming an Aktion (Plan 064 P3): whoever manages it may; a viewer of it may not; a stranger does not find it; the list shows the new
+/// name and the audit says who did it.
+#[test]
+fn an_aktion_is_renamed_by_who_manages_it() {
+    let s = setup();
+    let path = format!("/v6/aktionen/{}", s.aktion);
+    let r = s.w.call("PATCH", &path, Some(json!({ "name": "Herbst" })), Some(&s.owner));
+    assert_eq!(r.status, 200, "{:?}", r.json);
+    let list = s.w.get("/v6/aktionen", &s.owner).json;
+    assert!(list["aktionen"].as_array().unwrap().iter().any(|a| a["id"] == s.aktion.as_str() && a["name"] == "Herbst"), "{list}");
+    let viewer = guest(&s);
+    assert_eq!(s.w.call("PATCH", &path, Some(json!({ "name": "Nein" })), Some(&viewer)).status, 403);
+    let (emil, _) = s.w.organisation("emil");
+    assert_eq!(s.w.call("PATCH", &path, Some(json!({ "name": "Nein" })), Some(&emil)).status, 404);
+    assert_eq!(s.w.call("PATCH", &path, Some(json!({ "name": "" })), Some(&s.owner)).status, 400);
+    let still = s.w.get("/v6/aktionen", &s.owner).json;
+    assert!(still["aktionen"].as_array().unwrap().iter().any(|a| a["name"] == "Herbst"), "nothing else renamed it");
+    let audit = s.w.get(&format!("/v6/audit?org={}", s.org), &s.owner).json.to_string();
+    assert!(audit.contains("aktion.rename"), "{audit}");
+}

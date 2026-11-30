@@ -106,7 +106,22 @@ pub fn SaveDrawing(core: Core, ui: Ui) -> impl IntoView {
             <Choice label="Art" tonal=true options=vec![(Art::Austeilen, "Austeilen", Some(IconName::Send)), (Art::Abholen, "Abholen", Some(IconName::Hand))] value=art on_change=move |a| art.set(a) />
             <Show when=move || art.get() == Art::Austeilen>
                 <h3 class="title-s">"Gruppe"</h3>
-                {move || view! { <Choice label="Gruppe" tonal=true options=gruppe_options() value=gruppe on_change=move |g| gruppe.set(g) /> }}
+                <ul class="list" role="radiogroup" aria-label="Gruppe">
+                    {move || gruppe_options()
+                        .into_iter()
+                        .map(|(id, n, _)| {
+                            let (i1, i2) = (id.clone(), id);
+                            view! {
+                                <li>
+                                    <button type="button" class="list-item state pick-row" role="radio" aria-checked=move || (gruppe.get() == i1).to_string() on:click=move |_| gruppe.set(i2.clone())>
+                                        <span class="radio-dot" aria-hidden="true"></span>
+                                        <span class="list-text"><span class="list-headline">{n}</span></span>
+                                    </button>
+                                </li>
+                            }
+                        })
+                        .collect_view()}
+                </ul>
             </Show>
             {move || verdict.get().err().map(|why| view! { <Banner icon=IconName::Info text=why kind=BannerKind::Quiet /> })}
             <ButtonGroup>

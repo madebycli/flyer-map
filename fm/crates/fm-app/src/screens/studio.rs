@@ -6,7 +6,7 @@ use crate::{
         state::{Form, Place, StudioTab, Ui},
     },
     core::Core,
-    map::layers::{gruppe_color, GRUPPE_COLORS},
+    map::layers::gruppe_color,
     model::{
         overview::{self, Progress},
         search, words,
@@ -149,7 +149,7 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
             })
             // a Gruppe shows also before it has a Gebiet (B8: a new one was nowhere to be seen); "Ohne Gruppe" only when it holds some
             .filter(|(gid, title, _, lines)| !lines.is_empty() || (gid.is_some() && search::fits(title, &q)))
-            .map(|(_, title, color, lines)| (title, color, lines))
+            .map(|(gid, title, color, lines)| (title, color, lines, gid))
             .collect::<Vec<_>>()
     });
     let may = Memo::new(move |_| {
@@ -189,12 +189,26 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
             </Show>
         </Show>
         // keyed by all it shows: a Gebiet whose houses arrive later (its ground is put together on the background thread) is drawn again
-        <For each=move || groups.get() key=|g| (g.0.clone(), g.2.iter().map(|l| (l.id.clone(), l.name.clone(), l.houses, l.progress.percent())).collect::<Vec<_>>()) let:group>
+        <For each=move || groups.get() key=|g| (g.0.clone(), g.1, g.2.iter().map(|l| (l.id.clone(), l.name.clone(), l.houses, l.progress.percent())).collect::<Vec<_>>()) let:group>
             <div class="studio-group">
-                <h3 class="list-heading row">
-                    <span class="swatch" style=format!("background:{}", if group.1 == 255 { "var(--outline)" } else { gruppe_color(group.1) })></span>
-                    {group.0.clone()}
-                </h3>
+                {match group.3.clone() {
+                    // a Gruppe opens its window (P2): name, colour, its Gebiete, delete
+                    Some(gid) => view! {
+                        <button type="button" class="list-heading row heading-btn state" on:click=move |_| ui.show(Place::Gruppe(gid.clone()))>
+                            <span class="swatch" style=format!("background:{}", gruppe_color(group.1))></span>
+                            <span class="grow">{group.0.clone()}</span>
+                            <Icon name=IconName::Chevron />
+                        </button>
+                    }
+                    .into_any(),
+                    None => view! {
+                        <h3 class="list-heading row">
+                            <span class="swatch" style="background:var(--outline)"></span>
+                            {group.0.clone()}
+                        </h3>
+                    }
+                    .into_any(),
+                }}
                 <Show when={
                     let empty = group.2.is_empty();
                     move || empty
@@ -227,13 +241,7 @@ fn Gebiete(core: Core, ui: Ui) -> impl IntoView {
             on_close=move |()| naming.set(false)
             body=move || view! {
                 <TextField label="Name" value=name on_input=move |v| name.set(v) max=80u32 on_enter=move |()| make.with_value(|f| f()) />
-                <div class="swatches" role="radiogroup" aria-label="Farbe">
-                    {(0..GRUPPE_COLORS.len() as u8)
-                        .map(|c| view! {
-                            <button type="button" role="radio" class="swatch-pick" aria-label=format!("Farbe {}", c + 1) aria-checked=move || (color.get() == c).to_string() style=format!("--c:{}", gruppe_color(c)) on:click=move |_| color.set(c)></button>
-                        })
-                        .collect_view()}
-                </div>
+                <crate::screens::gruppe::ColorChoice color=color />
             }
         >
             <Button label="Abbrechen" tone=Tone::Text on_click=move |()| naming.set(false) />

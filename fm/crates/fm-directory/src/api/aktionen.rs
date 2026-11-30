@@ -32,6 +32,26 @@ pub async fn create<D: Db>(c: &Ctx<'_, D>) -> Done {
     Ok(Response::json(201, &json!({ "aktion": row })))
 }
 
+/// `PATCH /v6/aktionen/:id` `{name}`: needs the right to manage this Aktion (owner, admin).
+pub async fn rename<D: Db>(c: &Ctx<'_, D>, id: &str) -> Done {
+    let me = c.me()?;
+    let body = c.body(2_000)?;
+    let name = text(&body, "name", 80)?;
+    let Some(mut row) = aktionen::get(c.db, id).await? else { return Err(fail(Code::NotFound, "aktion not found")) };
+    let (org, aktion) = (OrgId::new(&row.org_id), AktionId::new(&row.id));
+    // a person without any right in it is told it is not there (`allow`)
+    c.allow(Action::ManageAktion, &Resource::aktion(&org, &aktion))?;
+    aktionen::rename(c.db, id, &name).await?;
+    audit::record(
+        c.db,
+        c.now(),
+        &Event { actor: Some(&me.person.id), org: Some(&row.org_id), aktion: Some(&row.id), action: "aktion.rename", target: Some(&row.id), detail: None },
+    )
+    .await?;
+    row.name = name;
+    Ok(Response::json(200, &json!({ "aktion": row })))
+}
+
 /// `GET /v6/aktionen`: the Aktionen the caller may enter (through any grant), newest last.
 pub async fn list<D: Db>(c: &Ctx<'_, D>) -> Done {
     let me = c.me()?;

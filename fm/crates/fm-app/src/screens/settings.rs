@@ -37,6 +37,7 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                     on_click=move |()| crate::screens::topbar::run_cmd(core, ui, crate::model::search::Cmd::Leave)
                 />
             </div>
+            <AktionName core=core ui=ui />
             <Show when=move || core.is_remote() && crate::core::passkey::available()>
                 <Button
                     label="Passkey für dieses Gerät anlegen"
@@ -160,6 +161,49 @@ pub fn Settings(core: Core, ui: Ui) -> impl IntoView {
                 <Row headline="Diagnose" support=crate::diag::version() lead=Lead::Icon(IconName::Chart) on_click=move |()| ui.show(crate::app::state::Place::Diagnose) />
             </ul>
         </div>
+    }
+}
+
+/// The name of the Aktion, renamed by who manages it (P3).
+#[component]
+fn AktionName(core: Core, ui: Ui) -> impl IntoView {
+    let may = core
+        .peek(|i| {
+            let me = i.device.me().access.clone();
+            core.peek_remote(|r| crate::core::directory::may_manage(&me, &r.org, Some(&r.aktion))).unwrap_or(false)
+        })
+        .unwrap_or(false);
+    let name = RwSignal::new(core.peek_remote(|r| r.name.clone()).unwrap_or_default());
+    let editing = RwSignal::new(false);
+    let draft = RwSignal::new(String::new());
+    let save = move || {
+        let new = draft.get_untracked().trim().to_string();
+        let Some(id) = core.peek_remote(|r| r.aktion.clone()) else { return };
+        editing.set(false);
+        leptos::task::spawn_local(async move {
+            match crate::core::directory::rename_aktion(&id, &new).await {
+                Ok(()) => {
+                    core.with_remote(|r| r.name = new.clone());
+                    name.set(new);
+                    ui.note("Aktion umbenannt");
+                }
+                Err(e) => ui.say(e),
+            }
+        });
+    };
+    view! {
+        <Show when=move || may>
+            <ul class="list" aria-label="Aktion">
+                <Row headline="Aktion" support=Signal::derive(move || name.get()) lead=Lead::Icon(IconName::Flag) on_click=move |()| {
+                    draft.set(name.get_untracked());
+                    editing.set(true);
+                } />
+            </ul>
+            <Dialog open=editing title="Aktion umbenennen" on_close=move |()| editing.set(false) body=move || view! { <TextField label="Name" value=draft on_input=move |v| draft.set(v) max=80u32 on_enter=move |()| save() /> }>
+                <Button label="Abbrechen" tone=Tone::Text on_click=move |()| editing.set(false) />
+                <Button label="Speichern" tone=Tone::Filled disabled=Signal::derive(move || draft.with(|d| d.trim().is_empty())) on_click=move |()| save() />
+            </Dialog>
+        </Show>
     }
 }
 

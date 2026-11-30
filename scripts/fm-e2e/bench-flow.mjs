@@ -914,7 +914,9 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   ok(/#code=[A-Z0-9]{5}-[A-Z0-9]{5}$/.test(link) && !link.includes('?'), `lauf: the link to join holds the code after # (${link.replace(/code=.*/, 'code=…')})`);
   // a Lauf ends after asking
   await page.getByRole('button', { name: 'Lauf beenden' }).click();
-  await page.locator('.dialog').getByRole('button', { name: 'Beenden' }).click();
+  await page.waitForTimeout(3000);
+  ok(await page.locator('.dialog.open').count() === 1, 'lauf: the question stays open while others mark');
+  await page.locator('.dialog.open').getByRole('button', { name: 'Beenden' }).click();
   const ended = await page.waitForFunction(() => / bis /.test(document.querySelector('.lauf-sheet .body')?.textContent ?? ''), null, { timeout: 5000 }).then(() => true, () => false);
   ok(ended && await page.getByRole('button', { name: 'Lauf beenden' }).count() === 0, 'lauf: ended, it says until when');
   // the link is an invitation as a member of this Gebiet, listed with the Gebiet by its name
@@ -1100,6 +1102,113 @@ for (const [w, h] of [[360, 740], [390, 844]]) {
   await page.waitForTimeout(400);
   ok(await page.evaluate(() => window.__wake) >= 1, 'settings: the screen stays on while marking');
   ok(errors.length === 0, `settings: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 20. Gruppen (Plan 064 P2, U7, as v5): a Gruppe's heading on the page of the Gebiete opens its window: name, colour (also one of one's
+//     own), its Gebiete (a tap hands one over or takes it back), delete once it holds none.
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  const gebiete = async () => {
+    await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+    await page.locator('.startfeld').waitFor();
+    await page.locator('.start-place', { hasText: 'Gebiete' }).click();
+    await page.waitForSelector('.page');
+  };
+  await gebiete();
+  await page.locator('.page .heading-btn', { hasText: 'Gruppe Nord' }).click();
+  await page.locator('.gruppe-sheet').waitFor();
+  ok(/Gruppe Nord/.test(await page.locator('.sheet.open h2').first().textContent()), 'gruppe: its heading opens its window');
+  // the name
+  await page.locator('.gruppe-sheet').getByRole('button', { name: /^Name/ }).click();
+  await page.locator('.dialog.open input:not([type="color"])').fill('Nordost');
+  await page.locator('.dialog.open').getByRole('button', { name: 'Speichern' }).click();
+  await page.waitForTimeout(500);
+  ok(/Gruppe Nordost/.test(await page.locator('.sheet.open h2').first().textContent()), 'gruppe: renamed');
+  // the colour, and one of one's own
+  await page.locator('.gruppe-sheet .color-pick').nth(4).click();
+  await page.waitForTimeout(400);
+  ok(await page.locator('.gruppe-sheet .color-pick').nth(4).getAttribute('aria-checked') === 'true', 'gruppe: a colour');
+  await page.locator('.gruppe-sheet .own-color input').evaluate((el) => { el.value = '#00ff00'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(400);
+  ok(await page.locator('.gruppe-sheet .own-color.chosen').count() === 1 && await page.locator('.gruppe-sheet .color-pick[aria-checked="true"]').count() === 0, 'gruppe: a colour of one\'s own');
+  // its Gebiete: one of another Gruppe is handed over, and taken back
+  const sued = page.locator('.gruppe-sheet .pick-row', { hasText: 'Südviertel' });
+  ok(/Gruppe Süd/.test(await sued.textContent()) && await sued.getAttribute('aria-checked') === 'false', 'gruppe: every Gebiet is listed, with its Gruppe now');
+  await sued.click();
+  await page.waitForTimeout(500);
+  ok(await page.locator('.gruppe-sheet .pick-row', { hasText: 'Südviertel' }).getAttribute('aria-checked') === 'true', 'gruppe: a Gebiet handed to it');
+  await page.locator('.gruppe-sheet .pick-row', { hasText: 'Südviertel' }).click();
+  await page.waitForTimeout(500);
+  ok(/keine Gruppe/.test(await page.locator('.gruppe-sheet .pick-row', { hasText: 'Südviertel' }).textContent()), 'gruppe: and taken back (then it has none)');
+  ok(await page.locator('.gruppe-sheet').getByRole('button', { name: 'Gruppe löschen' }).isDisabled(), 'gruppe: not deleted while it holds Gebiete');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  // a new one: made, then deleted
+  await page.locator('.page').getByRole('button', { name: 'Neue Gruppe' }).click();
+  await page.locator('.dialog.open input:not([type="color"])').fill('Probe');
+  await page.locator('.dialog.open .color-pick').nth(2).click();
+  await page.locator('.dialog.open').getByRole('button', { name: 'Anlegen' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.page .heading-btn', { hasText: 'Gruppe Probe' }).click();
+  await page.locator('.gruppe-sheet').getByRole('button', { name: 'Gruppe löschen' }).click();
+  await page.locator('.dialog.open').getByRole('button', { name: 'Löschen' }).click();
+  await page.waitForTimeout(600);
+  ok(await page.locator('.page .heading-btn', { hasText: 'Gruppe Probe' }).count() === 0, 'gruppe: deleted');
+  ok(errors.length === 0, `gruppe: no errors: ${errors.join(' | ')}`);
+  await context.close();
+}
+
+// 21. managing a Gebiet (Plan 064 P4, U7, as v5): from its sheet, a list: rename, its Gruppe (chosen from a list), a new outline (its
+//     corners go into the drawing, it can be drawn anew, "Fertig" saves it and its houses are found again), delete.
+{
+  const { context, page, errors } = await open(390, 844, 'Leitung der Aktion');
+  const sheetOf = async (name) => {
+    await page.getByRole('searchbox', { name: 'Suchen oder Befehl' }).click();
+    await page.locator('.startfeld').waitFor();
+    await page.locator('.start-place', { hasText: 'Gebiete' }).click();
+    await page.waitForSelector('.page');
+    await page.locator('.page .list-item', { hasText: name }).first().click();
+    await page.locator('.gebiet-sheet').waitFor();
+  };
+  await sheetOf('Nordstadt');
+  const manage = page.locator('.sheet.open ul[aria-label="Verwalten"]');
+  ok((await manage.locator('.list-headline').allTextContents()).join('|') === 'Umbenennen|Gruppe|Umriss bearbeiten|Löschen', 'gebiet: what can be done, as a list');
+  await manage.getByRole('button', { name: /^Gruppe/ }).click();
+  await page.locator('.dialog.open ul[aria-label="Gruppe"]').getByRole('radio', { name: 'Süd' }).click();
+  await page.waitForTimeout(500);
+  ok(/Süd/.test(await manage.getByRole('button', { name: /^Gruppe/ }).textContent()), 'gebiet: handed to another Gruppe, from a list');
+  await manage.getByRole('button', { name: 'Umbenennen' }).click();
+  // the window stays while the others of the try-out mark (the sheet is drawn anew with every mark; its windows must not be)
+  await page.waitForTimeout(3000);
+  ok(await page.locator('.dialog.open input').count() === 1, 'gebiet: a window stays open while others mark');
+  await page.locator('.dialog.open input').fill('Nordstadt Mitte');
+  await page.locator('.dialog.open').getByRole('button', { name: 'Speichern' }).click();
+  await page.waitForTimeout(500);
+  ok(/Nordstadt Mitte/.test(await page.locator('.sheet.open h2').first().textContent()), 'gebiet: renamed');
+  // a new outline: the corners come into the drawing, the last one goes, "Fertig" saves
+  const ringOf = () => page.evaluate(() => window.__fmMap.querySourceFeatures('fm-areas').find((f) => f.properties.key === 'nordstadt')?.geometry.coordinates[0].length ?? 0);
+  const before = await ringOf();
+  await manage.getByRole('button', { name: 'Umriss bearbeiten' }).click();
+  await page.waitForSelector('.bench .bench-count');
+  const corners = Number((await page.locator('.bench-count').textContent()).replace(/\D/g, ''));
+  ok(corners === before - 1 && corners >= 4, `gebiet: its corners come into the drawing (${corners} of a ring of ${before})`);
+  // drawn anew: a smaller square inside the old outline
+  await page.getByRole('button', { name: 'Neu zeichnen' }).click();
+  const box = await page.evaluate(() => {
+    const m = window.__fmMap; const c = m.getCanvas().getBoundingClientRect();
+    const xs = m.querySourceFeatures('fm-areas').find((f) => f.properties.key === 'nordstadt').geometry.coordinates[0].map((p) => m.project(p));
+    const cx = xs.reduce((a, p) => a + p.x, 0) / xs.length, cy = xs.reduce((a, p) => a + p.y, 0) / xs.length;
+    const r = Math.min(...xs.map((p) => Math.abs(p.x - cx))) * 0.4;
+    return [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]].map(([x, y]) => [c.x + x, c.y + y]);
+  });
+  for (const [x, y] of box) { await page.mouse.click(x, y); await page.waitForTimeout(150); }
+  ok(Number((await page.locator('.bench-count').textContent()).replace(/\D/g, '')) === 4, 'gebiet: drawn anew');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  const saved = await page.waitForFunction(() => /Umriss gespeichert/.test(document.querySelector('.note.open, .bench-flash')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+  await page.waitForTimeout(500);
+  ok(saved && await ringOf() === 5 && await page.locator('.bench').count() === 0, `gebiet: the new outline is saved and its houses found again (${await ringOf()} points)`);
+  ok(errors.length === 0, `gebiet: no errors: ${errors.join(' | ')}`);
   await context.close();
 }
 

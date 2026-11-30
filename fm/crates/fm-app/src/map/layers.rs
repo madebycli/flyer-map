@@ -62,8 +62,33 @@ pub const DARK: Colors = Colors {
 };
 
 /// The colours of the Gruppen: twelve hues that stay apart in light and dark, cycled for higher numbers.
-pub const GRUPPE_COLORS: [&str; 12] =
-    ["#4f7cff", "#e8590c", "#12a37f", "#c2255c", "#7048e8", "#d9a400", "#1098ad", "#a35d2b", "#5c940d", "#e64980", "#3b5bdb", "#868e96"];
+/// The colours of the Gruppen: twelve to choose from by sight, then twenty hues every 18° for a colour of one's own (U7: a colour field picks
+/// the nearest of them). `fm_domain::limits::COLORS` (32) is how many there may be.
+pub const GRUPPE_COLORS: [&str; 32] = [
+    "#4f7cff", "#e8590c", "#12a37f", "#c2255c", "#7048e8", "#d9a400", "#1098ad", "#a35d2b", "#5c940d", "#e64980", "#3b5bdb", "#868e96", "#ba2c2c", "#ba562c",
+    "#ba812c", "#baac2c", "#9dba2c", "#73ba2c", "#48ba2c", "#2cba3a", "#2cba65", "#2cba8f", "#2cbaba", "#2c8fba", "#2c65ba", "#2c3aba", "#482cba", "#732cba",
+    "#9d2cba", "#ba2cac", "#ba2c81", "#ba2c56",
+];
+
+/// The first of the hues of one's own, and how far apart they are (degrees).
+pub const OWN_COLORS_FROM: u8 = 12;
+
+/// The colour of one's own nearest to a hue (0..360).
+pub fn own_color(hue: u16) -> u8 {
+    OWN_COLORS_FROM + ((u32::from(hue % 360) + 9) / 18 % 20) as u8
+}
+
+#[cfg(test)]
+mod colors {
+    #[test]
+    fn every_gruppe_colour_is_allowed_and_a_hue_finds_its_nearest() {
+        assert_eq!(super::GRUPPE_COLORS.len(), usize::from(fm_domain::limits::COLORS));
+        assert_eq!(super::own_color(0), 12);
+        assert_eq!(super::own_color(17), 13);
+        assert_eq!(super::own_color(359), 12);
+        assert_eq!(super::own_color(200), 23);
+    }
+}
 
 pub fn gruppe_color(index: u8) -> &'static str {
     GRUPPE_COLORS[usize::from(index) % GRUPPE_COLORS.len()]
@@ -253,7 +278,7 @@ mod tests {
     #[test]
     fn the_status_codes_are_the_order_of_the_statuses() {
         assert_eq!(Status::ALL.map(status_code), [0, 1, 2, 3]);
-        assert_eq!(gruppe_color(12), gruppe_color(0));
+        assert_eq!(gruppe_color(32), gruppe_color(0), "the colours begin again after the 32 the rules allow");
     }
 
     #[test]

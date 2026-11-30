@@ -48,6 +48,7 @@ fn title(core: Core, place: &Place) -> String {
         Place::Settings => "Einstellungen".into(),
         Place::Help => "Hilfe".into(),
         Place::Diagnose => "Diagnose".into(),
+        Place::Gruppe(g) => core.read(|i| i.device.world().gruppe(g).map(|x| format!("Gruppe {}", x.name))).flatten().unwrap_or_else(|| "Gruppe".into()),
         Place::Invite => "Einladen".into(),
         Place::SaveDrawing => "Neues Gebiet".into(),
     }
@@ -55,6 +56,8 @@ fn title(core: Core, place: &Place) -> String {
 
 #[component]
 pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
+    // a new outline of a Gebiet ends with the drawing (P4)
+    crate::app::reshape::watch(ui);
     // the screen stays on while marking, as long as that is wanted (P1, as v5)
     Effect::new(move |_| crate::platform::keep_awake(ui.awake.get() && ui.working.with(Option::is_some)));
     // diagnose mode (`?diag=1` or kept on): the readout on the map, and with `?diag=1` the panel once at the start (as v5)
@@ -204,7 +207,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
             <Rail core=core ui=ui />
             {move || {
                 if ui.drawing.with(Option::is_some) {
-                    view! { <DrawBench ui=ui /> }.into_any()
+                    view! { <DrawBench core=core ui=ui /> }.into_any()
                 } else if ui.working.with(Option::is_some) {
                     view! { <Bench core=core ui=ui /> }.into_any()
                 } else {
@@ -237,6 +240,7 @@ pub fn Shell(core: Core, ui: Ui) -> impl IntoView {
                 Place::Settings => view! { <Settings core=core ui=ui /> }.into_any(),
                 Place::Help => view! { <Help /> }.into_any(),
                 Place::Diagnose => view! { <crate::screens::diag::Diagnose core=core ui=ui /> }.into_any(),
+                Place::Gruppe(g) => view! { <crate::screens::gruppe::GruppeSheet core=core ui=ui gruppe=g /> }.into_any(),
                 Place::Invite => view! { <crate::screens::access::InviteSheet core=core ui=ui /> }.into_any(),
                 Place::SaveDrawing => view! { <SaveDrawing core=core ui=ui /> }.into_any(),
                 Place::StartLauf { gebiet, then_mark } => view! { <StartLauf core=core ui=ui gebiet=gebiet then_mark=then_mark /> }.into_any(),
